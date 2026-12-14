@@ -22,12 +22,6 @@ export function constructMetadata({
   return {
     title: { default: title, template: `%s - ${title}` },
     description,
-    keywords: ["Next.js", "React", "Shadcn", "Better Auth"],
-    authors: {
-      name: siteConfig.author.name,
-      url: siteConfig.author.github,
-    },
-    creator: siteConfig.author.name,
     icons: {
       icon: [
         { url: "/favicon.ico", type: "image/x-icon", sizes: "32x32" },
@@ -48,33 +42,13 @@ export function constructMetadata({
       description: description ?? undefined,
       siteName: siteConfig.name,
       url: siteConfig.url,
-      images: [
-        {
-          url: `${siteConfig.url}/opengraph-image.png`,
-          width: 1200,
-          height: 630,
-          alt: siteConfig.name,
-        },
-      ],
       ...(video && { videos: video }),
       ...rest.openGraph,
     },
     twitter: {
       title: title ?? undefined,
       description: description ?? undefined,
-      site: `@${siteConfig.socialAccount.x}`,
-      creator: siteConfig.author.x,
-      card: "summary_large_image",
-      images: [
-        {
-          // Same 1200x630 asset as Open Graph; there is no separate
-          // twitter-image file.
-          url: `${siteConfig.url}/opengraph-image.png`,
-          width: 1200,
-          height: 630,
-          alt: siteConfig.name,
-        },
-      ],
+      card: "summary",
       ...(video && { player: video }),
       ...rest.twitter,
     },

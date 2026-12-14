@@ -6,12 +6,9 @@ What each file in the repository root and `src/configs` does.
 
 | File                  | Purpose                                                                                                                                                                        |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `site-config.ts`      | Name, URL, locale, description, copyright years, author, social links and repository URL. Name and URL come from `NEXT_PUBLIC_APP_NAME` and `NEXT_PUBLIC_APP_URL`              |
+| `site-config.ts`      | Name, URL, locale and description. Name and URL come from `NEXT_PUBLIC_APP_NAME` and `NEXT_PUBLIC_APP_URL`                                                                     |
 | `dashboard-config.ts` | Sidebar navigation (`dashboardNav`): links, groups and `adminOnly` flags                                                                                                       |
 | `auth-config.ts`      | App-side switches only (server-only): `enableSignUp` and `enabledOAuthProviders` (from `AUTH_OAUTH_PROVIDERS`). Password rules, OTP and email settings belong to Supabase Auth |
-
-Edit `site-config.ts` when you rebrand the template: it still contains the
-original author's name and links.
 
 ## Next.js
 

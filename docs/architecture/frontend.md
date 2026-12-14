@@ -74,7 +74,7 @@ which uses the Cookie Store API). Storing it in a cookie rather than
   `@base-ui/react`, Lucide icons, RTL support). Add more with
   `pnpm ui:add <component>`. These files are excluded from coverage.
 - `src/shared/components/`: shared composites: `dashboard-sidebar/`, `sections/`
-  (site header, footer, nav), `app-breadcrumb`, `user-avatar`, `logo` and others.
+  (site header), `app-breadcrumb`, `user-avatar`, `logo` and others.
 - Feature components live in `features/<name>/components`.
 
 The `cn()` helper in `src/shared/lib/utils.ts` merges Tailwind classes.
@@ -97,7 +97,8 @@ theme presets, fonts and dark-mode transitions are imported from
 ## Metadata and SEO
 
 - `constructMetadata()` (`src/shared/lib/construct-metadata.ts`) builds titles
-  (`%s - <site name>`), Open Graph and Twitter tags from `siteConfig`.
+  (`%s - <site name>`), Open Graph and Twitter tags (text only, no image) from
+  `siteConfig`.
 - `sitemap.ts` lists only public routes, derived from `AUTH_ROUTES`.
 - `robots.ts` disallows `/dashboard` and `/api/`.
 - `manifest.ts` is driven by `siteConfig`.
