@@ -60,7 +60,7 @@ A new feature must add its export here, or `pnpm db:generate` will not see it.
 
 All tables live in the Postgres schema `app` (`export const app = pgSchema("app")`
 in `features/auth/server/db-schema.ts`; other features import it). Tables today:
-`profiles`, `session_devices`, `notifications` and `notification_preferences`.
+`profiles`, `session_devices` and `notifications`.
 `auth.users` and the rest of Supabase's `auth` and `storage` schemas are owned by
 Supabase; they are referenced (`authUsers` from `drizzle-orm/supabase`) but never
 created by a migration. See [Database schema](../reference/database-schema.md).

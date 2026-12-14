@@ -43,8 +43,8 @@ after password and email changes.
 
 **Delete account.** Accounts with a password must enter it; OAuth-only accounts
 must have signed in within the last 24 hours. The server removes the avatar
-files, then deletes the user through the admin API; profile, notifications,
-preferences and device rows cascade.
+files, then deletes the user through the admin API; profile, notifications
+and device rows cascade.
 
 **OAuth** (optional). `signInWithOAuth` with PKCE; Supabase redirects to
 `/auth/callback`, which calls `exchangeCodeForSession` and redirects to a safe

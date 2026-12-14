@@ -1,7 +1,7 @@
--- Notifications and notification preferences: own rows only, status is the only
--- writable column, and creating one is a server-only privilege.
+-- Notifications: own rows only, status is the only writable column, and
+-- creating one is a server-only privilege.
 begin;
-select plan(29);
+select plan(21);
 
 create schema tap;
 grant usage on schema tap to public;
@@ -39,7 +39,6 @@ insert into app.notifications (id, user_id, title, body) values
   ('11111111-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'For alice 1', 'body'),
   ('11111111-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-00000000000a', 'For alice 2', 'body'),
   ('11111111-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-00000000000b', 'For bob', 'body');
-insert into app.notification_preferences (user_id, type) values ('b0000000-0000-0000-0000-00000000000b', 'mentions');
 
 -- alice -------------------------------------------------------------------------
 select tap.as_user('a0000000-0000-0000-0000-00000000000a', 'a1000000-0000-0000-0000-000000000001');
@@ -62,20 +61,6 @@ select is(tap.rows_changed($$ delete from app.notifications where id = '11111111
 select is(tap.rows_changed($$ delete from app.notifications where id = '11111111-0000-0000-0000-000000000002' $$), 1::bigint,
   'a user can delete their own notification');
 
--- preferences -------------------------------------------------------------------
-select is_empty($$ select 1 from app.notification_preferences $$, 'alice sees no preferences of bob''s');
-select lives_ok($$ insert into app.notification_preferences (user_id, type) values ('a0000000-0000-0000-0000-00000000000a', 'all') $$,
-  'a user can create their own preferences');
-select throws_ok($$ insert into app.notification_preferences (user_id, type) values ('c0000000-0000-0000-0000-00000000000c', 'all') $$,
-  '42501', null, 'a user cannot create preferences for someone else');
-select throws_ok($$ insert into app.notification_preferences (user_id, type) values ('b0000000-0000-0000-0000-00000000000b', 'all') $$,
-  '42501', null, '... including a user who already has some');
-select is(tap.rows_changed($$ update app.notification_preferences set marketing_emails = true where user_id = 'a0000000-0000-0000-0000-00000000000a' $$), 1::bigint,
-  'a user can update their own preferences');
-select is(tap.rows_changed($$ update app.notification_preferences set marketing_emails = true where user_id = 'b0000000-0000-0000-0000-00000000000b' $$), 0::bigint,
-  'a user cannot update someone else''s preferences');
-select throws_ok($$ update app.notification_preferences set user_id = 'b0000000-0000-0000-0000-00000000000b' where user_id = 'a0000000-0000-0000-0000-00000000000a' $$,
-  '42501', null, 'a user cannot move their preferences to another account');
 reset role;
 
 -- A revoked session sees and changes nothing --------------------------------------
@@ -83,7 +68,6 @@ select tap.as_user('a0000000-0000-0000-0000-00000000000a', 'a9999999-0000-0000-0
 select is((select count(*) from app.notifications), 0::bigint, 'a revoked session reads no notifications');
 select is(tap.rows_changed($$ delete from app.notifications where user_id = 'a0000000-0000-0000-0000-00000000000a' $$), 0::bigint,
   '... and cannot delete them');
-select is((select count(*) from app.notification_preferences), 0::bigint, '... or read preferences');
 reset role;
 select is((select count(*) from app.notifications where user_id = 'a0000000-0000-0000-0000-00000000000a'), 2::bigint, 'alice''s notifications are still there');
 

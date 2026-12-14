@@ -7,11 +7,9 @@ import { ActionError } from "~/server/actions/action-error";
 import { asServer, withRls } from "~/server/db/client";
 import { isSafeRedirectPath } from "~/utils/safe-redirect";
 
-import type { UpdatePreferencesInput } from "../schemas";
 import type {
   NotificationAction,
   NotificationItem,
-  NotificationPreferences,
   NotificationSummary,
 } from "../types";
 // biome-ignore lint/performance/noNamespaceImport: repository functions read as `repository.x()` at call sites, which keeps the data-access layer visible.
@@ -85,42 +83,4 @@ export async function deleteNotification(claims: JwtPayload, id: string) {
   if (rows.length === 0) {
     throw new ActionError("Notification not found.");
   }
-}
-
-const DEFAULT_PREFERENCES: NotificationPreferences = {
-  type: "all",
-  mobile: false,
-  communicationEmails: false,
-  socialEmails: true,
-  marketingEmails: false,
-  securityEmails: true,
-};
-
-export async function getPreferences(
-  claims: JwtPayload
-): Promise<NotificationPreferences> {
-  const row = await withRls(claims, (tx) =>
-    repository.findPreferences(tx, claims.sub)
-  );
-  if (!row) {
-    return DEFAULT_PREFERENCES;
-  }
-  return {
-    type: row.type as NotificationPreferences["type"],
-    mobile: row.mobile,
-    communicationEmails: row.communicationEmails,
-    socialEmails: row.socialEmails,
-    marketingEmails: row.marketingEmails,
-    securityEmails: true,
-  };
-}
-
-export async function updatePreferences(
-  claims: JwtPayload,
-  input: UpdatePreferencesInput
-) {
-  await withRls(claims, (tx) =>
-    repository.upsertPreferences(tx, claims.sub, input)
-  );
-  return getPreferences(claims);
 }

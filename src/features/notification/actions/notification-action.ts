@@ -1,16 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-
 import { rateLimitedAuthenticatedAction } from "~/server/actions/client";
 
-import { notificationIdSchema, updatePreferencesSchema } from "../schemas";
+import { notificationIdSchema } from "../schemas";
 import {
   deleteNotification,
   getNotificationSummary,
   markAllNotificationsRead,
   markNotificationRead,
-  updatePreferences,
 } from "../server/notification-service";
 
 export const listNotificationsAction = rateLimitedAuthenticatedAction
@@ -35,13 +32,4 @@ export const deleteNotificationAction = rateLimitedAuthenticatedAction
   .inputSchema(notificationIdSchema)
   .action(async ({ parsedInput, ctx }) => {
     await deleteNotification(ctx.claims, parsedInput.id);
-  });
-
-export const updatePreferencesAction = rateLimitedAuthenticatedAction
-  .metadata({ actionName: "updatePreferencesAction" })
-  .inputSchema(updatePreferencesSchema)
-  .action(async ({ parsedInput, ctx }) => {
-    const preferences = await updatePreferences(ctx.claims, parsedInput);
-    revalidatePath("/dashboard/settings/notification");
-    return preferences;
   });

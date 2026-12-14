@@ -20,8 +20,8 @@ fails with "permission denied" instead of returning rows.
 
 ## Schemas
 
-- `app`: the tables (`profiles`, `session_devices`, `notifications`,
-  `notification_preferences`). See [Database schema](../reference/database-schema.md).
+- `app`: the tables (`profiles`, `session_devices`, `notifications`). See
+  [Database schema](../reference/database-schema.md).
 - `private`: `SECURITY DEFINER` functions. `EXECUTE` is revoked from `PUBLIC` and
   granted per role; every function pins `search_path = ''`.
 
@@ -42,7 +42,6 @@ trigger ignores any role in the metadata.
   avatar_url, updated_at)` only. It cannot write `role`, `email`,
   `banned_until` or `ban_reason`, and cannot insert or delete profiles.
 - Notifications: `select`, `delete`, and `update (status)`. No insert.
-- Preferences: `select`, `insert`, `update`.
 - `session_devices`: no grants at all; functions only.
 - Constraints add depth: an avatar path must start with the user's own id, an
   avatar URL must be `https`, names are at most 100 characters.
@@ -130,8 +129,8 @@ notification; a failure in the notification never blocks sign-up.
 `supabase/tests/database/*.test.sql` (pgTAP, `pnpm db:test`) covers: grants and
 role attributes, profile RLS and column grants, role escalation, revoked, banned
 and expired sessions, admin functions including non-admin and self-targeting,
-`app_server` without a role switch, avatar storage policies, notifications and
-preferences, session functions and the auth triggers. Each file is a transaction
+`app_server` without a role switch, avatar storage policies, notifications,
+session functions and the auth triggers. Each file is a transaction
 that rolls back.
 
 They have so far been run against **stand-in** `auth` and `storage` schemas on

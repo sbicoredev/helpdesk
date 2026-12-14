@@ -11,7 +11,7 @@ src/
     sitemap.ts robots.ts manifest.ts global-error.tsx not-found.tsx
   features/               one folder per feature
     auth/                 forms, auth-service, cookies, profile table definition
-    settings/             profile, email change, password, sessions, notification preferences
+    settings/             profile, email change, password, sessions
     notification/         the worked example: schema, repository, service, actions, hooks, UI
     admin/                users and permissions pages
     theme/                theme customizer

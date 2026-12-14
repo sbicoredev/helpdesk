@@ -1,4 +1,4 @@
-import { BellIcon, LockIcon, WrenchIcon } from "lucide-react";
+import { LockIcon, WrenchIcon } from "lucide-react";
 import type { Metadata } from "next";
 
 import { Container } from "~/components/container";
@@ -14,11 +14,6 @@ const settingsNavItem = [
     title: "Security",
     href: "/dashboard/settings/security",
     icon: <LockIcon size={18} />,
-  },
-  {
-    title: "Notifications",
-    href: "/dashboard/settings/notification",
-    icon: <BellIcon size={18} />,
   },
 ];
 
@@ -36,7 +31,7 @@ export default async function SettingsLayout({ children }: Props) {
       <div className="mb-4 space-y-1">
         <h2 className="text-2xl font-bold tracking-tight">Settings</h2>
         <p className="text-muted-foreground">
-          Manage your account settings and set e-mail preferences.
+          Manage your account and security settings.
         </p>
       </div>
       <div className="flex flex-col space-y-8 lg:flex-row lg:space-y-0 lg:space-x-8">

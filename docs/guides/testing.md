@@ -84,7 +84,7 @@ mechanism as `withRls`.
 | `002_profiles_rls`     | who reads which profile, own-row updates, role escalation attempts                                        |
 | `003_admin_functions`  | `private.admin_*`: non-admins, self-targeting, side effects                                               |
 | `004_sessions`         | revoked, banned, timed-out and expired sessions, listing and revoking                                     |
-| `005_notifications`    | notification and preference isolation, no insert for users                                                |
+| `005_notifications`    | notification isolation, no insert for users                                                               |
 | `006_storage_avatars`  | bucket settings and `storage.objects` policies                                                            |
 | `007_auth_triggers`    | profile creation and mirroring, role in metadata ignored, welcome failure tolerated                       |
 
