@@ -13,8 +13,6 @@ exposed by the Supabase Data API, and all have row level security enabled.
 
 ```
 auth.users 1 ── 1 app.profiles 1 ──< app.notifications
-                      │
-                      └── 1 app.notification_preferences
 auth.users 1 ──< app.session_devices   (keyed by the Auth session id)
 ```
 
@@ -75,22 +73,6 @@ and has no `insert` grant: notifications are created only by
 `private.create_notification`, which only `app_server` (and the sign-up trigger)
 can run.
 
-## `app.notification_preferences`
-
-| Column                 | Type        | Notes                                                                                  |
-| ---------------------- | ----------- | -------------------------------------------------------------------------------------- |
-| `user_id`              | uuid, PK    | FK to `app.profiles.id`, cascade                                                       |
-| `type`                 | text        | default `all`; `all`, `mentions` or `none`, validated by the app (no check constraint) |
-| `mobile`               | boolean     | default `false`                                                                        |
-| `communication_emails` | boolean     | default `false`                                                                        |
-| `social_emails`        | boolean     | default `true`                                                                         |
-| `marketing_emails`     | boolean     | default `false`                                                                        |
-| `updated_at`           | timestamptz | not null, set on update                                                                |
-
-`authenticated` may `select`, `insert` and `update` its own row. Security emails
-are not stored; the service always reports `securityEmails: true`. A user without
-a row gets the defaults from `notification-service.ts`.
-
 ## Storage
 
 Bucket `avatars`: private, 2 MiB, `image/png`, `image/jpeg`, `image/webp`.
@@ -107,11 +89,12 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 
 ## Migrations
 
-| File                                | Adds                                                                                                 |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `20261212081617_tables.sql`         | schema `app`; `profiles`, `session_devices`, `notifications`, `notification_preferences` (generated) |
-| `20261212081619_security.sql`       | `app_server`, `private` functions, triggers, grants, RLS, avatar bucket and storage policies         |
-| `20261212090000_session_expiry.sql` | `private.session_max_age()` (7 days), `expire_current_session()`, updated session functions          |
+| File                                               | Adds                                                                                                 |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `20261212081617_tables.sql`                        | schema `app`; `profiles`, `session_devices`, `notifications`, `notification_preferences` (generated) |
+| `20261212081619_security.sql`                      | `app_server`, `private` functions, triggers, grants, RLS, avatar bucket and storage policies         |
+| `20261212090000_session_expiry.sql`                | `private.session_max_age()` (7 days), `expire_current_session()`, updated session functions          |
+| `20261214094216_drop_notification_preferences.sql` | drops `notification_preferences`, which nothing read                                                 |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

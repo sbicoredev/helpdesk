@@ -22,6 +22,13 @@
       "when": 1797066000000,
       "tag": "20261212090000_session_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797241336341,
+      "tag": "20261214094216_drop_notification_preferences",
+      "breakpoints": true
     }
   ]
 }

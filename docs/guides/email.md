@@ -33,8 +33,7 @@ per 60 seconds per address, and Supabase also caps the number of emails sent
 the app asks for codes, not links. The notification templates use `{{ .Email }}`
 and `{{ .OldEmail }}`.
 
-Security messages always go out. The notification preferences in settings only
-affect messages your own code sends, and there are none yet.
+Security messages always go out. Your own code sends no mail yet.
 
 ## Local development
 
@@ -72,8 +71,7 @@ none of them has been verified against a real project.
 4. Mirror it in the hosted dashboard.
 
 Supabase Auth only sends its own message types. To send other mail (a welcome
-message, a digest) add a mailer to the app yourself, and check the user's
-`notification_preferences` row before non-security mail.
+message, a digest) add a mailer to the app yourself.
 Do not log addresses or message bodies.
 
 ## Production checklist

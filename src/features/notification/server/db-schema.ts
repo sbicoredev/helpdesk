@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean,
   check,
   index,
   jsonb,
@@ -11,11 +10,7 @@ import {
 
 import { app, profiles } from "~/features/auth/server/db-schema";
 
-import type {
-  NotificationAction,
-  NotificationChannel,
-  NotificationStatus,
-} from "../types";
+import type { NotificationAction, NotificationStatus } from "../types";
 
 export const notification = app.table(
   "notifications",
@@ -47,18 +42,3 @@ export const notification = app.table(
     ),
   ]
 );
-
-export const notificationPreference = app.table("notification_preferences", {
-  userId: uuid("user_id")
-    .primaryKey()
-    .references(() => profiles.id, { onDelete: "cascade" }),
-  type: text("type").$type<NotificationChannel>().default("all").notNull(),
-  mobile: boolean("mobile").default(false).notNull(),
-  communicationEmails: boolean("communication_emails").default(false).notNull(),
-  socialEmails: boolean("social_emails").default(true).notNull(),
-  marketingEmails: boolean("marketing_emails").default(false).notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .defaultNow()
-    .$onUpdate(() => /* @__PURE__ */ new Date())
-    .notNull(),
-});

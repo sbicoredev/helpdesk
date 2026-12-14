@@ -43,13 +43,12 @@ Legend for clients:
 
 ## Notifications (`src/features/notification/actions/notification-action.ts`)
 
-| Action                           | Client | Input                     | Behaviour                                                                               |
-| -------------------------------- | ------ | ------------------------- | --------------------------------------------------------------------------------------- |
-| `listNotificationsAction`        | user   | none                      | Latest 50 notifications and the total unread count                                      |
-| `markNotificationReadAction`     | user   | `notificationIdSchema`    | Marks one read; "Notification not found." when it is not the caller's or does not exist |
-| `markAllNotificationsReadAction` | user   | none                      | Marks all unread as read                                                                |
-| `deleteNotificationAction`       | user   | `notificationIdSchema`    | Deletes one; same "not found" rule                                                      |
-| `updatePreferencesAction`        | user   | `updatePreferencesSchema` | Upserts preferences, revalidates the settings page, returns the stored preferences      |
+| Action                           | Client | Input                  | Behaviour                                                                               |
+| -------------------------------- | ------ | ---------------------- | --------------------------------------------------------------------------------------- |
+| `listNotificationsAction`        | user   | none                   | Latest 50 notifications and the total unread count                                      |
+| `markNotificationReadAction`     | user   | `notificationIdSchema` | Marks one read; "Notification not found." when it is not the caller's or does not exist |
+| `markAllNotificationsReadAction` | user   | none                   | Marks all unread as read                                                                |
+| `deleteNotificationAction`       | user   | `notificationIdSchema` | Deletes one; same "not found" rule                                                      |
 
 There is deliberately **no** client-facing action to create a notification. Create
 them from server code with `createNotification(userId, { title, body, actions })`
@@ -88,7 +87,6 @@ and again in `private.assert_admin_target`.
 | `confirmEmailCodeSchema`    | `newEmail`, `otp` (six digits), `address` (`current` or `new`)                                               |
 | `sessionIdSchema`           | `sessionId` (UUID)                                                                                           |
 | `notificationIdSchema`      | `id` (UUID)                                                                                                  |
-| `updatePreferencesSchema`   | `type` (`all`, `mentions`, `none`), `mobile`, `communicationEmails`, `socialEmails`, `marketingEmails`       |
 | `userIdSchema`              | `userId` (UUID)                                                                                              |
 | `setRoleSchema`             | `userId` (UUID), `role` (`admin` or `user`)                                                                  |
 | `banUserSchema`             | `userId` (UUID), `reason?` (trimmed, at most 200), `days?` (integer 1 to 365; leave out for a permanent ban) |

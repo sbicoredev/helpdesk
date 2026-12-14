@@ -70,14 +70,12 @@ select is((select name from app.profiles where id = 'd0000000-0000-0000-0000-000
 -- Deleting a user removes everything that hangs off them ---------------------
 insert into auth.sessions (id, user_id) values ('d1000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-00000000000d');
 insert into app.session_devices (session_id, user_id) values ('d1000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-00000000000d');
-insert into app.notification_preferences (user_id) values ('d0000000-0000-0000-0000-00000000000d');
 delete from auth.users where id = 'd0000000-0000-0000-0000-00000000000d';
 select is(
   (select (select count(*) from app.profiles where id = 'd0000000-0000-0000-0000-00000000000d')
         + (select count(*) from app.notifications where user_id = 'd0000000-0000-0000-0000-00000000000d')
-        + (select count(*) from app.notification_preferences where user_id = 'd0000000-0000-0000-0000-00000000000d')
         + (select count(*) from app.session_devices where user_id = 'd0000000-0000-0000-0000-00000000000d')),
-  0::bigint, 'deleting the user removes profile, notifications, preferences and device records');
+  0::bigint, 'deleting the user removes profile, notifications and device records');
 
 -- A failing welcome message must never block a sign-up ------------------------
 alter table app.notifications add constraint zz_force_failure check (false) not valid;

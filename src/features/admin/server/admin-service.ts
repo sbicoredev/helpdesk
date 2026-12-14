@@ -97,7 +97,7 @@ export async function unbanUser({ userId }: UserIdInput, claims: JwtPayload) {
 export async function removeUser({ userId }: UserIdInput, claims: JwtPayload) {
   await authorize(claims, userId);
   await removeAllAvatars(userId);
-  // Profile, notifications and preferences go with it (on delete cascade).
+  // Profile and notifications go with it (on delete cascade).
   const { error } = await createAdminClient().auth.admin.deleteUser(userId);
   if (error) {
     throw error;

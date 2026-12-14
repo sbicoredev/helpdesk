@@ -26,16 +26,3 @@ export type NotificationSummary = {
   items: NotificationItem[];
   unreadCount: number;
 };
-
-export const NOTIFICATION_CHANNELS = ["all", "mentions", "none"] as const;
-export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
-
-export type NotificationPreferences = {
-  type: NotificationChannel;
-  mobile: boolean;
-  communicationEmails: boolean;
-  socialEmails: boolean;
-  marketingEmails: boolean;
-  /** Security emails (OTP codes, sign-in alerts) are always on. */
-  securityEmails: true;
-};
