@@ -1,6 +1,6 @@
 "use client";
 
-import { BellIcon, CreditCardIcon, LogOutIcon, UserIcon } from "lucide-react";
+import { BellIcon, LogOutIcon, UserIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactElement } from "react";
 
@@ -50,13 +50,12 @@ export const UserMenu = ({ user, trigger, menuSide }: Props) => {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem>
+          <DropdownMenuItem
+            nativeButton={false}
+            render={<Link href="/dashboard/settings/account" />}
+          >
             <UserIcon />
             Account
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <CreditCardIcon />
-            Billing
           </DropdownMenuItem>
           <DropdownMenuItem
             nativeButton={false}

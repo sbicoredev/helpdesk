@@ -98,7 +98,7 @@ new code.
 ## Branding checklist
 
 - `NEXT_PUBLIC_APP_NAME` and `NEXT_PUBLIC_APP_URL` (build time)
-- `src/configs/site-config.ts`: description, author, social links, repository
+- `src/configs/site-config.ts`: description
 - `public/`: `logo.svg`, `icon.svg`, `favicon.ico`, `apple-icon.png`,
-  `icon-192.png`, `icon-512.png`, `opengraph-image.png`
+  `icon-192.png`, `icon-512.png`
 - `src/shared/components/logo.tsx`

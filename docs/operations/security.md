@@ -290,8 +290,7 @@ Before launch:
 - [ ] Logs are collected, and an error tracker is plugged into
       [`reportError`](observability.md#error-reporting)
 - [ ] Dependabot PRs and the Trivy gate are being acted on
-- [ ] Template leftovers are replaced: `site-config.ts` author and links, demo
-      dashboard data, logos and icons in `public/`
+- [ ] Logos and icons in `public/` are replaced
 
 ## Hardening ideas beyond the template
 
