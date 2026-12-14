@@ -109,12 +109,12 @@ likewise the pnpm version.
 
 ## GitHub (`.github/`)
 
-| File                       | Purpose                                                                              |
-| -------------------------- | ------------------------------------------------------------------------------------ |
-| `workflows/ci.yaml`        | The CI/CD pipeline. See [CI/CD](../operations/ci-cd.md)                              |
-| `dependabot.yml`           | Weekly updates for npm (minor and patch grouped), GitHub Actions, Docker and compose |
-| `pull_request_template.md` | PR checklist                                                                         |
-| `ISSUE_TEMPLATE/`          | `bug_report.yml` and `feature_request.yml`                                           |
+| File                       | Purpose                                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `workflows/ci.yaml`        | The CI/CD pipeline. See [CI/CD](../operations/ci-cd.md)                                                          |
+| `dependabot.yml`           | Weekly updates for npm (minor and patch grouped), GitHub Actions, Docker and compose, committed as `chore(deps)` |
+| `pull_request_template.md` | PR checklist                                                                                                     |
+| `ISSUE_TEMPLATE/`          | `bug_report.yml` and `feature_request.yml`                                                                       |
 
 ## Repository documents
 

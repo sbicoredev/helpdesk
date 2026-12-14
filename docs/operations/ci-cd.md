@@ -132,7 +132,9 @@ advisories in production dependencies. It has no `needs`, so it runs alongside
 ## Dependabot
 
 `.github/dependabot.yml` checks weekly for npm (minor and patch updates grouped
-into one PR, up to 10 open), GitHub Actions, Docker and docker-compose.
+into one PR, up to 10 open), GitHub Actions, Docker and docker-compose. Its
+commit messages and PR titles start with `chore(deps)`, so they follow the
+Conventional Commits rule in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## Local equivalents
 
