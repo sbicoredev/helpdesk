@@ -100,7 +100,7 @@ jobs:
       SUPABASE_CLI_VERSION: "3.6.0"
       NODE_ENV: production
       NEXT_PUBLIC_APP_URL: http://localhost:3000
-      NEXT_PUBLIC_APP_NAME: Acme
+      NEXT_PUBLIC_APP_NAME: Helpdesk
       # Rate limiting needs Redis; e2e does not exercise it.
       RATE_LIMIT_ENABLED: "false"
     steps:
@@ -193,7 +193,7 @@ jobs:
           - image: app
             target: runner
     env:
-      SCAN_TAG: local/nextjs-boilerplate-${{ matrix.image }}:scan
+      SCAN_TAG: local/helpdesk-${{ matrix.image }}:scan
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -217,7 +217,7 @@ jobs:
           tags: ${{ env.SCAN_TAG }}
           build-args: |
             NEXT_PUBLIC_APP_URL=${{ vars.NEXT_PUBLIC_APP_URL || 'http://localhost:3000' }}
-            NEXT_PUBLIC_APP_NAME=${{ vars.NEXT_PUBLIC_APP_NAME || 'Acme' }}
+            NEXT_PUBLIC_APP_NAME=${{ vars.NEXT_PUBLIC_APP_NAME || 'Helpdesk' }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
@@ -326,7 +326,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             NEXT_PUBLIC_APP_URL=${{ vars.NEXT_PUBLIC_APP_URL || 'http://localhost:3000' }}
-            NEXT_PUBLIC_APP_NAME=${{ vars.NEXT_PUBLIC_APP_NAME || 'Acme' }}
+            NEXT_PUBLIC_APP_NAME=${{ vars.NEXT_PUBLIC_APP_NAME || 'Helpdesk' }}
           cache-from: type=gha,scope=${{ matrix.image }}
 
   audit:

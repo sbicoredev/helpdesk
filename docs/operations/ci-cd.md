@@ -120,7 +120,7 @@ with the Supabase CLI (see [Deployment](deployment.md#deploy-plan)).
 
 Set the repository **variables** `NEXT_PUBLIC_APP_URL` and
 `NEXT_PUBLIC_APP_NAME` (Settings, Secrets and variables, Actions, Variables).
-They are build arguments; without them `http://localhost:3000` and `Acme` are
+They are build arguments; without them `http://localhost:3000` and `Helpdesk` are
 baked into the published image.
 
 ### Audit

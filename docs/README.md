@@ -1,8 +1,8 @@
 # Documentation
 
-Documentation for the Next.js Supabase boilerplate: Supabase Auth, Postgres and
-Storage behind a server-only Next.js app, with Drizzle ORM, RLS, next-safe-action,
-Tailwind CSS 4 and shadcn/ui.
+Documentation for Helpdesk: Supabase Auth, Postgres and Storage behind a
+server-only Next.js app, with Drizzle ORM, RLS, next-safe-action, Tailwind CSS 4
+and shadcn/ui.
 
 All pages are plain Markdown. Paths such as `src/server/actions/client.ts` are
 relative to the repository root.

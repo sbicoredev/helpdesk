@@ -125,7 +125,7 @@ The app never reads them directly.
 
 | Variable              | Default                              | Description                                                             |
 | --------------------- | ------------------------------------ | ----------------------------------------------------------------------- |
-| `APP_PREFIX`          | `nextjs-boilerplate`                 | Container name prefix                                                   |
+| `APP_PREFIX`          | `helpdesk`                           | Container name prefix                                                   |
 | `REDIS_PORT`          | `6379`                               | Host port for Valkey (bound to 127.0.0.1)                               |
 | `REDIS_PROXY_PORT`    | `8079`                               | Host port for the REST shim (bound to 127.0.0.1)                        |
 | `SRH_TOKEN`           | `local-dev-token-not-for-production` | Token shared by the shim and the `app` container                        |
