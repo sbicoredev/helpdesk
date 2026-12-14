@@ -82,10 +82,10 @@ build time:
 docker build \
   --build-arg NEXT_PUBLIC_APP_URL=https://app.example.com \
   --build-arg NEXT_PUBLIC_APP_NAME="My App" \
-  -t nextjs-supabase-boilerplate .
+  -t helpdesk .
 ```
 
-Defaults are `http://localhost:3000` and `Acme`. Compose reads them from your
+Defaults are `http://localhost:3000` and `Helpdesk`. Compose reads them from your
 shell or `.env` when you use `--build`. `pnpm docker:build` forwards only
 `NEXT_PUBLIC_APP_URL`; edit the script to add more.
 
@@ -101,8 +101,8 @@ starts.
 ## Running the image
 
 ```bash
-docker build -t nextjs-supabase-boilerplate .
-docker run --rm -p 3000:3000 --env-file .env nextjs-supabase-boilerplate
+docker build -t helpdesk .
+docker run --rm -p 3000:3000 --env-file .env helpdesk
 ```
 
 or `pnpm docker:build` and `pnpm docker:run`.

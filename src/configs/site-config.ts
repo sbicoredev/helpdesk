@@ -4,11 +4,11 @@ const currentYear = new Date().getFullYear().toString();
 const websiteLaunchYear = "2026";
 
 export const siteConfig = {
-  name: clientEnv.NEXT_PUBLIC_APP_NAME ?? "Acme",
+  name: clientEnv.NEXT_PUBLIC_APP_NAME ?? "Helpdesk",
   url: clientEnv.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
   locale: "en-US",
   language: "en-us",
-  description: "A simple Next.js boilerplate",
+  description: "A multi-company helpdesk",
   copywriteYears:
     currentYear === websiteLaunchYear
       ? currentYear
@@ -24,5 +24,5 @@ export const siteConfig = {
     linkedin: "your-website-linkedin-username",
     x: "your-website-x-username",
   },
-  githubRepo: "https://github.com/sbicoredev/nextjs-boilerplate",
+  githubRepo: "https://github.com/sbicoredev/helpdesk",
 } as const;

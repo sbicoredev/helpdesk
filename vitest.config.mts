@@ -44,7 +44,7 @@ export default defineConfig({
     env: {
       SKIP_ENV_VALIDATION: "1",
       NEXT_PUBLIC_APP_URL: "http://localhost:3000",
-      NEXT_PUBLIC_APP_NAME: "Acme",
+      NEXT_PUBLIC_APP_NAME: "Helpdesk",
     },
     coverage: {
       provider: "v8",

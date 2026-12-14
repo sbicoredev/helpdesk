@@ -1,8 +1,7 @@
 {
-  "name": "nextjs-supabase-boilerplate",
+  "name": "helpdesk",
   "version": "0.0.1",
-  "description": "Next.js + Supabase boilerplate",
-  "author": "Sajid",
+  "description": "Multi-company helpdesk",
   "private": true,
   "license": "MIT",
   "engines": {
@@ -34,8 +33,8 @@
     "db:app-password": "tsx scripts/set-app-password.ts",
     "db:seed": "tsx scripts/seed.ts",
     "db:test": "supabase test db",
-    "docker:build": "docker build --build-arg NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000} -t nextjs-supabase-boilerplate .",
-    "docker:run": "docker run --rm -p 3000:3000 --env-file .env nextjs-supabase-boilerplate"
+    "docker:build": "docker build --build-arg NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000} -t helpdesk .",
+    "docker:run": "docker run --rm -p 3000:3000 --env-file .env helpdesk"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

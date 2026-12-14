@@ -108,17 +108,17 @@ environment.
 | ---------------------- | ----------------------- | --------------------------------------------------------------- |
 | `PNPM`                 | `pnpm`                  | every pnpm-based target                                         |
 | `COMPOSE`              | `docker compose`        | compose targets (set to `docker-compose` for the legacy binary) |
-| `IMAGE`                | `nextjs-boilerplate`    | `docker-build`, `docker-run`                                    |
+| `IMAGE`                | `helpdesk`              | `docker-build`, `docker-run`                                    |
 | `NEXT_PUBLIC_APP_URL`  | `http://localhost:3000` | `docker-build` (baked into the bundle)                          |
-| `NEXT_PUBLIC_APP_NAME` | `Acme`                  | `docker-build` (baked into the bundle)                          |
+| `NEXT_PUBLIC_APP_NAME` | `Helpdesk`              | `docker-build` (baked into the bundle)                          |
 | `CONFIRM`              | empty                   | set to `1` to skip the `db-reset` prompt                        |
 | `APP_DB_PASSWORD`      |                         | `db-app-password`: the new `app_server` password                |
 | `c`                    |                         | `ui-add`: component name                                        |
 | `s`                    | empty                   | `docker-logs`: service name                                     |
 
 `docker-build` differs from `pnpm docker:build`: the make target also forwards
-`NEXT_PUBLIC_APP_NAME` and tags the image `nextjs-boilerplate`, while the pnpm
-script forwards only `NEXT_PUBLIC_APP_URL` and tags `nextjs-supabase-boilerplate`.
+`NEXT_PUBLIC_APP_NAME`, while the pnpm script forwards only
+`NEXT_PUBLIC_APP_URL`. Both tag the image `helpdesk`.
 
 ## Adding a target
 
