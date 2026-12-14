@@ -104,8 +104,11 @@ A rule worth repeating: ids that identify the current user always come from
 ## Writing commits and pull requests
 
 - One logical change per pull request.
-- Commit messages: an imperative summary line ("Add notification preferences"),
-  then a body explaining why if it is not obvious.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
+  `type(scope): description` in the imperative, for example
+  `feat(notifications): mark all as read`, then a body explaining why if it is
+  not obvious. Each commit should leave the project type-correct, lint-clean and
+  passing its tests. Dependabot is set to `chore(deps)` so its commits match.
 - In the PR description answer "what and why" and link the issue.
 - Keep unrelated formatting changes out. The formatter runs on staged files, so
   your diff should already be clean.

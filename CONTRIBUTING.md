@@ -20,6 +20,14 @@ Requires Node >= 26.15 and pnpm >= 12.29 (see `engines` in `package.json`).
 and uses letters, numbers and hyphens, e.g. `feature/user-avatars`.
 `main` is also allowed. The check lives in `.husky/pre-commit`.
 
+## Commit messages
+
+Use [Conventional Commits](https://www.conventionalcommits.org/):
+`type(scope): description`, in the imperative, describing the change itself, for
+example `fix(auth): reject an expired code`. Keep commits small; each one should
+leave the project type-correct, lint-clean and passing its tests. Dependabot is
+configured to use `chore(deps)`.
+
 ## Before you open a PR
 
 ```bash
