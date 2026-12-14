@@ -10,7 +10,7 @@
 | `/verify-email`                    | `(auth)`      | anonymous | needs the `sign-up-email` cookie, else redirects to `/signup`                                                                |
 | `/forgot-password`                 | `(auth)`      | anonymous | redirected away when signed in                                                                                               |
 | `/reset-password`                  | `(auth)`      | anonymous | needs the `email-otp` cookie, else redirects to `/signin`                                                                    |
-| `/dashboard`                       | `(dashboard)` | signed in | overview (sample data)                                                                                                       |
+| `/dashboard`                       | `(dashboard)` | signed in | landing page of the signed-in area                                                                                           |
 | `/dashboard/notifications`         | `(dashboard)` | signed in | full notification list                                                                                                       |
 | `/dashboard/settings/account`      | `(dashboard)` | signed in | profile, picture, email change, delete account                                                                               |
 | `/dashboard/settings/security`     | `(dashboard)` | signed in | password, device sessions                                                                                                    |
