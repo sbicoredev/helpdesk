@@ -18,14 +18,14 @@ import {
   getThemePreference,
   ThemeCustomizer,
 } from "~/features/theme";
-import { requireSession } from "~/server/auth/guards";
+import { requireMembership } from "~/server/auth/guards";
 
 type Props = {
   children: React.ReactNode;
 };
 
 export default async function DashboardLayout({ children }: Props) {
-  const auth = await requireSession();
+  const auth = await requireMembership();
   const [preference, notifications] = await Promise.all([
     getThemePreference(),
     getNotificationSummary(auth.claims),

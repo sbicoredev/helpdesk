@@ -3,7 +3,7 @@
 ```
 src/
   app/                    Routing only: pages and layouts call into features and server
-    (auth)/               sign-in, sign-up, verify-email, forgot/reset password
+    (auth)/               sign-in, sign-up, verify-email, forgot/reset password, onboarding
     (dashboard)/dashboard dashboard, notifications, users, permissions, settings/*
     (site)/               public pages
     api/                  session, avatars/[...path], health
@@ -14,10 +14,11 @@ src/
     settings/             profile, email change, password, sessions
     notification/         the worked example: schema, repository, service, actions, hooks, UI
     admin/                users and permissions pages
+    workspaces/           companies and their members: onboarding, membership lookup
     theme/                theme customizer
   server/
     actions/              next-safe-action clients, ActionError, middleware
-    auth/                 getCurrentSession, guards, device recording
+    auth/                 getCurrentSession, getCurrentMembership, guards, device recording
     db/                   Drizzle client (withRls, asServer), schema aggregator, TLS
     supabase/             server clients, cookie options, key selection
     storage/              avatar helpers, image type detection

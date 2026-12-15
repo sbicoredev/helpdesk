@@ -10,18 +10,21 @@
 | `/verify-email`                | `(auth)`      | anonymous | needs the `sign-up-email` cookie, else redirects to `/signup`                                                                                              |
 | `/forgot-password`             | `(auth)`      | anonymous | redirected away when signed in                                                                                                                             |
 | `/reset-password`              | `(auth)`      | anonymous | needs the `email-otp` cookie, else redirects to `/signin`                                                                                                  |
-| `/dashboard`                   | `(dashboard)` | signed in | landing page of the signed-in area                                                                                                                         |
-| `/dashboard/notifications`     | `(dashboard)` | signed in | full notification list                                                                                                                                     |
-| `/dashboard/settings/account`  | `(dashboard)` | signed in | profile, picture, email change, delete account                                                                                                             |
-| `/dashboard/settings/security` | `(dashboard)` | signed in | password, device sessions                                                                                                                                  |
+| `/onboarding`                  | `(auth)`      | signed in | create a company workspace. Members of a company are redirected to `/dashboard`                                                                            |
+| `/dashboard`                   | `(dashboard)` | member    | landing page of the signed-in area. Signed-in users without a company are redirected to `/onboarding`                                                      |
+| `/dashboard/notifications`     | `(dashboard)` | member    | full notification list                                                                                                                                     |
+| `/dashboard/settings/account`  | `(dashboard)` | member    | profile, picture, email change, delete account                                                                                                             |
+| `/dashboard/settings/security` | `(dashboard)` | member    | password, device sessions                                                                                                                                  |
 | `/dashboard/users`             | `(dashboard)` | admin     | `?q=` email search, `?page=`; 404 for non-admins                                                                                                           |
 | `/dashboard/permissions`       | `(dashboard)` | admin     | role and permission table (display only); 404 for non-admins                                                                                               |
 
 Anonymous visitors requesting `/dashboard/**` are redirected by the proxy to
 `/signin?callback-url=<original path and query>`. The original query string is
 preserved as one encoded parameter. The proxy only checks that a verified token
-exists; every dashboard page then calls `requireSession()` or `requireAdmin()`,
-which also confirm in the database that the session is still alive.
+exists; the dashboard layout then calls `requireMembership()` and every page calls
+`requireSession()`, `requireMembership()` or `requireAdmin()`. These also confirm
+in the database that the session is still alive, and `requireMembership()` sends
+a user who has no company to `/onboarding`.
 
 Route paths for the auth pages come from `AUTH_ROUTES` in
 `src/shared/constants/auth.ts`. Post-action targets are in `AUTH_REDIRECT_PATHS`:
@@ -32,6 +35,7 @@ Route paths for the auth pages come from `AUTH_ROUTES` in
 | after sign-out           | `/signin`         |
 | after sign-up            | `/verify-email`   |
 | after email verified     | `/dashboard`      |
+| after creating a company | `/dashboard`      |
 | after requesting a reset | `/reset-password` |
 | after password reset     | `/signin`         |
 
@@ -84,11 +88,11 @@ operations are Server Actions. See the [Server actions catalogue](server-actions
 
 ## Metadata routes
 
-| Path                    | Source                | Content                                                           |
-| ----------------------- | --------------------- | ----------------------------------------------------------------- |
-| `/sitemap.xml`          | `src/app/sitemap.ts`  | `/`, `/signin`, `/signup`                                         |
-| `/robots.txt`           | `src/app/robots.ts`   | allows `/`, disallows `/dashboard` and `/api/`, links the sitemap |
-| `/manifest.webmanifest` | `src/app/manifest.ts` | web app manifest from `siteConfig`                                |
+| Path                    | Source                | Content                                                                          |
+| ----------------------- | --------------------- | -------------------------------------------------------------------------------- |
+| `/sitemap.xml`          | `src/app/sitemap.ts`  | `/`, `/signin`, `/signup`                                                        |
+| `/robots.txt`           | `src/app/robots.ts`   | allows `/`, disallows `/dashboard`, `/onboarding` and `/api/`, links the sitemap |
+| `/manifest.webmanifest` | `src/app/manifest.ts` | web app manifest from `siteConfig`                                               |
 
 Add public pages to `PUBLIC_PATHS` in `sitemap.ts` for them to be indexed. The
 e2e suite checks that every sitemap URL responds with a non-error status.

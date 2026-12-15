@@ -69,8 +69,11 @@ test("sitemap lists only routes that exist", async ({ request, page }) => {
   }
 });
 
-test("robots.txt hides the dashboard and API", async ({ request }) => {
+test("robots.txt hides the dashboard, onboarding and API", async ({
+  request,
+}) => {
   const text = await (await request.get("/robots.txt")).text();
   expect(text).toContain("Disallow: /dashboard");
+  expect(text).toContain("Disallow: /onboarding");
   expect(text).toContain("Disallow: /api/");
 });
