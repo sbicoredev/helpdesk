@@ -95,15 +95,15 @@ value must be an IP address, otherwise it is treated as `anonymous`. See
 Read directly from `process.env` by scripts and test tooling, not by the app's
 env schema (except `SKIP_ENV_VALIDATION`).
 
-| Variable              | Default                  | Used by                                                | Description                                                                                                               |
-| --------------------- | ------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `DIRECT_URL`          |                          | `db:app-password`, `db:seed`, `db:studio`, e2e helpers | Owner (`postgres`) connection. Local: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`. Not needed in production |
-| `APP_DB_PASSWORD`     |                          | `db:app-password`                                      | Password to set for `app_server` (at least 16 characters). Use the same in `DATABASE_URL`                                 |
-| `SEED_ADMIN_EMAIL`    | `admin@example.com`      | `db:seed`                                              | Admin address to create or promote                                                                                        |
-| `SEED_ADMIN_PASSWORD` | `Admin123!` (local only) | `db:seed`                                              | Required on any non-local project; the script refuses the default there                                                   |
-| `MAILPIT_URL`         | `http://127.0.0.1:54324` | e2e                                                    | Mail catcher API used to read codes                                                                                       |
-| `E2E_BASE_URL`        | `http://localhost:3000`  | e2e                                                    | Test a running instance instead of starting `pnpm start`                                                                  |
-| `SKIP_ENV_VALIDATION` |                          | builds, Vitest                                         | Skip env validation. Set by the Dockerfile, the CI `build` job and Vitest                                                 |
+| Variable              | Default                     | Used by                                     | Description                                                                                                               |
+| --------------------- | --------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `DIRECT_URL`          |                             | `db:app-password`, `db:studio`, e2e helpers | Owner (`postgres`) connection. Local: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`. Not needed in production |
+| `APP_DB_PASSWORD`     |                             | `db:app-password`                           | Password to set for `app_server` (at least 16 characters). Use the same in `DATABASE_URL`                                 |
+| `SEED_EMAIL`          | `dev@example.com`           | `db:seed`                                   | Address of the account to create                                                                                          |
+| `SEED_PASSWORD`       | `Password123!` (local only) | `db:seed`                                   | Required on any non-local project; the script refuses the default there                                                   |
+| `MAILPIT_URL`         | `http://127.0.0.1:54324`    | e2e                                         | Mail catcher API used to read codes                                                                                       |
+| `E2E_BASE_URL`        | `http://localhost:3000`     | e2e                                         | Test a running instance instead of starting `pnpm start`                                                                  |
+| `SKIP_ENV_VALIDATION` |                             | builds, Vitest                              | Skip env validation. Set by the Dockerfile, the CI `build` job and Vitest                                                 |
 
 `scripts/set-app-password.ts` and `scripts/seed.ts` also honour `DATABASE_SSL` and
 `DATABASE_CA_CERT`.

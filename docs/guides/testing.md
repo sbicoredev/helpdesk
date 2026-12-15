@@ -81,12 +81,11 @@ mechanism as `withRls`.
 | File                   | Covers                                                                                                    |
 | ---------------------- | --------------------------------------------------------------------------------------------------------- |
 | `001_roles_and_grants` | `app_server` attributes and lack of privileges, grants, column grants, `private` ACLs, RLS on every table |
-| `002_profiles_rls`     | who reads which profile, own-row updates, role escalation attempts                                        |
-| `003_admin_functions`  | `private.admin_*`: non-admins, self-targeting, side effects                                               |
+| `002_profiles_rls`     | who reads which profile, own-row updates, writes to columns users may not touch                           |
 | `004_sessions`         | revoked, banned, timed-out and expired sessions, listing and revoking                                     |
 | `005_notifications`    | notification isolation, no insert for users                                                               |
 | `006_storage_avatars`  | bucket settings and `storage.objects` policies                                                            |
-| `007_auth_triggers`    | profile creation and mirroring, role in metadata ignored, welcome failure tolerated                       |
+| `007_auth_triggers`    | profile creation and mirroring, metadata never makes a membership, welcome failure tolerated              |
 
 When a table, column grant or function changes, change the tests in the same
 pull request. `001` fails when a table appears in `app` that it does not list.

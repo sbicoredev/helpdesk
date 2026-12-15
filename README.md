@@ -54,7 +54,7 @@ pnpm docker:up              # Valkey for rate limiting (optional locally)
 # Give the app's database role a password and put the same one in DATABASE_URL
 APP_DB_PASSWORD='choose-16-or-more-characters' pnpm db:app-password
 
-pnpm db:seed                # admin@example.com / Admin123! (local stack only)
+pnpm db:seed                # dev@example.com / Password123! (local stack only)
 pnpm dev                    # http://localhost:3000
 ```
 

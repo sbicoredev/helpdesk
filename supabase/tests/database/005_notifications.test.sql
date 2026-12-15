@@ -95,7 +95,7 @@ begin
     perform set_config('tap.read', 'denied', true);
   end;
   begin
-    perform private.is_admin();
+    perform private.current_org_id();
     perform set_config('tap.other', 'allowed', true);
   exception when insufficient_privilege then
     perform set_config('tap.other', 'denied', true);

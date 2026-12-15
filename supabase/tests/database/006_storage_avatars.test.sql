@@ -1,9 +1,10 @@
 -- Storage policies on the private `avatars` bucket. Objects are named
 -- `<user id>/<file>`; a user may read, add and delete only inside their own
--- folder, an admin may read every folder, and a dead session may do nothing.
+-- folder, and a dead session may do nothing. Colleagues reading each other's
+-- pictures is tested with the companies in 008_workspaces.
 -- NOTE: when run outside the Supabase stack, storage.objects is a stand-in.
 begin;
-select plan(22);
+select plan(18);
 
 -- Storage refuses direct DELETEs unless this is set, as its own API does. Set it
 -- so the delete assertions below reach Row Level Security.
@@ -36,11 +37,9 @@ grant execute on function tap.as_user(uuid, uuid, jsonb), tap.as_anon(), tap.row
 
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
   ('a0000000-0000-0000-0000-00000000000a', 'alice@example.test', now(), '{"name":"Alice"}'),
-  ('b0000000-0000-0000-0000-00000000000b', 'bob@example.test',   now(), '{"name":"Bob"}'),
-  ('c0000000-0000-0000-0000-00000000000c', 'carol@example.test', now(), '{"name":"Carol"}');
-update app.profiles set role = 'admin' where id = 'c0000000-0000-0000-0000-00000000000c';
+  ('b0000000-0000-0000-0000-00000000000b', 'bob@example.test',   now(), '{"name":"Bob"}');
 insert into auth.sessions (id, user_id, created_at) values
-  ('a1000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', now()), ('b1000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', now()), ('c1000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-00000000000c', now()),
+  ('a1000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', now()), ('b1000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', now()),
   ('a3000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-00000000000a', now() - interval '8 days');
 insert into storage.buckets (id, name, public) values ('other', 'other', false)
   on conflict do nothing;
@@ -80,15 +79,6 @@ select is(tap.rows_changed($$ delete from storage.objects where name = 'a0000000
   'a user can delete their own object');
 reset role;
 
--- carol (admin) -----------------------------------------------------------------
-select tap.as_user('c0000000-0000-0000-0000-00000000000c', 'c1000000-0000-0000-0000-000000000001');
-select is((select count(*) from storage.objects where bucket_id = 'avatars'), 2::bigint, 'an admin can read every avatar');
-select throws_ok($$ insert into storage.objects (bucket_id, name) values ('avatars', 'a0000000-0000-0000-0000-00000000000a/by-admin.png') $$,
-  '42501', null, 'an admin still cannot write into a user''s folder');
-select is(tap.rows_changed($$ delete from storage.objects where name = 'b0000000-0000-0000-0000-00000000000b/two.png' $$), 0::bigint,
-  'an admin cannot delete a user''s avatar through Storage either');
-reset role;
-
 -- Dead sessions ----------------------------------------------------------------------
 select tap.as_user('a0000000-0000-0000-0000-00000000000a', 'a9999999-0000-0000-0000-000000000009');
 select is((select count(*) from storage.objects where bucket_id = 'avatars'), 0::bigint, 'a revoked session reads no avatars');
@@ -98,9 +88,6 @@ select is(tap.rows_changed($$ delete from storage.objects where name = 'a0000000
 reset role;
 select tap.as_user('a0000000-0000-0000-0000-00000000000a', 'a3000000-0000-0000-0000-000000000003');
 select is((select count(*) from storage.objects where bucket_id = 'avatars'), 0::bigint, 'an expired session reads no avatars');
-reset role;
-select tap.as_user('c0000000-0000-0000-0000-00000000000c', 'c9999999-0000-0000-0000-000000000009');
-select is((select count(*) from storage.objects where bucket_id = 'avatars'), 0::bigint, 'an admin with a revoked session reads no avatars');
 reset role;
 
 -- The folder test is on the first path segment only ---------------------------------

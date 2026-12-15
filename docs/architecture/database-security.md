@@ -33,15 +33,16 @@ Supabase also no longer grants Data API access to new tables automatically.
 
 ## Roles live in the database
 
-`app.profiles.role` is `'admin'` or `'user'`, checked by a constraint. It is
-never read from `user_metadata`, which users can write themselves. The sign-up
-trigger ignores any role in the metadata.
+A person's role is the `role` column of their `app.memberships` row (`owner`,
+`admin` or `agent`, checked by a constraint). There is no site-wide
+administrator. The role is never read from `user_metadata`, which users can write
+themselves, and the sign-up trigger ignores anything in the metadata.
 
 ## Grants
 
 - `authenticated` may `select` on `profiles`, and `update (name, avatar_path,
-  avatar_url, updated_at)` only. It cannot write `role`, `email`,
-  `banned_until` or `ban_reason`, and cannot insert or delete profiles.
+  avatar_url, updated_at)` only. It cannot write `email` or
+  `banned_until`, and cannot insert or delete profiles.
 - Notifications: `select`, `delete`, and `update (status)`. No insert.
 - `session_devices`: no grants at all; functions only.
 - Constraints add depth: an avatar path must start with the user's own id, an
@@ -51,8 +52,8 @@ trigger ignores any role in the metadata.
 
 Every table has RLS enabled. Every policy begins with
 `private.current_session_is_active()` and then restricts rows to
-`auth.uid()` (admins may also read all profiles), or, for companies, to the
-caller's own company. `session_devices` has no policy, so only the `private`
+`auth.uid()` (and, for profiles, the members of the caller's own company), or,
+for companies, to the caller's own company. `session_devices` has no policy, so only the `private`
 functions touch it.
 
 ## Companies
@@ -81,21 +82,18 @@ company.
 
 ## The private functions
 
-| Function                                                          | Callable by            | Purpose                                                                   |
-| ----------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------- |
-| `current_session_is_active()`                                     | authenticated          | The gate used by every policy                                             |
-| `is_admin()`                                                      | authenticated          | Active session and `role = 'admin'`                                       |
-| `current_org_id()`, `current_org_role()`                          | authenticated          | The caller's company and role; null without an active session             |
-| `create_workspace(text, text)`, `delete_workspace()`              | authenticated          | Create a company as its owner; delete it (owner only)                     |
-| `protect_workspace_owner()`                                       | trigger only           | Refuses to delete an owner's membership while the company exists          |
-| `assert_admin_target(uuid)`                                       | authenticated          | Raises unless the caller is an admin and the target is **not** the caller |
-| `admin_set_role`, `admin_set_ban_reason`, `admin_revoke_sessions` | authenticated          | Admin operations; each starts with `assert_admin_target`                  |
-| `list_my_sessions()`, `revoke_my_session(uuid)`                   | authenticated          | The caller's own sessions                                                 |
-| `record_session_device(text, text)`                               | authenticated          | Upsert device info; purges the caller's expired sessions                  |
-| `expire_current_session()`                                        | authenticated          | Deletes the caller's own session if it is past the lifetime               |
-| `create_notification(...)`                                        | `app_server` only      | Server-side notification creation                                         |
-| `handle_new_user()`, `handle_user_updated()`                      | triggers only          | Keep `profiles` in step with `auth.users`                                 |
-| `session_max_age()`                                               | definer functions only | The lifetime limit                                                        |
+| Function                                             | Callable by            | Purpose                                                          |
+| ---------------------------------------------------- | ---------------------- | ---------------------------------------------------------------- |
+| `current_session_is_active()`                        | authenticated          | The gate used by every policy                                    |
+| `current_org_id()`, `current_org_role()`             | authenticated          | The caller's company and role; null without an active session    |
+| `create_workspace(text, text)`, `delete_workspace()` | authenticated          | Create a company as its owner; delete it (owner only)            |
+| `protect_workspace_owner()`                          | trigger only           | Refuses to delete an owner's membership while the company exists |
+| `list_my_sessions()`, `revoke_my_session(uuid)`      | authenticated          | The caller's own sessions                                        |
+| `record_session_device(text, text)`                  | authenticated          | Upsert device info; purges the caller's expired sessions         |
+| `expire_current_session()`                           | authenticated          | Deletes the caller's own session if it is past the lifetime      |
+| `create_notification(...)`                           | `app_server` only      | Server-side notification creation                                |
+| `handle_new_user()`, `handle_user_updated()`         | triggers only          | Keep `profiles` in step with `auth.users`                        |
+| `session_max_age()`                                  | definer functions only | The lifetime limit                                               |
 
 ## Session lifetime
 
@@ -103,7 +101,7 @@ Supabase sessions do not expire by default, and the time-box setting is a
 paid-plan feature whose expired rows can outlive the limit. So the database
 enforces it: `private.current_session_is_active()` requires
 `auth.sessions.created_at` to be younger than `private.session_max_age()`
-(7 days). Because every RLS policy, storage policy and admin function uses it,
+(7 days). Because every RLS policy, storage policy and company function uses it,
 one function covers them all.
 
 - `getCurrentSession` calls `private.expire_current_session()` when the profile
@@ -127,7 +125,7 @@ because it cannot fail open. To switch, change `current_session_is_active()` and
 
 Bucket `avatars` is private, limited to 2 MiB and PNG, JPEG or WebP. Objects are
 named `<user id>/<random>.<ext>`. Policies on `storage.objects`: select in your
-own folder (admins: any folder; members of your company: their folders),
+own folder (and the folders of members of your company),
 insert and delete in your own folder, no
 update, all requiring an active session; no policy applies to `anon`. Uploads
 run as the signed-in user, so these policies apply to them.
@@ -135,16 +133,16 @@ run as the signed-in user, so these policies apply to them.
 ## Triggers
 
 `app_on_auth_user_created` creates the profile (name from metadata or the email
-prefix, `avatar_url` only if `https`, role always `user`) and a welcome
+prefix, `avatar_url` only if `https`) and a welcome
 notification; a failure in the notification never blocks sign-up.
 `app_on_auth_user_updated` mirrors email, verification and ban state.
 
 ## Tests
 
 `supabase/tests/database/*.test.sql` (pgTAP, `pnpm db:test`) covers: grants and
-role attributes, profile RLS and column grants, role escalation, revoked, banned
+role attributes, profile RLS and column grants, revoked, banned
 and expired sessions, company isolation (rows, profiles and pictures of two
-companies), creating and deleting a company, admin functions including non-admin and self-targeting,
+companies), creating and deleting a company,
 `app_server` without a role switch, avatar storage policies, notifications,
 session functions and the auth triggers. Each file is a transaction
 that rolls back.

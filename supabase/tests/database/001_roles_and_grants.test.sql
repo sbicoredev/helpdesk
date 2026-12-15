@@ -1,7 +1,7 @@
 -- Who may do what, read from the catalogs: roles, schema and table grants,
 -- function EXECUTE rights and RLS flags. No data is needed.
 begin;
-select plan(32);
+select plan(33);
 
 -- app_server: the role the Next.js server logs in as ---------------------------
 select is((select rolcanlogin from pg_roles where rolname = 'app_server'), true,
@@ -74,7 +74,7 @@ select is(
    where has_table_privilege('anon', t, 'select') or has_table_privilege('service_role', t, 'select')),
   0::bigint, 'anon and service_role cannot read organizations or memberships');
 
--- Column grants: a user can never write their own role, email or ban fields ---
+-- Column grants: a user can never write their own email or ban fields ----------
 select is(
   (select array_agg(a.attname::text order by a.attname)
    from pg_attribute a
@@ -114,12 +114,20 @@ select is(
   0::bigint, 'every SECURITY DEFINER function in private pins an empty search_path');
 select is(
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-   where n.nspname = 'private' and p.proname like 'admin\_%' and not p.prosecdef),
-  0::bigint, 'admin functions are SECURITY DEFINER');
-select is(
-  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'private' and p.proowner <> 'postgres'::regrole),
   0::bigint, 'functions in private are owned by postgres, not by a broader role');
+
+-- There is no site-wide administrator --------------------------------------------
+select is(
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'private'
+     and (p.proname = 'is_admin' or p.proname = 'assert_admin_target' or p.proname like 'admin\_%')),
+  0::bigint, 'no admin functions exist in schema private');
+select is(
+  (select count(*) from pg_attribute a
+   where a.attrelid = 'app.profiles'::regclass and a.attnum > 0 and not a.attisdropped
+     and a.attname in ('role', 'ban_reason')),
+  0::bigint, 'profiles carry neither a role nor a ban reason');
 
 -- Storage ---------------------------------------------------------------------
 select is((select public from storage.buckets where id = 'avatars'), false,

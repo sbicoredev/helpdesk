@@ -79,7 +79,7 @@ callers and callers the Storage policy does not allow get 404 (no distinction).
 Responses carry the content type chosen from the extension, `nosniff`,
 `Cache-Control: private, max-age=3600` and
 `Content-Security-Policy: default-src 'none'; sandbox`. Users can read their own
-folder; admins can read all.
+folder and those of the members of their own company.
 
 There is no `/api/auth/*`: the browser never calls Supabase Auth, and all auth
 operations are Server Actions. See the [Server actions catalogue](server-actions.md).

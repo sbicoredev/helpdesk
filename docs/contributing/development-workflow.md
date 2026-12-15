@@ -13,7 +13,7 @@ pnpm supabase:start        # Postgres, Auth, Storage, Mailpit (needs Docker); pr
 cp .env.example .env       # paste the publishable and secret keys
 pnpm docker:up             # Valkey for rate limiting (optional outside production)
 APP_DB_PASSWORD='choose-16-or-more-characters' pnpm db:app-password   # same password in DATABASE_URL
-pnpm db:seed               # local admin: admin@example.com / Admin123!
+pnpm db:seed               # local user: dev@example.com / Password123!
 pnpm dev
 ```
 
