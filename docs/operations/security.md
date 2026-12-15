@@ -93,6 +93,8 @@ Stated plainly, so you can decide what to add:
   ([Rate limiting](../architecture/rate-limiting.md)). This is stricter than
   intended, and can return 429 to ordinary visitors when `RATE_LIMIT_MAX` is low.
 - **Admins can read every user's avatar** (the storage policy allows it).
+- **Members of a company can read each other's profile row and picture**,
+  including the email address. The team list needs it.
 - **`enableSignUp` in `src/configs/auth-config.ts` is an app switch.** Supabase's
   `enable_signup` is what enforces it; set both.
 - **Redis is a hard dependency in production.** The limiters fail closed, so an
