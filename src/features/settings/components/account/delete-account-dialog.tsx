@@ -73,7 +73,8 @@ export const DeleteAccountDialog = () => {
           Once your account is deleted, all of its resources and data will also
           be permanently deleted. Please enter your password to confirm you
           would like to permanently delete your account. If you signed up with
-          Google or GitHub and never set a password, leave it blank.
+          Google or GitHub and never set a password, leave it blank. If you own
+          a workspace, delete the workspace first.
         </DialogDescription>
         <form
           method="post"

@@ -1,11 +1,17 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { rateLimitedAuthenticatedAction } from "~/server/actions/client";
+import { AUTH_ROUTES } from "~/constants/auth";
+import { ActionError } from "~/server/actions/action-error";
+import {
+  memberAction,
+  rateLimitedAuthenticatedAction,
+} from "~/server/actions/client";
 
-import { createWorkspaceSchema } from "../schemas";
-import { createWorkspace } from "../server/workspace-service";
+import { createWorkspaceSchema, deleteWorkspaceSchema } from "../schemas";
+import { createWorkspace, deleteWorkspace } from "../server/workspace-service";
 
 export const createWorkspaceAction = rateLimitedAuthenticatedAction
   .metadata({ actionName: "createWorkspaceAction" })
@@ -13,4 +19,20 @@ export const createWorkspaceAction = rateLimitedAuthenticatedAction
   .action(async ({ parsedInput, ctx }) => {
     await createWorkspace(ctx.claims, parsedInput);
     redirect("/dashboard");
+  });
+
+export const deleteWorkspaceAction = memberAction
+  .metadata({ actionName: "deleteWorkspaceAction" })
+  .inputSchema(deleteWorkspaceSchema)
+  .action(async ({ parsedInput, ctx }) => {
+    if (ctx.role !== "owner") {
+      throw new ActionError("Only the owner can delete the workspace.");
+    }
+    await deleteWorkspace(
+      ctx.claims,
+      ctx.organizationName,
+      parsedInput.confirmName
+    );
+    revalidatePath("/dashboard", "layout");
+    redirect(AUTH_ROUTES.onboarding);
   });

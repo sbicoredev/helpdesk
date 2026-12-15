@@ -23,11 +23,11 @@ import {
 } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { ErrorMessage } from "~/constants/error-message";
-import { clientEnv } from "~/env/client";
 import { useSignOut } from "~/features/auth";
 import { mapToFormError } from "~/utils/form";
 
 import { useCreateWorkspace } from "../hooks/use-create-workspace";
+import { publicPageUrl } from "../public-page-url";
 import { createWorkspaceSchema, suggestSlug } from "../schemas";
 
 export const CreateWorkspaceForm = () => {
@@ -145,8 +145,7 @@ export const CreateWorkspaceForm = () => {
                       <FieldError errors={field.state.meta.errors} />
                       <FieldDescription>
                         Your public page will be at{" "}
-                        {clientEnv.NEXT_PUBLIC_APP_URL}
-                        /support/{field.state.value || "your-address"}
+                        {publicPageUrl(field.state.value || "your-address")}
                       </FieldDescription>
                     </Field>
                   );

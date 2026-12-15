@@ -3,6 +3,7 @@ import "server-only";
 import type { JwtPayload } from "@supabase/supabase-js";
 import { sql } from "drizzle-orm";
 
+import { ActionError } from "~/server/actions/action-error";
 import { withRls } from "~/server/db/client";
 
 import type { CreateWorkspaceInput } from "../schemas";
@@ -26,4 +27,18 @@ export async function createWorkspace(
   } catch (error) {
     throw toCreateWorkspaceError(error) ?? error;
   }
+}
+
+/** The database refuses anyone but the owner; the name is a guard against a slip. */
+export async function deleteWorkspace(
+  claims: JwtPayload,
+  organizationName: string,
+  confirmName: string
+) {
+  if (confirmName.trim() !== organizationName) {
+    throw new ActionError("Type the workspace name exactly to confirm.");
+  }
+  await withRls(claims, (tx) =>
+    tx.execute(sql`select private.delete_workspace()`)
+  );
 }

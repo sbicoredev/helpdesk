@@ -74,8 +74,8 @@ What is and is not known about it:
   `SECRET_KEY`, and so on) were only checked as strings inside the CLI binary, not
   by running the CLI.
 - Nothing in the job has run on GitHub: not the stack, not pgTAP against the real
-  schemas, and not the 15 browser tests (6 in `smoke.spec.ts` need only the app
-  and the database; 9 in `auth`, `account` and `workspace` need real Auth and mail).
+  schemas, and not the 17 browser tests (6 in `smoke.spec.ts` need only the app
+  and the database; 11 in `auth`, `account` and `workspace` need real Auth and mail).
 - The job runs Playwright with CI settings from `playwright.config.ts`: one
   worker, two retries, GitHub reporter.
 

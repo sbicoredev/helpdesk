@@ -10,6 +10,9 @@ Legend for clients:
   by client IP. No session needed.
 - **user** = `rateLimitedAuthenticatedAction`: a verified session that is still
   alive in the database, then a per-user, per-action limit.
+- **member** = `memberAction`: everything **user** does, plus membership of a
+  company. `ctx.organizationId`, `ctx.organizationName` and `ctx.role` come from
+  the database.
 
 ## Authentication (`src/features/auth/actions/auth-action.ts`)
 
@@ -26,18 +29,18 @@ Legend for clients:
 
 ## Settings (`src/features/settings/actions`)
 
-| Action                      | Client | Input                        | Behaviour                                                                                                                                                                                                  |
-| --------------------------- | ------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `updateProfileAction`       | user   | `updateProfileSchema`        | Changes the name, under RLS (the grant allows only `name`, avatar columns and `updated_at`)                                                                                                                |
-| `uploadAvatarAction`        | user   | `FormData` with field `file` | Rejects files over 2 MiB and anything whose first bytes are not PNG, JPEG or WebP. Stores it in the private bucket under `<user id>/<random>.<ext>`, points the profile at it, deletes the previous object |
-| `removeAvatarAction`        | user   | none                         | Clears the profile picture and deletes the object                                                                                                                                                          |
-| `changePasswordAction`      | user   | `updatePasswordSchema`       | Re-checks the current password (limited to 5 guesses per 15 minutes per user), sets the new one, then ends all other sessions                                                                              |
-| `deleteAccountAction`       | user   | `deleteAccountSchema`        | With a password on the account: the password is required and re-checked (same guess limit). Without one (OAuth only): the sign-in must be less than 24 hours old. Deletes the avatars, then the user       |
-| `requestEmailChangeAction`  | user   | `requestEmailChangeSchema`   | Asks Supabase to change the address. It sends one code to the current address and one to the new address, and changes nothing until both are confirmed                                                     |
-| `confirmEmailCodeAction`    | user   | `confirmEmailCodeSchema`     | Confirms one of the two codes (`address: "current"` or `"new"`). The current address is read from the session, never from the input. Uses the per-address code limit                                       |
-| `listSessionsAction`        | user   | none                         | The caller's live sessions (id, user agent, IP, created) from `private.list_my_sessions()`                                                                                                                 |
-| `revokeSessionAction`       | user   | `sessionIdSchema`            | Deletes one session by id; the function only deletes the caller's own                                                                                                                                      |
-| `revokeOtherSessionsAction` | user   | none                         | Ends every session except this one                                                                                                                                                                         |
+| Action                      | Client | Input                        | Behaviour                                                                                                                                                                                                                                                                                   |
+| --------------------------- | ------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `updateProfileAction`       | user   | `updateProfileSchema`        | Changes the name, under RLS (the grant allows only `name`, avatar columns and `updated_at`)                                                                                                                                                                                                 |
+| `uploadAvatarAction`        | user   | `FormData` with field `file` | Rejects files over 2 MiB and anything whose first bytes are not PNG, JPEG or WebP. Stores it in the private bucket under `<user id>/<random>.<ext>`, points the profile at it, deletes the previous object                                                                                  |
+| `removeAvatarAction`        | user   | none                         | Clears the profile picture and deletes the object                                                                                                                                                                                                                                           |
+| `changePasswordAction`      | user   | `updatePasswordSchema`       | Re-checks the current password (limited to 5 guesses per 15 minutes per user), sets the new one, then ends all other sessions                                                                                                                                                               |
+| `deleteAccountAction`       | user   | `deleteAccountSchema`        | With a password on the account: the password is required and re-checked (same guess limit). Without one (OAuth only): the sign-in must be less than 24 hours old. Deletes the avatars, then the user. Refused with a clear message for the owner of a workspace, before anything is deleted |
+| `requestEmailChangeAction`  | user   | `requestEmailChangeSchema`   | Asks Supabase to change the address. It sends one code to the current address and one to the new address, and changes nothing until both are confirmed                                                                                                                                      |
+| `confirmEmailCodeAction`    | user   | `confirmEmailCodeSchema`     | Confirms one of the two codes (`address: "current"` or `"new"`). The current address is read from the session, never from the input. Uses the per-address code limit                                                                                                                        |
+| `listSessionsAction`        | user   | none                         | The caller's live sessions (id, user agent, IP, created) from `private.list_my_sessions()`                                                                                                                                                                                                  |
+| `revokeSessionAction`       | user   | `sessionIdSchema`            | Deletes one session by id; the function only deletes the caller's own                                                                                                                                                                                                                       |
+| `revokeOtherSessionsAction` | user   | none                         | Ends every session except this one                                                                                                                                                                                                                                                          |
 
 ## Notifications (`src/features/notification/actions/notification-action.ts`)
 
@@ -59,6 +62,7 @@ Each action `href` must be a path on this site, or `createNotification` throws.
 | Action                  | Client | Input                   | Behaviour                                                                                                                                                                                                                                                                                                  |
 | ----------------------- | ------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `createWorkspaceAction` | user   | `createWorkspaceSchema` | Calls `private.create_workspace(name, slug)` as the caller, which makes them the owner, then redirects to `/dashboard`. Answers "That address is already taken", "You already belong to a workspace" and "Sign in with a verified email address" from the database's own errors (`toCreateWorkspaceError`) |
+| `deleteWorkspaceAction` | member | `deleteWorkspaceSchema` | Owner only (checked here and again by `private.delete_workspace()`). The typed name must match the workspace name exactly. Deletes the company and, by cascade, its memberships, then redirects to `/onboarding`                                                                                           |
 
 ## Schemas
 
@@ -79,6 +83,7 @@ Each action `href` must be a path on this site, or `createNotification` throws.
 | `sessionIdSchema`           | `sessionId` (UUID)                                                                                                              |
 | `notificationIdSchema`      | `id` (UUID)                                                                                                                     |
 | `createWorkspaceSchema`     | `name` (trimmed, 2 to 60 characters, no web address), `slug` (3 to 40 characters, lowercase letters, digits and single hyphens) |
+| `deleteWorkspaceSchema`     | `confirmName` (at most 100 characters)                                                                                          |
 
 Password rules wherever a password is chosen or checked at sign-in
 (`passwordValidator` in `src/shared/lib/validators/common.ts`): 8 to 30
