@@ -34,12 +34,8 @@ export const profiles = app.table(
     avatarPath: text("avatar_path"),
     /** Picture supplied by an OAuth provider (https only). */
     avatarUrl: text("avatar_url"),
-    role: text("role", { enum: ["admin", "user"] })
-      .notNull()
-      .default("user"),
     /** Mirrors auth.users.banned_until. */
     bannedUntil: timestamp("banned_until", { withTimezone: true }),
-    banReason: text("ban_reason"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -49,7 +45,6 @@ export const profiles = app.table(
       .notNull(),
   },
   (table) => [
-    check("profiles_role_check", sql`${table.role} in ('admin', 'user')`),
     check("profiles_name_length", sql`char_length(${table.name}) <= 100`),
     check(
       "profiles_avatar_path_owned",

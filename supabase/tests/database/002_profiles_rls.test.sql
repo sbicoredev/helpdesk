@@ -2,7 +2,7 @@
 -- Identities are simulated the way the app does it: the JWT claims go into
 -- request.jwt.claims and the role is switched to `authenticated`.
 begin;
-select plan(31);
+select plan(28);
 
 create schema tap;
 grant usage on schema tap to public;
@@ -28,7 +28,7 @@ begin
 end $$;
 grant execute on function tap.as_user(uuid, uuid, jsonb), tap.as_anon(), tap.rows_changed(text) to public;
 
--- alice, bob: ordinary users. carol: admin. dave: banned. erin: session revoked.
+-- alice, bob, carol: ordinary users. dave: banned. erin: session revoked.
 -- frank: session older than the 7 day limit.
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data, banned_until) values
   ('a0000000-0000-0000-0000-00000000000a', 'alice@example.test', now(), '{"name":"Alice"}', null),
@@ -37,7 +37,6 @@ insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data, banne
   ('d0000000-0000-0000-0000-00000000000d', 'dave@example.test',  now(), '{"name":"Dave"}', now() + interval '1 day'),
   ('e0000000-0000-0000-0000-00000000000e', 'erin@example.test',  now(), '{"name":"Erin"}', null),
   ('f0000000-0000-0000-0000-00000000000f', 'frank@example.test', now(), '{"name":"Frank"}', null);
-update app.profiles set role = 'admin' where id = 'c0000000-0000-0000-0000-00000000000c';
 insert into auth.sessions (id, user_id, created_at) values
   ('a1000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', now()),
   ('b1000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', now()),
@@ -56,14 +55,10 @@ select is(tap.rows_changed($$update app.profiles set name = 'Alice B' where id =
   1::bigint, 'a user can rename themselves');
 select is(tap.rows_changed($$update app.profiles set name = 'Pwned' where id = 'b0000000-0000-0000-0000-00000000000b'$$),
   0::bigint, 'a user cannot rename someone else');
-select throws_ok($$ update app.profiles set role = 'admin' where id = 'a0000000-0000-0000-0000-00000000000a' $$,
-  '42501', null, 'a user cannot grant themselves the admin role');
 select throws_ok($$ update app.profiles set email = 'x@example.test' where id = 'a0000000-0000-0000-0000-00000000000a' $$,
   '42501', null, 'a user cannot write their own email');
 select throws_ok($$ update app.profiles set banned_until = null where id = 'a0000000-0000-0000-0000-00000000000a' $$,
   '42501', null, 'a user cannot write banned_until');
-select throws_ok($$ update app.profiles set ban_reason = 'x' where id = 'a0000000-0000-0000-0000-00000000000a' $$,
-  '42501', null, 'a user cannot write ban_reason');
 select throws_ok($$ update app.profiles set id = 'b0000000-0000-0000-0000-00000000000b' where id = 'a0000000-0000-0000-0000-00000000000a' $$,
   '42501', null, 'a user cannot change their profile id');
 select throws_ok($$ update app.profiles set avatar_path = 'b0000000-0000-0000-0000-00000000000b/x.png' where id = 'a0000000-0000-0000-0000-00000000000a' $$,
@@ -84,21 +79,19 @@ reset role;
 select tap.as_user('b0000000-0000-0000-0000-00000000000b', 'b1000000-0000-0000-0000-000000000001',
   '{"user_metadata":{"role":"admin"},"app_metadata":{"role":"admin"},"role_name":"admin"}');
 select is((select count(*) from app.profiles), 1::bigint,
-  'role claims inside the token (user_metadata etc.) do not make a user an admin');
+  'role claims inside the token (user_metadata etc.) do not widen what a user can read');
 
--- carol (admin) -------------------------------------------------------------
+-- carol, who is in no company with anyone ------------------------------------
 reset role;
 select tap.as_user('c0000000-0000-0000-0000-00000000000c', 'c1000000-0000-0000-0000-000000000001');
-select is((select count(*) from app.profiles), 6::bigint, 'an admin can read every profile');
+select is((select count(*) from app.profiles), 1::bigint, 'a user in no company sees only their own profile');
 select is(tap.rows_changed($$update app.profiles set name = 'Hijack' where id = 'b0000000-0000-0000-0000-00000000000b'$$),
-  0::bigint, 'even an admin cannot edit another user''s profile directly (only through the admin functions)');
-select throws_ok($$ update app.profiles set role = 'user' where id = 'c0000000-0000-0000-0000-00000000000c' $$,
-  '42501', null, 'an admin cannot write role directly either');
+  0::bigint, 'and cannot edit another user''s profile');
 
--- carol with a revoked / expired / banned session ----------------------------
+-- carol with a revoked session ------------------------------------------------
 reset role;
 select tap.as_user('c0000000-0000-0000-0000-00000000000c', 'c1999999-0000-0000-0000-000000000009');
-select is((select count(*) from app.profiles), 0::bigint, 'a revoked session reads nothing, even as an admin');
+select is((select count(*) from app.profiles), 0::bigint, 'a revoked session reads nothing');
 
 reset role;
 select tap.as_user('a0000000-0000-0000-0000-00000000000a', 'b1000000-0000-0000-0000-000000000001');

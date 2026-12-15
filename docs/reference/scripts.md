@@ -54,7 +54,7 @@ adds.
 | `db:push`         | `supabase db push --remote`       | Apply pending migrations to the **linked hosted** project (try `--dry-run` first) |
 | `db:studio`       | `drizzle-kit studio`              | Drizzle Studio, connected with `DIRECT_URL`                                       |
 | `db:app-password` | `tsx scripts/set-app-password.ts` | Set the password of the `app_server` role (see below)                             |
-| `db:seed`         | `tsx scripts/seed.ts`             | Create or promote an admin (see below)                                            |
+| `db:seed`         | `tsx scripts/seed.ts`             | Create a local user (see below)                                                   |
 | `db:test`         | `supabase test db`                | Run the pgTAP tests in `supabase/tests/database` against the local database       |
 
 Locally, migrations are applied by `supabase start` and `db:reset`; to apply new
@@ -100,18 +100,18 @@ password shorter than 16 characters. Put the same password in `DATABASE_URL`.
 
 ### `seed.ts`
 
-Creates a confirmed user through the Auth admin API (secret key) and sets
-`role = 'admin'` on its profile through `DIRECT_URL`; the running app cannot
-grant roles. It is safe to run again: an existing user is promoted.
+Creates a confirmed user through the Auth admin API (secret key). The user has
+no company, so signing in leads to the page that creates one. It is safe to run
+again: an existing user is left as it is.
 
-| Variable              | Default                                                                             |
-| --------------------- | ----------------------------------------------------------------------------------- |
-| `SEED_ADMIN_EMAIL`    | `admin@example.com`                                                                 |
-| `SEED_ADMIN_PASSWORD` | `Admin123!`, accepted only when `SUPABASE_URL` points at `127.0.0.1` or `localhost` |
+| Variable        | Default                                                                                |
+| --------------- | -------------------------------------------------------------------------------------- |
+| `SEED_EMAIL`    | `dev@example.com`                                                                      |
+| `SEED_PASSWORD` | `Password123!`, accepted only when `SUPABASE_URL` points at `127.0.0.1` or `localhost` |
 
-On any other project the script refuses unless `SEED_ADMIN_PASSWORD` is set,
-because the default is public. It does not create demo data; a new user gets a
-welcome notification from the database trigger.
+On any other project the script refuses unless `SEED_PASSWORD` is set, because
+the default is public. It does not create demo data; a new user gets a welcome
+notification from the database trigger.
 
 ### `start-standalone.sh`
 

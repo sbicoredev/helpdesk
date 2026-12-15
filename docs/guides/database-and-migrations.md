@@ -113,21 +113,20 @@ schema. Prefer changes that are compatible with both:
 
 ## Seed data
 
-`pnpm db:seed` (`scripts/seed.ts`) creates `admin@example.com` through the Auth
-admin API (secret key) and then sets `role = 'admin'` on its profile through
-`DIRECT_URL`, which the running app is deliberately unable to do. It makes no
-demo data: the welcome notification comes from the sign-up trigger.
+`pnpm db:seed` (`scripts/seed.ts`) creates `dev@example.com` through the Auth
+admin API (secret key). It makes no demo data: the welcome notification comes
+from the sign-up trigger.
 
 The default password is in the file, so the script uses it for a local stack only
-and refuses any other project unless you set `SEED_ADMIN_EMAIL` and
-`SEED_ADMIN_PASSWORD`. Extend it for your own fixtures and keep that guard.
+and refuses any other project unless you set `SEED_EMAIL` and
+`SEED_PASSWORD`. Extend it for your own fixtures and keep that guard.
 
 ## Connection settings
 
-| Variable       | Used by                                                | Role                                               |
-| -------------- | ------------------------------------------------------ | -------------------------------------------------- |
-| `DATABASE_URL` | the running app (`src/server/db/client.ts`)            | `app_server`, which has no table privileges itself |
-| `DIRECT_URL`   | `db:app-password`, `db:seed`, `db:studio`, e2e helpers | `postgres`, the owner; never used by the app       |
+| Variable       | Used by                                     | Role                                               |
+| -------------- | ------------------------------------------- | -------------------------------------------------- |
+| `DATABASE_URL` | the running app (`src/server/db/client.ts`) | `app_server`, which has no table privileges itself |
+| `DIRECT_URL`   | `db:app-password`, `db:studio`, e2e helpers | `postgres`, the owner; never used by the app       |
 
 The `pg` pool uses its defaults; change `src/server/db/client.ts` if you need
 limits or a read replica. TLS is verified for every host except local ones

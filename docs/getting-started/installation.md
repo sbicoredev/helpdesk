@@ -30,7 +30,7 @@ password; the script sets one using `DIRECT_URL` (the owner connection). The
 script refuses passwords shorter than 16 characters.
 
 ```bash
-pnpm db:seed             # admin@example.com / Admin123!
+pnpm db:seed             # dev@example.com / Password123!
 pnpm dev                 # http://localhost:3000
 ```
 
@@ -40,15 +40,15 @@ Emails (sign-up codes, resets) arrive in Mailpit at http://localhost:54324.
 ## After `pnpm db:reset`
 
 The database is rebuilt from the migrations, so `app_server` loses its password
-and the seed admin disappears. Run `pnpm db:app-password` and `pnpm db:seed`
+and the seed user disappears. Run `pnpm db:app-password` and `pnpm db:seed`
 again.
 
 ## Seeding
 
-`scripts/seed.ts` creates (or promotes) the admin through the Auth admin API.
-It runs against a local stack with the default password. For any other project
-it refuses unless `SEED_ADMIN_PASSWORD` is set (and `SEED_ADMIN_EMAIL` to choose
-the address).
+`scripts/seed.ts` creates a confirmed user through the Auth admin API. It runs
+against a local stack with the default password. For any other project it
+refuses unless `SEED_PASSWORD` is set (and `SEED_EMAIL` to choose the address).
+The user has no company yet; signing in leads to the page that creates one.
 
 ## Checks
 

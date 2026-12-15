@@ -1,7 +1,7 @@
 -- Triggers on auth.users keep app.profiles in step. Whatever a user puts into
--- their own user_metadata must never become a role.
+-- their own user_metadata must never make them a member of a company.
 begin;
-select plan(22);
+select plan(21);
 
 create schema tap;
 grant usage on schema tap to public;
@@ -48,9 +48,8 @@ select is((select name from app.profiles where id = 'd0000000-0000-0000-0000-000
 select is((select char_length(name) from app.profiles where id = 'c0000000-0000-0000-0000-00000000000c'), 100, 'a long name is cut to 100 characters');
 select is((select avatar_url from app.profiles where id = 'a0000000-0000-0000-0000-00000000000a'), 'https://cdn.example.test/a.png', 'an https picture is kept');
 select is((select avatar_url from app.profiles where id = 'b0000000-0000-0000-0000-00000000000b'), null, 'a non-https picture is dropped');
-select is((select role from app.profiles where id = 'c0000000-0000-0000-0000-00000000000c'), 'user',
-  'a role in user_metadata or app_metadata does not make an admin');
-select is((select count(*) from app.profiles where role <> 'user'), 0::bigint, 'every new profile starts as a plain user');
+select is((select count(*) from app.memberships), 0::bigint,
+  'a role in user_metadata or app_metadata does not put anyone in a company');
 select is((select count(*) from app.notifications where title = 'Welcome!'), 4::bigint, 'each new user gets exactly one welcome notification');
 
 -- Updates are mirrored ---------------------------------------------------------
@@ -64,7 +63,7 @@ update auth.users set banned_until = null where id = 'b0000000-0000-0000-0000-00
 select is((select banned_until from app.profiles where id = 'b0000000-0000-0000-0000-00000000000b'), null, 'lifting a ban is mirrored');
 update auth.users set raw_user_meta_data = '{"role":"admin","name":"Changed"}'
   where id = 'd0000000-0000-0000-0000-00000000000d';
-select is((select role from app.profiles where id = 'd0000000-0000-0000-0000-00000000000d'), 'user', 'editing user_metadata later never changes the role');
+select is((select count(*) from app.memberships), 0::bigint, 'editing user_metadata later does not put anyone in a company either');
 select is((select name from app.profiles where id = 'd0000000-0000-0000-0000-00000000000d'), 'dave', '... or the name (the profile owns it)');
 
 -- Deleting a user removes everything that hangs off them ---------------------

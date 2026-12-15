@@ -43,6 +43,20 @@
       "when": 1797322563266,
       "tag": "20261215081603_workspace_security",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797324064641,
+      "tag": "20261215084104_drop_site_admin_functions",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797324070804,
+      "tag": "20261215084110_drop_profile_admin_columns",
+      "breakpoints": true
     }
   ]
 }

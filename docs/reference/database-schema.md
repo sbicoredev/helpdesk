@@ -34,15 +34,14 @@ One row per `auth.users` row, created by the trigger `app_on_auth_user_created`.
 | `name`           | text        | not null, default `''`; at most 100 characters                  |
 | `avatar_path`    | text        | object in the private `avatars` bucket; must start with `<id>/` |
 | `avatar_url`     | text        | picture from an OAuth provider; must start with `https://`      |
-| `role`           | text        | `admin` or `user` (check constraint), default `user`            |
 | `banned_until`   | timestamptz | mirrored from `auth.users.banned_until`                         |
-| `ban_reason`     | text        | set through `private.admin_set_ban_reason`                      |
 | `created_at`     | timestamptz | not null, default now                                           |
 | `updated_at`     | timestamptz | not null, default now, set on update                            |
 
 Grants for `authenticated`: `select`, and `update (name, avatar_path, avatar_url,
 updated_at)` only (no insert, no delete). Policies: a user reads and updates their
-own row; admins read all rows; every policy requires a live session.
+own row, and read the rows of the members of their own company; every policy
+requires a live session.
 
 ## `app.session_devices`
 
@@ -99,7 +98,8 @@ One company. Created and deleted only by `private.create_workspace` and
 
 Bucket `avatars`: private, 2 MiB, `image/png`, `image/jpeg`, `image/webp`.
 Objects are named `<user id>/<random uuid>.<ext>`. Policies on `storage.objects`: a user may read, upload and delete objects in their
-own folder, admins may read all; there is no update policy. Details in [Database security](../architecture/database-security.md#storage).
+own folder, and read the folders of the members of their own company; there is no
+update policy. Details in [Database security](../architecture/database-security.md#storage).
 
 ## Functions and triggers (schema `private`)
 

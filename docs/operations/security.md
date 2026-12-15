@@ -18,8 +18,8 @@ Supabase stack or a hosted project; see
 | CSP                  | Static Content-Security-Policy, see [below](#content-security-policy)                                                                                                                                                                                      | `next.config.ts`                                                                                           |
 | Browser and Supabase | The browser never talks to Supabase: no browser client, no public Supabase key, `connect-src 'self'`. Session cookies are httpOnly, so page script cannot read the tokens                                                                                  | `src/server/supabase/cookie-options.ts`                                                                    |
 | Identity             | `getClaims()` verifies the JWT signature; then a profile read under RLS must succeed, which fails for a revoked, banned or expired session even while the token is valid                                                                                   | `src/server/auth/get-current-session.ts`                                                                   |
-| Database             | The app logs in as `app_server` (no table privileges, no `BYPASSRLS`) and switches to `authenticated` per transaction. Column grants stop users writing their own role or ban fields                                                                       | [Database security](../architecture/database-security.md), `src/server/db/client.ts`                       |
-| Roles                | In `app.profiles`, never in `user_metadata`                                                                                                                                                                                                                | `supabase/migrations`                                                                                      |
+| Database             | The app logs in as `app_server` (no table privileges, no `BYPASSRLS`) and switches to `authenticated` per transaction. Column grants stop users writing their own email or ban fields                                                                      | [Database security](../architecture/database-security.md), `src/server/db/client.ts`                       |
+| Roles                | In `app.memberships`, never in `user_metadata`                                                                                                                                                                                                             | `supabase/migrations`                                                                                      |
 | Sessions             | Absolute 7 days, enforced in the database and by the Auth time-box; secure cookies in production; other sessions end on password change, all end on password reset                                                                                         | [Database security](../architecture/database-security.md#session-lifetime)                                 |
 | Sign-in and codes    | Email confirmation required; 6-digit codes valid 300 s; password rules in `supabase/config.jsonc` and `passwordValidator`; the sign-up and reset answers do not reveal whether an address has an account                                                   | `supabase/config.jsonc`, `src/features/auth/server/auth-service.ts`                                        |
 | Sensitive actions    | Email change needs a code from **both** addresses; password change and account deletion re-check the password (5 guesses per 15 minutes per user); an OAuth-only account must have signed in within 24 hours                                               | `src/features/settings/server/profile-service.ts`                                                          |
@@ -68,7 +68,7 @@ Stated plainly, so you can decide what to add:
   app never sends the key to the browser; keep it that way.
 - **EXIF data is not stripped from uploaded pictures.** A photo can carry GPS
   coordinates and device details. The bucket is private and the avatar route serves
-  an object only to its owner and to admins, but the bytes are stored as uploaded.
+  an object only to its owner and the members of the same company, but the bytes are stored as uploaded.
   Re-encode the image on upload if that matters; there is no image library in the
   template.
 - **Passwords are limited to 30 characters, at sign-in too.** `passwordValidator`
@@ -92,7 +92,6 @@ Stated plainly, so you can decide what to add:
   `next-router-prefetch` header before the proxy runs
   ([Rate limiting](../architecture/rate-limiting.md)). This is stricter than
   intended, and can return 429 to ordinary visitors when `RATE_LIMIT_MAX` is low.
-- **Admins can read every user's avatar** (the storage policy allows it).
 - **Members of a company can read each other's profile row and picture**,
   including the email address. The team list needs it.
 - **`enableSignUp` in `src/configs/auth-config.ts` is an app switch.** Supabase's
@@ -280,7 +279,7 @@ Before launch:
 
 **Accounts**
 
-- [ ] `pnpm db:seed` was **not** run; no `admin@example.com` account exists
+- [ ] `pnpm db:seed` was **not** run; no `dev@example.com` account exists
 - [ ] You decided about the [known limits](#known-limits), in particular the
       30-character password cap and EXIF data in uploads
 
@@ -300,7 +299,7 @@ Before launch:
   (Supabase Auth offers them; the app does not wire them).
 - Re-encode uploaded images, which also removes EXIF data.
 - A database constraint on notification `href` values.
-- An audit log for admin actions.
+- An audit log for changes made by owners and admins.
 - Per-IP limits at the edge (CDN or WAF) in addition to the app's limits.
 - Pin and review GitHub Actions by SHA across the whole workflow.
 

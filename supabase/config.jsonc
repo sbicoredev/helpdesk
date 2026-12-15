@@ -17,7 +17,7 @@
     "shadow_port": 54320,
     "major_version": 17,
     "migrations": { "enabled": true },
-    "seed": { "enabled": false } // the admin account is created by `pnpm db:seed`
+    "seed": { "enabled": false } // the local account is created by `pnpm db:seed`
   },
 
   "realtime": { "enabled": false },
