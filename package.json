@@ -4,6 +4,7 @@
   "description": "Multi-company helpdesk",
   "private": true,
   "license": "MIT",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=26.15.0",
     "pnpm": ">=12.29.0"
