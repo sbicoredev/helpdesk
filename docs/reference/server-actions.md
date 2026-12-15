@@ -10,8 +10,6 @@ Legend for clients:
   by client IP. No session needed.
 - **user** = `rateLimitedAuthenticatedAction`: a verified session that is still
   alive in the database, then a per-user, per-action limit.
-- **admin** = `adminAction`: everything **user** does, plus `role === "admin"`.
-  The database checks the role again in `private.admin_*`.
 
 ## Authentication (`src/features/auth/actions/auth-action.ts`)
 
@@ -62,40 +60,25 @@ Each action `href` must be a path on this site, or `createNotification` throws.
 | ----------------------- | ------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `createWorkspaceAction` | user   | `createWorkspaceSchema` | Calls `private.create_workspace(name, slug)` as the caller, which makes them the owner, then redirects to `/dashboard`. Answers "That address is already taken", "You already belong to a workspace" and "Sign in with a verified email address" from the database's own errors (`toCreateWorkspaceError`) |
 
-## Admin (`src/features/admin/actions/admin-action.ts`)
-
-Every admin action also refuses to target the caller's own account, in the action
-and again in `private.assert_admin_target`.
-
-| Action                     | Client | Input           | Behaviour                                                                                                                                                     |
-| -------------------------- | ------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setUserRoleAction`        | admin  | `setRoleSchema` | Sets `admin` or `user` in `app.profiles` through `private.admin_set_role`                                                                                     |
-| `banUserAction`            | admin  | `banUserSchema` | Stores the reason (this call also authorizes the admin), bans through the Auth admin API for the given days or permanently, then ends all the user's sessions |
-| `unbanUserAction`          | admin  | `userIdSchema`  | Clears the reason, then lifts the ban in Auth                                                                                                                 |
-| `removeUserAction`         | admin  | `userIdSchema`  | Authorizes in the database, deletes the user's avatars, deletes the user through the Auth admin API. Profile and notifications cascade                        |
-| `revokeUserSessionsAction` | admin  | `userIdSchema`  | Deletes all of a user's sessions                                                                                                                              |
-
 ## Schemas
 
-| Schema                      | Fields                                                                                                       |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `signInSchema`              | `email`, `password`, `rememberMe?` (accepted but not used anywhere)                                          |
-| `signUpSchema`              | `name` (trimmed, 3 to 30 characters), `email`, `password`, `confirmPassword`                                 |
-| `verifyEmailSchema`         | `email`, `otp` (exactly six digits)                                                                          |
-| `sendVerificationOtpSchema` | `email`                                                                                                      |
-| `forgotPasswordSchema`      | `email`                                                                                                      |
-| `resetPasswordSchema`       | `email`, `otp` (six digits), `password`, `confirmPassword`                                                   |
-| OAuth input                 | `provider` (`google` or `github`), `redirectTo?` (at most 2000 characters)                                   |
-| `updateProfileSchema`       | `name` (trimmed, 2 to 30 characters)                                                                         |
-| `updatePasswordSchema`      | `currentPassword` (1 to 128 characters, no strength rules), `newPassword`, `confirmPassword`                 |
-| `deleteAccountSchema`       | `password?` (at most 128)                                                                                    |
-| `requestEmailChangeSchema`  | `newEmail`                                                                                                   |
-| `confirmEmailCodeSchema`    | `newEmail`, `otp` (six digits), `address` (`current` or `new`)                                               |
-| `sessionIdSchema`           | `sessionId` (UUID)                                                                                           |
-| `notificationIdSchema`      | `id` (UUID)                                                                                                  |
-| `userIdSchema`              | `userId` (UUID)                                                                                              |
-| `setRoleSchema`             | `userId` (UUID), `role` (`admin` or `user`)                                                                  |
-| `banUserSchema`             | `userId` (UUID), `reason?` (trimmed, at most 200), `days?` (integer 1 to 365; leave out for a permanent ban) |
+| Schema                      | Fields                                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `signInSchema`              | `email`, `password`, `rememberMe?` (accepted but not used anywhere)                                                             |
+| `signUpSchema`              | `name` (trimmed, 3 to 30 characters), `email`, `password`, `confirmPassword`                                                    |
+| `verifyEmailSchema`         | `email`, `otp` (exactly six digits)                                                                                             |
+| `sendVerificationOtpSchema` | `email`                                                                                                                         |
+| `forgotPasswordSchema`      | `email`                                                                                                                         |
+| `resetPasswordSchema`       | `email`, `otp` (six digits), `password`, `confirmPassword`                                                                      |
+| OAuth input                 | `provider` (`google` or `github`), `redirectTo?` (at most 2000 characters)                                                      |
+| `updateProfileSchema`       | `name` (trimmed, 2 to 30 characters)                                                                                            |
+| `updatePasswordSchema`      | `currentPassword` (1 to 128 characters, no strength rules), `newPassword`, `confirmPassword`                                    |
+| `deleteAccountSchema`       | `password?` (at most 128)                                                                                                       |
+| `requestEmailChangeSchema`  | `newEmail`                                                                                                                      |
+| `confirmEmailCodeSchema`    | `newEmail`, `otp` (six digits), `address` (`current` or `new`)                                                                  |
+| `sessionIdSchema`           | `sessionId` (UUID)                                                                                                              |
+| `notificationIdSchema`      | `id` (UUID)                                                                                                                     |
+| `createWorkspaceSchema`     | `name` (trimmed, 2 to 60 characters, no web address), `slug` (3 to 40 characters, lowercase letters, digits and single hyphens) |
 
 Password rules wherever a password is chosen or checked at sign-in
 (`passwordValidator` in `src/shared/lib/validators/common.ts`): 8 to 30

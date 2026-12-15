@@ -22,11 +22,6 @@ test("anonymous users are redirected from the dashboard to sign-in", async ({
   expect(callback).toBe("/dashboard/settings/account?tab=1&x=2");
 });
 
-test("admin pages are not reachable anonymously", async ({ page }) => {
-  await page.goto("/dashboard/users");
-  await expect(page).toHaveURL(/\/signin\?/u);
-});
-
 test("unknown routes render the custom 404", async ({ page }) => {
   const response = await page.goto("/definitely-not-a-page");
   expect(response?.status()).toBe(404);

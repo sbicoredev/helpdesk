@@ -12,7 +12,6 @@ publicAction                       logging + error handling (base)
   authRoutesActionClient           + stricter auth-route limit, keyed by client IP
   authenticatedAction              + requires a valid session
     rateLimitedAuthenticatedAction + per-user rate limit, keyed by user and action name
-      adminAction                  + requires role === "admin"
 ```
 
 | Client                           | Use for                                                              | Context added                           |
@@ -22,9 +21,8 @@ publicAction                       logging + error handling (base)
 | `authRoutesActionClient`         | sign-in, sign-up, OTP, password reset                                | none                                    |
 | `authenticatedAction`            | signed-in actions that need no limit (**no rate limit by itself**)   | `ctx.user`, `ctx.session`, `ctx.claims` |
 | `rateLimitedAuthenticatedAction` | the default for signed-in actions                                    | same                                    |
-| `adminAction`                    | admin-only actions                                                   | same, plus `ctx.isAdmin`                |
 
-`ctx.user` is an `AuthUser` (`id`, `name`, `email`, `image`, `role`, `banned`)
+`ctx.user` is an `AuthUser` (`id`, `name`, `email`, `image`)
 built from the profile row. `ctx.claims` are the verified JWT claims; pass them
 to `withRls(ctx.claims, ...)` so the query runs as that user. They come from
 `getCurrentSession()`, which already confirmed the session is alive.
@@ -53,9 +51,8 @@ Rules:
   name appears in logs and is the rate-limit identifier for per-user limits.
 - **No `userId` in the schema.** Use `ctx.user.id`. The database enforces it
   too (RLS), but do not rely on that alone.
-- **`adminAction` is not the only admin check.** The `private.admin_*`
-  functions re-check the role in the database and refuse the caller's own
-  account.
+- **The action is not the only check.** Row Level Security and the `private`
+  functions decide again in the database, whatever the action allowed.
 - **Keep actions thin.** Validate, authorise, then call a service function.
 - **Hooks import actions directly** from `actions/<name>-action.ts`; the files
   start with `"use server"`.

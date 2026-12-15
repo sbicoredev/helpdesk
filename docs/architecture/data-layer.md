@@ -80,10 +80,10 @@ action  ->  service  ->  repository  ->  withRls(claims, tx => ...)
   throws `ActionError` for expected failures. Server-only entry points such as
   `createNotification(userId, ...)` call `private.create_notification` through
   `asServer`; there is deliberately no client-facing action for them.
-- **Auth, settings and admin services** also call Supabase Auth and Storage
+- **Auth, settings and workspace services** also call Supabase Auth and Storage
   (`src/server/supabase/clients.ts`) and `private.*` functions
-  (`select private.admin_set_role(...)` and so on) instead of plain queries where
-  the database has to authorize the change.
+  (`select private.create_workspace(...)` and so on) instead of plain queries
+  where the database has to authorize the change.
 
 Server Components call services directly (the dashboard layout calls
 `getNotificationSummary(auth.claims)`). Only mutations travel through actions.

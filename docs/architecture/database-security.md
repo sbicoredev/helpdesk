@@ -97,21 +97,6 @@ company.
 | `handle_new_user()`, `handle_user_updated()`                      | triggers only          | Keep `profiles` in step with `auth.users`                                 |
 | `session_max_age()`                                               | definer functions only | The lifetime limit                                                        |
 
-Banning runs in this order (`banUser` in
-`src/features/admin/server/admin-service.ts`):
-
-1. `private.admin_set_ban_reason` stores the reason. It starts with
-   `assert_admin_target`, so this call is also what **authorizes** the admin: if
-   the caller is not an admin, or is the target, it raises and nothing else runs.
-2. The Auth admin API (`updateUserById` with `ban_duration`) bans the user. This
-   uses the secret key, which bypasses RLS, and is why step 1 comes first.
-3. `private.admin_revoke_sessions` deletes the user's sessions (it checks
-   `assert_admin_target` again).
-
-Lifting a ban is the same without step 3: `admin_set_ban_reason(user, null)`, then
-`ban_duration: "none"`. Deleting a user calls `assert_admin_target` first, then
-removes the avatars and uses the admin API.
-
 ## Session lifetime
 
 Supabase sessions do not expire by default, and the time-box setting is a

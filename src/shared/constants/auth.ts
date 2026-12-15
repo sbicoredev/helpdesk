@@ -22,5 +22,3 @@ export const AUTH_REDIRECT_PATHS = {
 
 export const OAUTH_PROVIDERS = ["google", "github"] as const;
 export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
-
-export const ROLES = ["admin", "user"] as const;

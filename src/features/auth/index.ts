@@ -6,4 +6,4 @@ export { SignUpForm } from "./components/signup-form";
 export { VerifyEmailForm } from "./components/verify-email-form";
 export { useSessionUser } from "./hooks/use-session-user";
 export { useSignOut } from "./hooks/use-signout";
-export type { AuthSession, AuthUser, UserRole } from "./types";
+export type { AuthSession, AuthUser } from "./types";

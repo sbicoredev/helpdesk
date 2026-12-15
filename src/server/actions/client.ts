@@ -83,14 +83,3 @@ export const rateLimitedAuthenticatedAction = authenticatedAction.use(
     return next();
   }
 );
-
-/** Admin client: requires admin role (and is rate limited per user) */
-export const adminAction = rateLimitedAuthenticatedAction.use(
-  ({ next, ctx }) => {
-    // ctx.user is available here (typed!) from the auth middleware
-    if (ctx.user.role !== "admin") {
-      throw new ActionError(ErrorMessage.auth.forbidden);
-    }
-    return next({ ctx: { isAdmin: true } });
-  }
-);

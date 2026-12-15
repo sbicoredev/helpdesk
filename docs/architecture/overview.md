@@ -30,7 +30,7 @@ Browser ──cookies──> Next.js server ──┬─> Supabase Auth      (pu
      than 7 days, even while the access token is still valid. For an expired
      session it also deletes the session row so the refresh token dies.
 3. **Actions** run through the client hierarchy in `src/server/actions/client.ts`
-   (rate limit, session, admin role) and call a **service**.
+   (rate limit, session) and call a **service**.
 4. **Services** run queries through `withRls(claims, ...)`
    (`src/server/db/client.ts`): a transaction that sets the JWT claims and
    switches to the `authenticated` role, so every policy applies. Trusted

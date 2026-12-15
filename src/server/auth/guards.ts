@@ -1,6 +1,6 @@
 import "server-only";
 
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
 import { AUTH_ROUTES } from "~/constants/auth";
 
@@ -28,18 +28,6 @@ export const requireMembership = async () => {
     return redirect(AUTH_ROUTES.onboarding);
   }
   return { ...session, membership };
-};
-
-/**
- * For admin-only pages. Non-admins get a 404 rather than a 403 so the
- * existence of admin routes isn't revealed.
- */
-export const requireAdmin = async () => {
-  const session = await requireSession();
-  if (session.user.role !== "admin") {
-    return notFound();
-  }
-  return session;
 };
 
 /** For sign-in style pages: signed-in visitors are sent to the app. */

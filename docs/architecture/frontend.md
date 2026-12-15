@@ -38,7 +38,7 @@ is a second reason for this design: nonces would force every page to be dynamic.
 
 - **Server Components** call a feature's service (for example
   `getNotificationSummary(user.id)`) after a guard such as `requireUser()` or
-  `requireAdmin()`.
+  `requireMembership()`.
 - **Client Components** use TanStack Query hooks from `features/<name>/hooks`.
   Pass server-fetched data as `initialData` from the single place that mounts
   first so other consumers share the cached query.
@@ -83,8 +83,8 @@ The `cn()` helper in `src/shared/lib/utils.ts` merges Tailwind classes.
 
 The dashboard sidebar is data-driven from `src/configs/dashboard-config.ts`
 (`dashboardNav`). An item is either a link (`url`) or a group
-(`parentUrl` with child `items`). `adminOnly: true` hides it from non-admins;
-the page itself must still call `requireAdmin()`.
+(`parentUrl` with child `items`). The page itself must still call its guard:
+hiding a link protects nothing.
 
 ## Styling and theming
 

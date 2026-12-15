@@ -15,14 +15,12 @@
 | `/dashboard/notifications`     | `(dashboard)` | member    | full notification list                                                                                                                                     |
 | `/dashboard/settings/account`  | `(dashboard)` | member    | profile, picture, email change, delete account                                                                                                             |
 | `/dashboard/settings/security` | `(dashboard)` | member    | password, device sessions                                                                                                                                  |
-| `/dashboard/users`             | `(dashboard)` | admin     | `?q=` email search, `?page=`; 404 for non-admins                                                                                                           |
-| `/dashboard/permissions`       | `(dashboard)` | admin     | role and permission table (display only); 404 for non-admins                                                                                               |
 
 Anonymous visitors requesting `/dashboard/**` are redirected by the proxy to
 `/signin?callback-url=<original path and query>`. The original query string is
 preserved as one encoded parameter. The proxy only checks that a verified token
 exists; the dashboard layout then calls `requireMembership()` and every page calls
-`requireSession()`, `requireMembership()` or `requireAdmin()`. These also confirm
+`requireSession()` or `requireMembership()`. These also confirm
 in the database that the session is still alive, and `requireMembership()` sends
 a user who has no company to `/onboarding`.
 
