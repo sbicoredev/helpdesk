@@ -17,9 +17,9 @@ The pipeline is `.github/workflows/ci.yaml` (GitHub Actions).
 Runs of the same branch or PR cancel earlier ones (`concurrency`). The default
 token permission is `contents: read`; jobs that need more declare it.
 
-Tool versions are set once at the top: `NODE_VERSION: 26.15.0` and
-`PNPM_VERSION: 12.29.0`. Keep them identical to `package.json` `engines` and the
-Dockerfile.
+The Node version is set once at the top: `NODE_VERSION: 26.15.0`. The pnpm
+version comes from `packageManager` in `package.json`, which `pnpm/action-setup`
+reads. Keep both in step with `engines` and the Dockerfile.
 
 ## Jobs
 
