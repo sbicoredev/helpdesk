@@ -18,8 +18,8 @@ whether a route is static from its whole layout tree. A single cookie read in th
 root layout would make every page dynamic. Instead:
 
 - The **dashboard** is authenticated and already dynamic, so
-  `(dashboard)/dashboard/layout.tsx` verifies the session and loads
-  notifications, and the group layout reads the theme cookie.
+  `(dashboard)/dashboard/layout.tsx` verifies the session and the company
+  membership and loads notifications, and the group layout reads the theme cookie.
 - **Public pages** ask the server who is signed in with a `useSessionUser()`
   query (`src/features/auth/hooks/use-session-user.ts`) that fetches
   `/api/session`, so the header can show "Sign in" or the user menu without
@@ -100,7 +100,7 @@ theme presets, fonts and dark-mode transitions are imported from
   (`%s - <site name>`), Open Graph and Twitter tags (text only, no image) from
   `siteConfig`.
 - `sitemap.ts` lists only public routes, derived from `AUTH_ROUTES`.
-- `robots.ts` disallows `/dashboard` and `/api/`.
+- `robots.ts` disallows `/dashboard`, `/onboarding` and `/api/`.
 - `manifest.ts` is driven by `siteConfig`.
 
 ## Accessibility and internationalisation

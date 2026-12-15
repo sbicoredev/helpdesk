@@ -26,7 +26,7 @@ test("sign up, verify, sign out, reset the password and sign in again", async ({
       .locator('[data-slot="input-otp"]')
       .fill(await getLatestOtpFor(email, SUBJECT.signUp));
     await page.locator('button[type="submit"]').click();
-    await expect(page).toHaveURL("/dashboard");
+    await expect(page).toHaveURL("/onboarding");
   });
 
   await test.step("session cookies are hidden from page scripts", async () => {
@@ -74,6 +74,6 @@ test("sign up, verify, sign out, reset the password and sign in again", async ({
     await page.locator('input[name="password"]').fill(PASSWORD);
     await page.locator('button[type="submit"]').click();
     await expect(page.getByText("Invalid email or password.")).toBeVisible();
-    await signIn(page, email, newPassword);
+    await signIn(page, email, newPassword, "/onboarding");
   });
 });

@@ -132,18 +132,22 @@ Behaviour:
 
 ### Existing specs
 
-| Spec                  | Needs                       | Covers                                                                                                                                                                                                |
-| --------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `e2e/smoke.spec.ts`   | app and database            | health, anonymous redirect with the full `callback-url`, admin page protection, custom 404, security headers, sitemap and robots                                                                      |
-| `e2e/auth.spec.ts`    | the real stack (Auth, mail) | sign up, verify with the emailed code, httpOnly cookies, sign out, forgot and reset password, old password rejected                                                                                   |
-| `e2e/account.spec.ts` | the real stack              | profile rename, private avatar (other users and anonymous get 404, a disguised script is refused), password change ends other sessions, session revoke, email change with two codes, account deletion |
-| `e2e/admin.spec.ts`   | the real stack              | admin pages are 404 for users; a ban ends the user's session at once                                                                                                                                  |
+| Spec                    | Needs                       | Covers                                                                                                                                                                                                |
+| ----------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `e2e/smoke.spec.ts`     | app and database            | health, anonymous redirect with the full `callback-url`, admin page protection, custom 404, security headers, sitemap and robots                                                                      |
+| `e2e/auth.spec.ts`      | the real stack (Auth, mail) | sign up, verify with the emailed code, httpOnly cookies, sign out, forgot and reset password, old password rejected                                                                                   |
+| `e2e/account.spec.ts`   | the real stack              | profile rename, private avatar (other users and anonymous get 404, a disguised script is refused), password change ends other sessions, session revoke, email change with two codes, account deletion |
+| `e2e/workspace.spec.ts` | the real stack              | sign up, land on onboarding, create a company and reach the dashboard; the address follows the name; a taken address is refused; sign out from onboarding                                             |
+| `e2e/admin.spec.ts`     | the real stack              | admin pages are 404 for users; a ban ends the user's session at once                                                                                                                                  |
 
 `e2e/helpers/mailpit.ts` exposes `getLatestOtpFor(email, subject)`. It polls
 Mailpit's API for the newest message with that subject and extracts the 6-digit
 code from the HTML. It only works against Mailpit.
 `e2e/helpers/users.ts` creates confirmed users directly (`createUser`), waits for
-hydration (`open`) and signs in (`signIn`).
+hydration (`open`) and signs in (`signIn`). `createUser` gives the user a company
+of their own so they can reach the dashboard; pass `"agent"` to make them a member
+of someone else's company, or `null` to leave them without one (they are sent to
+`/onboarding`). `signIn` expects `/dashboard` unless you pass another destination.
 
 ### Writing an e2e test
 

@@ -56,6 +56,12 @@ them from server code with `createNotification(userId, { title, body, actions })
 function it calls is executable by `app_server` only.
 Each action `href` must be a path on this site, or `createNotification` throws.
 
+## Workspaces (`src/features/workspaces/actions/workspace-action.ts`)
+
+| Action                  | Client | Input                   | Behaviour                                                                                                                                                                                                                                                                                                  |
+| ----------------------- | ------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createWorkspaceAction` | user   | `createWorkspaceSchema` | Calls `private.create_workspace(name, slug)` as the caller, which makes them the owner, then redirects to `/dashboard`. Answers "That address is already taken", "You already belong to a workspace" and "Sign in with a verified email address" from the database's own errors (`toCreateWorkspaceError`) |
+
 ## Admin (`src/features/admin/actions/admin-action.ts`)
 
 Every admin action also refuses to target the caller's own account, in the action

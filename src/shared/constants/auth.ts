@@ -8,6 +8,7 @@ export const AUTH_ROUTES = {
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
   verifyEmail: "/verify-email",
+  onboarding: "/onboarding",
 } as const;
 
 export const AUTH_REDIRECT_PATHS = {
