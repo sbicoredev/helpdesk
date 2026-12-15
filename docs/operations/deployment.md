@@ -30,6 +30,9 @@ the server real environment variables.
 
 Run these in order. The first four steps happen before the app is deployed.
 
+On Vercel, use [Hosting on Vercel, Supabase and Brevo](#hosting-on-vercel-supabase-and-brevo)
+in place of building and starting the image.
+
 1. **Create the hosted project** and note the project reference and the
    database password.
 2. **Configure Auth** in the Supabase dashboard so that it matches
@@ -104,6 +107,117 @@ project. Dashboard labels change, so the names below are the config keys.
 The Data API must not expose the `app` or `private` schemas (`api.schemas`
 lists only `public` and `graphql_public`); keep it that way on the hosted
 project.
+
+## Hosting on Vercel, Supabase and Brevo
+
+The free-tier setup: the app on Vercel (Hobby), Postgres, Auth and Storage on
+Supabase (Free), rate limiting on Upstash (Free) and mail through Brevo (Free).
+It replaces building and starting the Docker image above; the Supabase, Auth
+and verification parts still apply.
+
+Creating the accounts, entering payment details if a provider asks for them,
+verifying the sender address and pasting secrets into dashboards are done by
+the project owner. Check each provider's current limits before changing a hosted
+setting; they change.
+
+### Limits of the free tiers
+
+| Provider | Limit that matters here                                                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vercel   | Hobby is for non-commercial use. One function region. Request bodies are capped at 4.5 MB                                                                   |
+| Supabase | A free project is paused after a week with too little database activity                                                                                     |
+| Upstash  | 500,000 Redis commands a month                                                                                                                              |
+| Brevo    | 300 emails a day. A sender address on a free mail provider is replaced with Brevo's own, so some messages may land in spam. Supabase Auth shares this quota |
+
+### Supabase
+
+1. Create the project in the region closest to your users, with Postgres 17.
+2. Apply the migrations and give `app_server` a password as described in the
+   deploy list above. `DIRECT_URL` is the owner connection for that script. The
+   direct host is IPv6 only, so from an IPv4-only machine use the **session
+   pooler** string (port 5432, user `postgres.<project-ref>`).
+3. `DATABASE_URL` is the **transaction pooler** string: port 6543 and the user
+   written `app_server.<project-ref>`. Copy the host from the Connect dialog; its
+   name cannot be derived from the region. Percent-encode any reserved character
+   in the password (a password from `openssl rand -hex 24` needs none). The app
+   needs no driver setting for transaction mode: it uses no named prepared
+   statements, and `withRls` sets the role and claims with `set_config(..., true)`
+   inside one transaction.
+4. Download the CA certificate from Database Settings and put its PEM in
+   `DATABASE_CA_CERT`. Without it the verified TLS connection fails for a
+   certificate the system does not trust.
+
+### Brevo, for Supabase Auth mail
+
+Supabase's built-in sender only delivers to members of your Supabase
+organization and is limited to two messages an hour, so sign-up codes to anyone
+else need custom SMTP.
+
+1. Verify one sender address in Brevo. Use exactly that address as the sender in
+   Supabase.
+2. Create an **SMTP key** (Settings, SMTP and API). The relay accepts SMTP keys
+   only, not API keys.
+3. In Supabase, Authentication, SMTP settings: host `smtp-relay.brevo.com`, port
+   `587`, username your Brevo login email, password the SMTP key, sender the
+   verified address.
+4. Vercel and Supabase have no fixed outgoing address, so leave Brevo's
+   authorized-IP restriction off for the key.
+5. Turning custom SMTP on in the dashboard raises Supabase's email limit to 30
+   an hour (`auth.rate_limit.email_sent`). Keep it below what you want Brevo's
+   daily quota to carry.
+6. Request transactional sending in Brevo if it has not been enabled for the
+   account.
+
+Brevo's own guide for Supabase asks for a sender on a domain you have verified
+with SPF and DKIM. Sending from a single verified address without a domain is
+not confirmed to work: try sign-up with addresses at several providers and look
+in the Auth logs. A verified domain fixes deliverability later.
+
+### Vercel
+
+1. Create the project (Hobby) from the repository with the Vercel CLI, or
+   connect a Git remote and turn on deployment from `main`.
+2. Set these environment variables for Production:
+
+   | Variable                                                          | Value                                                                              |
+   | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+   | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_APP_NAME`                     | The public origin and the app name. They are read at build time, so set them first |
+   | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` | From the Supabase dashboard                                                        |
+   | `DATABASE_URL`, `DATABASE_CA_CERT`                                | As above                                                                           |
+   | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`              | From the Upstash console                                                           |
+   | `ENABLE_EXPERIMENTAL_COREPACK`                                    | `1`, so the build uses the pnpm version in `packageManager`                        |
+   | `RATE_LIMIT_TTL`, `RATE_LIMIT_MAX`                                | `10`, `30`                                                                         |
+   | `AUTH_RATE_LIMIT_TTL`, `AUTH_RATE_LIMIT_MAX`                      | `10`, `10`                                                                         |
+   | `CLIENT_IP_HEADER`                                                | `x-real-ip`                                                                        |
+
+   The schema default of 5 requests per 60 seconds is too strict for real use.
+3. **Node.js.** Vercel selects the version from `engines.node`. The range
+   `>=26.15.0` allows Node 26, which Vercel supports for builds and functions.
+   Pin it to `26.x` in `package.json` if a later major should not be picked up
+   automatically. A prebuilt deployment (`vercel build` then `vercel deploy
+   --prebuilt`) needs a CLI new enough for Node 26 functions: 65.8.0 or later.
+4. **Region.** New projects run functions in `iad1` (Washington, D.C.). Hobby
+   allows one region. Set the one nearest your Supabase project in Settings,
+   Functions, or with `regions` in `vercel.json`. A function far from the
+   database adds its round trip to every query.
+5. **Client IP.** Vercel sets `x-real-ip` itself and overwrites any value the
+   client sends, so `CLIENT_IP_HEADER=x-real-ip` is safe there and
+   `TRUSTED_PROXY_HOPS` is not used.
+6. Set the site URL and redirect URLs in Supabase Auth to the Vercel origin.
+
+The build runs `pnpm build` with real environment validation, so a missing
+variable fails the deployment with the name of the variable.
+
+### Check the deployment
+
+- `GET /api/health` returns 200.
+- Sign up with an address outside your Supabase organization and confirm the
+  code arrives.
+- Sign in, upload an avatar and revoke a session.
+- Repeated requests return 429.
+- A request with a forged `x-real-ip` header is still limited under the real
+  address: send more than the limit with a different forged value each time
+  and expect 429.
 
 ## Production environment
 
