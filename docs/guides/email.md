@@ -58,6 +58,11 @@ Set the same things in the Supabase dashboard (Authentication):
   heavily limited. Use a provider with SPF, DKIM and DMARC set up for your
   sending domain.
 
+Brevo's relay works for this: host `smtp-relay.brevo.com`, port 587, the Brevo
+login as username and an SMTP key as the password. See
+[Hosting on Vercel, Supabase and Brevo](../operations/deployment.md#hosting-on-vercel-supabase-and-brevo)
+for the sender address and limits.
+
 These dashboard settings are on the [hosted-project checklist](../operations/deployment.md#check-on-a-hosted-project);
 none of them has been verified against a real project.
 
