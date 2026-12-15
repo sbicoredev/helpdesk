@@ -14,6 +14,7 @@ exposed by the Supabase Data API, and all have row level security enabled.
 ```
 auth.users 1 ── 1 app.profiles 1 ──< app.notifications
 auth.users 1 ──< app.session_devices   (keyed by the Auth session id)
+app.profiles 1 ── 0..1 app.memberships >── 1 app.organizations
 ```
 
 Supabase owns `auth.users`, `auth.sessions`, `auth.identities` and
@@ -73,6 +74,27 @@ and has no `insert` grant: notifications are created only by
 `private.create_notification`, which only `app_server` (and the sign-up trigger)
 can run.
 
+## `app.organizations`
+
+One company. Created and deleted only by `private.create_workspace` and
+`private.delete_workspace`.
+
+| Column       | Type        | Notes                                                                                        |
+| ------------ | ----------- | -------------------------------------------------------------------------------------------- |
+| `id`         | uuid, PK    | default `gen_random_uuid()`                                                                  |
+| `name`       | text        | 2 to 60 characters; no link, control character or surrounding space (`organizations_name_*`) |
+| `slug`       | text        | unique; lower case letters, digits and single hyphens, 3 to 40 characters                    |
+| `created_at` | timestamptz | not null, default now                                                                        |
+
+## `app.memberships`
+
+| Column            | Type        | Notes                                                                   |
+| ----------------- | ----------- | ----------------------------------------------------------------------- |
+| `user_id`         | uuid, PK    | FK to `app.profiles.id`, cascade; one row per user, so one company each |
+| `organization_id` | uuid        | not null, FK to `app.organizations.id`, cascade; indexed                |
+| `role`            | text        | `owner`, `admin` or `agent`; at most one `owner` per company            |
+| `created_at`      | timestamptz | not null, default now                                                   |
+
 ## Storage
 
 Bucket `avatars`: private, 2 MiB, `image/png`, `image/jpeg`, `image/webp`.
@@ -95,6 +117,8 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261212081619_security.sql`                      | `app_server`, `private` functions, triggers, grants, RLS, avatar bucket and storage policies         |
 | `20261212090000_session_expiry.sql`                | `private.session_max_age()` (7 days), `expire_current_session()`, updated session functions          |
 | `20261214094216_drop_notification_preferences.sql` | drops `notification_preferences`, which nothing read                                                 |
+| `20261215081557_workspace_tables.sql`              | `organizations` and `memberships` (generated)                                                        |
+| `20261215081603_workspace_security.sql`            | company functions, owner protection trigger, grants, RLS, and company-wide profile and avatar reads  |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

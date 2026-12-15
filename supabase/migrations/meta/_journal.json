@@ -29,6 +29,20 @@
       "when": 1797241336341,
       "tag": "20261214094216_drop_notification_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797322557620,
+      "tag": "20261215081557_workspace_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797322563266,
+      "tag": "20261215081603_workspace_security",
+      "breakpoints": true
     }
   ]
 }

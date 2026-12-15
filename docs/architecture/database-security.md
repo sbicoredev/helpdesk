@@ -20,7 +20,8 @@ fails with "permission denied" instead of returning rows.
 
 ## Schemas
 
-- `app`: the tables (`profiles`, `session_devices`, `notifications`). See
+- `app`: the tables (`profiles`, `session_devices`, `notifications`,
+  `organizations`, `memberships`). See
   [Database schema](../reference/database-schema.md).
 - `private`: `SECURITY DEFINER` functions. `EXECUTE` is revoked from `PUBLIC` and
   granted per role; every function pins `search_path = ''`.
@@ -50,8 +51,33 @@ trigger ignores any role in the metadata.
 
 Every table has RLS enabled. Every policy begins with
 `private.current_session_is_active()` and then restricts rows to
-`auth.uid()` (admins may also read all profiles). `session_devices` has no
-policy, so only the `private` functions touch it.
+`auth.uid()` (admins may also read all profiles), or, for companies, to the
+caller's own company. `session_devices` has no policy, so only the `private`
+functions touch it.
+
+## Companies
+
+`organizations` and `memberships` have `select` policies only, based on
+`private.current_org_id()`, which is the company of the caller's membership and
+is null for a dead session. Nobody writes them directly:
+
+- `private.create_workspace(name, slug)` needs an active session and a verified
+  email, and refuses a user who is already in a company. It creates the company
+  and the owner's membership together.
+- `private.delete_workspace()` is for the owner only. The memberships go with
+  the company.
+- A user belongs to one company (`memberships.user_id` is the primary key) and a
+  company has one owner (a partial unique index).
+- A trigger refuses to delete an owner's membership while the company exists.
+  Deleting an account cascades to its membership, so this is what stops an
+  owner's account deletion from leaving a company without an owner.
+- The company name may not contain a link, control characters or surrounding
+  spaces, because it appears in email. The slug is lower case letters, digits and
+  single hyphens.
+
+Members can read each other's `profiles` row, which includes the email address,
+and each other's pictures. Nobody can read a profile or picture from another
+company.
 
 ## The private functions
 
@@ -59,6 +85,9 @@ policy, so only the `private` functions touch it.
 | ----------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------- |
 | `current_session_is_active()`                                     | authenticated          | The gate used by every policy                                             |
 | `is_admin()`                                                      | authenticated          | Active session and `role = 'admin'`                                       |
+| `current_org_id()`, `current_org_role()`                          | authenticated          | The caller's company and role; null without an active session             |
+| `create_workspace(text, text)`, `delete_workspace()`              | authenticated          | Create a company as its owner; delete it (owner only)                     |
+| `protect_workspace_owner()`                                       | trigger only           | Refuses to delete an owner's membership while the company exists          |
 | `assert_admin_target(uuid)`                                       | authenticated          | Raises unless the caller is an admin and the target is **not** the caller |
 | `admin_set_role`, `admin_set_ban_reason`, `admin_revoke_sessions` | authenticated          | Admin operations; each starts with `assert_admin_target`                  |
 | `list_my_sessions()`, `revoke_my_session(uuid)`                   | authenticated          | The caller's own sessions                                                 |
@@ -113,7 +142,8 @@ because it cannot fail open. To switch, change `current_session_is_active()` and
 
 Bucket `avatars` is private, limited to 2 MiB and PNG, JPEG or WebP. Objects are
 named `<user id>/<random>.<ext>`. Policies on `storage.objects`: select in your
-own folder (admins: any folder), insert and delete in your own folder, no
+own folder (admins: any folder; members of your company: their folders),
+insert and delete in your own folder, no
 update, all requiring an active session; no policy applies to `anon`. Uploads
 run as the signed-in user, so these policies apply to them.
 
@@ -128,7 +158,8 @@ notification; a failure in the notification never blocks sign-up.
 
 `supabase/tests/database/*.test.sql` (pgTAP, `pnpm db:test`) covers: grants and
 role attributes, profile RLS and column grants, role escalation, revoked, banned
-and expired sessions, admin functions including non-admin and self-targeting,
+and expired sessions, company isolation (rows, profiles and pictures of two
+companies), creating and deleting a company, admin functions including non-admin and self-targeting,
 `app_server` without a role switch, avatar storage policies, notifications,
 session functions and the auth triggers. Each file is a transaction
 that rolls back.
