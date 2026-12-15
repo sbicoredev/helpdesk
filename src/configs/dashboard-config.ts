@@ -1,10 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import {
-  CheckCircleIcon,
-  LucideLayoutDashboard,
-  SettingsIcon,
-  UsersIcon,
-} from "lucide-react";
+import { LucideLayoutDashboard, SettingsIcon } from "lucide-react";
 
 export type SidebarNav = {
   label: string;
@@ -21,8 +16,6 @@ export type SidebarNav = {
         url: string;
         disabled?: boolean;
         external?: boolean;
-        /** Only shown to (and reachable by) users with the admin role. */
-        adminOnly?: boolean;
         description?: string;
       }
   >;
@@ -36,18 +29,6 @@ export const dashboardNav: SidebarNav[] = [
         title: "Dashboard",
         icon: LucideLayoutDashboard,
         url: "/dashboard",
-      },
-      {
-        title: "Users",
-        icon: UsersIcon,
-        url: "/dashboard/users",
-        adminOnly: true,
-      },
-      {
-        title: "Permissions",
-        icon: CheckCircleIcon,
-        url: "/dashboard/permissions",
-        adminOnly: true,
       },
       {
         title: "Settings",

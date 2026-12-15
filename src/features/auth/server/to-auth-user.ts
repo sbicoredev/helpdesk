@@ -9,7 +9,5 @@ export function toAuthUser(profile: typeof profiles.$inferSelect): AuthUser {
     name: profile.name,
     email: profile.email,
     image: avatarSrc(profile),
-    role: profile.role,
-    banned: Boolean(profile.bannedUntil && profile.bannedUntil > new Date()),
   };
 }

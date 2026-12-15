@@ -63,7 +63,7 @@ pnpm build && pnpm test:e2e   # when you touched auth, routing, the proxy or hea
 ```
 
 `pnpm test:e2e` needs `pnpm build` and the local Supabase stack running; the
-auth, account and admin specs also read codes from Mailpit. CI runs the same
+auth, account and workspace specs also read codes from Mailpit. CI runs the same
 checks plus a build, Docker image scan and a dependency audit. See
 [CI/CD](../operations/ci-cd.md).
 

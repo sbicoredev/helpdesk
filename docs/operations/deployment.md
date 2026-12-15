@@ -77,8 +77,7 @@ in place of building and starting the image.
    variables said at build time). No secret is needed at build time.
 6. **Start the app** with the environment below, behind your proxy
    ([configure the client IP](#running-behind-a-reverse-proxy) first).
-7. **Create the first admin** ([below](#first-admin-in-production)).
-8. **Verify**: `GET /api/health` returns `200`, sign up and check that the code
+7. **Verify**: `GET /api/health` returns `200`, sign up and check that the code
    arrives, then go through
    [Check on a hosted project](#check-on-a-hosted-project) and the
    [production checklist](security.md#production-checklist).
@@ -315,23 +314,6 @@ The Next.js build cache and any ISR cache are per instance.
   [safe schema changes](../guides/database-and-migrations.md#safe-schema-changes).
 - Roll back by redeploying the previous image. That is only safe if the schema
   change was backward compatible; migrations are not rolled back automatically.
-
-## First admin in production
-
-Do not run `pnpm db:seed` against production: its default account has a public,
-well-known password (the script refuses a non-local project unless you set
-`SEED_ADMIN_PASSWORD`, but there is no reason to use it here). Create the account
-through the sign-up page, verify the email with the code, then promote it with SQL
-as the database owner (the SQL editor of the dashboard, or a `psql` session on
-`DIRECT_URL`). The running app cannot do this, on purpose:
-
-```sql
-update app.profiles set role = 'admin' where email = lower('you@example.com');
-```
-
-The role is read from `app.profiles` on every request, so it takes effect at the
-next page load. If sign-up is closed (`enableSignUp` in
-`src/configs/auth-config.ts`), create the user in the Supabase dashboard first.
 
 ## Post-deploy smoke test
 

@@ -158,7 +158,7 @@ test("email change needs codes from both addresses", async ({ page }) => {
 });
 
 test("deleting the account needs the password", async ({ page }) => {
-  const email = await createUser("delete", "user", "agent");
+  const email = await createUser("delete", "agent");
   await signIn(page, email);
   await open(page, "/dashboard/settings/account");
 

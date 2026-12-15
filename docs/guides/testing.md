@@ -126,19 +126,18 @@ Behaviour:
 - 50 s per-test timeout; files run in parallel; in CI two retries and one worker;
   trace on first retry; HTML report in `playwright-report/`.
 - The helpers need `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `DIRECT_URL` from
-  `.env` (they create users through the Auth admin API and promote admins with
-  SQL), and `MAILPIT_URL` (default `http://127.0.0.1:54324`) to read codes.
+  `.env` (they create users through the Auth admin API and their companies and
+  memberships with SQL), and `MAILPIT_URL` (default `http://127.0.0.1:54324`) to read codes.
 - Keep rate limiting off (`RATE_LIMIT_ENABLED=false`) unless you run Redis.
 
 ### Existing specs
 
 | Spec                    | Needs                       | Covers                                                                                                                                                                                                |
 | ----------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `e2e/smoke.spec.ts`     | app and database            | health, anonymous redirect with the full `callback-url`, admin page protection, custom 404, security headers, sitemap and robots                                                                      |
+| `e2e/smoke.spec.ts`     | app and database            | health, anonymous redirect with the full `callback-url`, custom 404, security headers, sitemap and robots                                                                                             |
 | `e2e/auth.spec.ts`      | the real stack (Auth, mail) | sign up, verify with the emailed code, httpOnly cookies, sign out, forgot and reset password, old password rejected                                                                                   |
 | `e2e/account.spec.ts`   | the real stack              | profile rename, private avatar (other users and anonymous get 404, a disguised script is refused), password change ends other sessions, session revoke, email change with two codes, account deletion |
 | `e2e/workspace.spec.ts` | the real stack              | sign up, land on onboarding, create a company and reach the dashboard; the address follows the name; a taken address is refused; sign out from onboarding                                             |
-| `e2e/admin.spec.ts`     | the real stack              | admin pages are 404 for users; a ban ends the user's session at once                                                                                                                                  |
 
 `e2e/helpers/mailpit.ts` exposes `getLatestOtpFor(email, subject)`. It polls
 Mailpit's API for the newest message with that subject and extracts the 6-digit

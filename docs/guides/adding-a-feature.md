@@ -186,8 +186,8 @@ export const deleteBookmarkAction = rateLimitedAuthenticatedAction
   });
 ```
 
-Use `adminAction` for admin-only mutations, and back it with a
-`private.admin_*` style function so the database refuses non-admins too. Use
+Back any mutation that needs more than a signed-in user with a `private`
+function, so the database refuses the caller too. Use
 `authRoutesActionClient` only for sign-in style flows that must be limited by IP.
 
 ## 7. Add hooks
@@ -216,8 +216,7 @@ export default async function BookmarksPage() {
 }
 ```
 
-Add an entry to `dashboardNav` in `src/configs/dashboard-config.ts`. For an admin
-page set `adminOnly: true` **and** call `requireAdmin()` in the page.
+Add an entry to `dashboardNav` in `src/configs/dashboard-config.ts`.
 
 Call the guard in **every page**, not only in the layout. A layout does not
 render again when someone navigates between pages inside it, so the page is where
@@ -245,7 +244,7 @@ See [Testing](testing.md).
 - [ ] No `userId` in any input schema; ownership comes from `ctx.claims`
 - [ ] Each action has `metadata({ actionName })` and the correct client
 - [ ] Barrel exports nothing server-only
-- [ ] Page calls `requireSession()` / `requireAdmin()`, nav entry added
+- [ ] Page calls `requireMembership()` (or `requireSession()` for account pages), nav entry added
 - [ ] New environment variables added to the env schema, `.env.example` and the
       [reference](../reference/environment-variables.md)
 - [ ] Tests added; `pnpm typecheck && pnpm lint && pnpm test && pnpm db:test`

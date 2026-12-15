@@ -1,105 +1,67 @@
 # Roles and permissions
 
-The template ships two roles, `admin` and `user`. The role lives in
-`app.profiles.role` (a `check` constraint allows only those two values) and
-nowhere else: never in `user_metadata`, which users can write themselves.
+A person signs in with an account, and a staff account belongs to exactly one
+company. The company and the person's role in it live in two tables:
 
-**Enforcement is in the database.** RLS policies and the `private.admin_*`
-functions decide; the TypeScript guards and the sidebar are convenience on top.
-See [Database security](../architecture/database-security.md) for how the checks
-are layered.
+- `app.organizations`: one row per company.
+- `app.memberships`: one row per user (`user_id` is the primary key, which is what
+  limits a user to one company), with a `role` of `owner`, `admin` or `agent`. A
+  partial unique index allows one owner per company.
 
-## Using the existing roles
+The role is stored there and nowhere else: never in `user_metadata`, which users
+can write themselves. Nobody writes these tables directly. A company is created
+and deleted by `private.create_workspace` and `private.delete_workspace`, which
+check the caller themselves.
 
-| Need                                | Do this                                                                     |
-| ----------------------------------- | --------------------------------------------------------------------------- |
-| Page for signed-in users            | `const { user, claims } = await requireSession();` (`~/server/auth/guards`) |
-| Page for admins only                | `const { claims } = await requireAdmin();` (404 for everyone else)          |
-| Action for signed-in users          | `rateLimitedAuthenticatedAction`                                            |
-| Action for admins                   | `adminAction`, backed by a `private.admin_*` function                       |
-| Hide a sidebar link from non-admins | `adminOnly: true` in `src/configs/dashboard-config.ts`                      |
-| Branch in a client component        | `const { user } = useAuth();` then `user.role` (dashboard only)             |
+**Enforcement is in the database.** RLS policies and the `private` functions
+decide; the TypeScript guards and the sidebar are convenience on top. See
+[Database security](../architecture/database-security.md) for how the checks are
+layered.
+
+## Who is calling
+
+| Need                                  | Do this                                                                              |
+| ------------------------------------- | ------------------------------------------------------------------------------------ |
+| Page for a member of a company        | `const { claims, membership } = await requireMembership();` (`~/server/auth/guards`) |
+| Page for any signed-in user           | `const { user, claims } = await requireSession();`                                   |
+| Action for signed-in users            | `rateLimitedAuthenticatedAction`                                                     |
+| In SQL: the caller's company and role | `private.current_org_id()` and `private.current_org_role()`                          |
+
+`requireMembership()` sends a signed-in user who has no company to `/onboarding`.
+`membership` carries `organizationId`, `organizationName`, `organizationSlug` and
+`role`. These come from the database, never from an action's input.
 
 Call the page guard in every page, not only in the layout: a layout does not
-render again when someone navigates between pages inside it. The sidebar flag is
-cosmetic. Always enforce on the server, and let the database refuse as well.
+render again when someone navigates between pages inside it. Always enforce on
+the server, and let the database refuse as well.
 
-## Promote or demote users
+Both SQL functions return null for a revoked, expired or banned session, so a
+policy built on them fails closed together with
+`private.current_session_is_active()`.
 
-- In the UI: **Dashboard, Users**, then the role selector on a row. This calls
-  `private.admin_set_role`, which raises unless the caller is an admin with a
-  live session, and refuses to target the caller's own account.
-- In development: `pnpm db:seed` creates `admin@example.com` as an admin.
-- In an emergency, as the database owner (`postgres`, for example in the SQL
-  editor or with `DIRECT_URL`):
+## Scoping a new table to a company
 
-  ```sql
-  update app.profiles set role = 'admin' where email = 'you@example.com';
-  ```
-
-  The running app cannot do this: `app_server` and `authenticated` have no
-  column grant on `role`. The change applies on the user's next request, because
-  the role is read from the database each time.
-
-## Adding a role
-
-1. Add it to `ROLES` in `src/shared/constants/auth.ts`. `UserRole`,
-   `setRoleSchema` and the permission rows derive from it.
-2. Change the check constraint in a **new migration** (drop and re-add
-   `profiles_role_check`), and update the `role` enum in
-   `src/features/auth/server/db-schema.ts` so Drizzle stays in step.
-   `private.admin_set_role` accepts any text and relies on the constraint.
-3. Decide what the role may do in SQL (next section). A new role has no more
-   rights than `user` until a policy or function says otherwise.
-4. Update guards and UI that assume two roles: `adminAction`, `requireAdmin` and
-   `private.is_admin()` compare against `'admin'` explicitly.
-5. `STATEMENTS` in `src/shared/lib/permissions.ts` builds each row as
-   `{ admin, user }`; add your role so the permissions page shows it.
-6. Extend `002_profiles_rls.test.sql` and `003_admin_functions.test.sql`.
-
-## Custom permissions
-
-The permissions page (`/dashboard/permissions`) is a **read-only table** written
-by hand in `src/shared/lib/permissions.ts`. It documents the rules; it does not
-enforce them. Update it whenever you change a policy or function, or it will lie.
-
-To add a rule, write it where it is enforced. A sketch for an "editor" role that
-may read every bookmark (adapt names; test it with pgTAP):
+Give the table an `organization_id` column, enable RLS, and write the policy with
+the helper (the `select` wrapper lets Postgres evaluate it once per statement):
 
 ```sql
-create function private.is_editor()
-returns boolean language sql stable security definer set search_path = '' as $$
-  select private.current_session_is_active() and exists (
-    select 1 from app.profiles p where p.id = auth.uid() and p.role = 'editor'
-  )
-$$;
-revoke all on function private.is_editor() from public;
-grant execute on function private.is_editor() to authenticated;
-
-create policy bookmarks_editor_read on app.bookmarks for select to authenticated
-  using ((select private.is_editor()));
+create policy bookmarks_select on app.bookmarks for select to authenticated
+  using (organization_id = (select private.current_org_id()));
 ```
 
-Then add the TypeScript guard (`requireRole`-style helper or an `editorAction`
-client next to `adminAction`) for a friendly error and a hidden page. Return
-`ActionError(ErrorMessage.auth.forbidden)` when it fails.
+Write policies for what each role may do with `private.current_org_role()`.
+Anything a customer or another unauthenticated caller does goes through a
+`private` function granted to `app_server`, never through a table grant.
 
-## Organisation or tenant scoping
-
-The repository convention reserves room for it: every query takes a scoping id
-as an explicit parameter ("`userId`, later `organizationId`"). If you add
-multi-tenancy, put a membership table in `app`, write policies that check it
-through a `private` helper (starting with `current_session_is_active()`), and
-keep taking the scoping id from the session or the database, never from an
-action's input.
+Keep taking the company and the role from the session or the database, never from
+an action's input.
 
 ## Testing access rules
 
-- pgTAP is the main tool: `002_profiles_rls.test.sql` (profile reads and column
-  grants, role escalation), `003_admin_functions.test.sql` (non-admins and
-  self-targeting), `004_sessions.test.sql` (revoked, banned and expired
-  sessions). Run `pnpm db:test`.
+- pgTAP is the main tool: `008_workspaces.test.sql` uses two companies to prove
+  neither can read or change the other's rows or profiles, that a second
+  membership is rejected and that only the owner can delete a company. Run
+  `pnpm db:test`.
 - Unit test pure helpers such as schemas.
-- `e2e/admin.spec.ts` checks that admin pages are 404 for normal users and that
-  a ban ends a session at once; `e2e/smoke.spec.ts` checks that `/dashboard/users`
-  redirects anonymous visitors to sign-in.
+- `e2e/workspace.spec.ts` checks that a user without a company is sent to
+  onboarding and that creating one opens the dashboard.

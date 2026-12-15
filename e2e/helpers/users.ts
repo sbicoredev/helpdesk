@@ -41,19 +41,10 @@ async function createConfirmedUser(email: string, name: string) {
  */
 export async function createUser(
   tag: string,
-  role: "admin" | "user" = "user",
   membership: Membership = "owner"
 ) {
   const email = uniqueEmail(tag);
   const userId = await createConfirmedUser(email, `E2E ${tag}`);
-  if (role === "admin") {
-    const db = new Client({ connectionString: process.env.DIRECT_URL });
-    await db.connect();
-    await db.query("update app.profiles set role = 'admin' where email = $1", [
-      email,
-    ]);
-    await db.end();
-  }
   if (!membership) {
     return email;
   }

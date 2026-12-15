@@ -72,7 +72,7 @@ test("an address that is taken is refused with a clear message", async ({
 
   await signIn(
     page,
-    await createUser("founder", "user", null),
+    await createUser("founder", null),
     PASSWORD,
     "/onboarding"
   );
@@ -83,7 +83,7 @@ test("an address that is taken is refused with a clear message", async ({
   const other = await second.newPage();
   await signIn(
     other,
-    await createUser("latecomer", "user", null),
+    await createUser("latecomer", null),
     PASSWORD,
     "/onboarding"
   );
@@ -100,7 +100,7 @@ test("users without a company can sign out from onboarding", async ({
 }) => {
   await signIn(
     page,
-    await createUser("nocompany", "user", null),
+    await createUser("nocompany", null),
     PASSWORD,
     "/onboarding"
   );
