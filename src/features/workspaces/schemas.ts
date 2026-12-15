@@ -34,6 +34,11 @@ export const createWorkspaceSchema = z.object({
 });
 export type CreateWorkspaceInput = z.infer<typeof createWorkspaceSchema>;
 
+export const deleteWorkspaceSchema = z.object({
+  confirmName: z.string().max(100),
+});
+export type DeleteWorkspaceInput = z.infer<typeof deleteWorkspaceSchema>;
+
 /** A slug a company name would naturally lead to. May still be too short. */
 export function suggestSlug(name: string): string {
   return name

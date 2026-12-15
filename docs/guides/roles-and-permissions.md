@@ -25,6 +25,7 @@ layered.
 | Page for a member of a company        | `const { claims, membership } = await requireMembership();` (`~/server/auth/guards`) |
 | Page for any signed-in user           | `const { user, claims } = await requireSession();`                                   |
 | Action for signed-in users            | `rateLimitedAuthenticatedAction`                                                     |
+| Action inside a company               | `memberAction`: `ctx.organizationId` and `ctx.role` come from the database           |
 | In SQL: the caller's company and role | `private.current_org_id()` and `private.current_org_role()`                          |
 
 `requireMembership()` sends a signed-in user who has no company to `/onboarding`.
@@ -54,7 +55,10 @@ Anything a customer or another unauthenticated caller does goes through a
 `private` function granted to `app_server`, never through a table grant.
 
 Keep taking the company and the role from the session or the database, never from
-an action's input.
+an action's input: `memberAction` puts them in `ctx` for you. It checks that the
+caller belongs to a company, not what their role allows, so an action that is
+limited to some roles checks `ctx.role` itself, and the `private` function it calls
+checks again (see `deleteWorkspaceAction`).
 
 ## Testing access rules
 

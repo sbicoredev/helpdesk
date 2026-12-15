@@ -8,6 +8,7 @@ import { ErrorMessage } from "~/constants/error-message";
 import { serverEnv } from "~/env/server";
 import { reportError } from "~/lib/error-reporter";
 
+import { getCurrentMembership } from "../auth/get-current-membership";
 import { getCurrentSession } from "../auth/get-current-session";
 import { checkRateLimit } from "../rate-limit/check";
 import { createUserRateLimit } from "../rate-limit/policies";
@@ -81,5 +82,25 @@ export const rateLimitedAuthenticatedAction = authenticatedAction.use(
       }
     }
     return next();
+  }
+);
+
+/**
+ * Member client: a signed-in user who belongs to a company. `organizationId`
+ * and `role` come from the database and are never read from the input.
+ */
+export const memberAction = rateLimitedAuthenticatedAction.use(
+  async ({ next }) => {
+    const membership = await getCurrentMembership();
+    if (!membership) {
+      throw new ActionError("Create or join a workspace first.");
+    }
+    return next({
+      ctx: {
+        organizationId: membership.organizationId,
+        organizationName: membership.organizationName,
+        role: membership.role,
+      },
+    });
   }
 );

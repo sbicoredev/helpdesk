@@ -37,6 +37,7 @@ export const dashboardNav: SidebarNav[] = [
         items: [
           { title: "Account", url: "/dashboard/settings/account" },
           { title: "Security", url: "/dashboard/settings/security" },
+          { title: "Workspace", url: "/dashboard/settings/workspace" },
         ],
       },
     ],

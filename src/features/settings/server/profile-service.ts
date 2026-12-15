@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { ErrorMessage } from "~/constants/error-message";
 import { serverEnv } from "~/env/server";
 import { profiles } from "~/features/auth/server/db-schema";
+import { getMembership } from "~/features/workspaces/server/workspace-service";
 import { ActionError } from "~/server/actions/action-error";
 import { recordSessionDevice } from "~/server/auth/record-device";
 import { withRls } from "~/server/db/client";
@@ -86,6 +87,12 @@ export async function deleteAccount(
   { password }: DeleteAccountInput,
   claims: JwtPayload
 ) {
+  // The database refuses this too, but only after the avatars are gone.
+  if ((await getMembership(claims))?.role === "owner") {
+    throw new ActionError(
+      "You own a workspace. Delete it under Settings, Workspace before deleting your account."
+    );
+  }
   const supabase = await createAuthClient();
   const { data, error } = await supabase.auth.getUser();
   if (error) {

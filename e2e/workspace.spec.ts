@@ -108,3 +108,55 @@ test("users without a company can sign out from onboarding", async ({
   await page.goto("/onboarding");
   await expect(page).toHaveURL(/\/signin/u);
 });
+
+test("an owner must delete the workspace before the account", async ({
+  page,
+}) => {
+  const email = await createUser("closing");
+  await signIn(page, email);
+
+  await test.step("the account cannot be deleted while the workspace exists", async () => {
+    await open(page, "/dashboard/settings/account");
+    await page.getByRole("button", { name: /delete account/iu }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.locator('input[type="password"]').fill(PASSWORD);
+    await dialog.locator('button[type="submit"]').click();
+    await expect(dialog.getByText("You own a workspace.")).toBeVisible();
+    await expect(page).toHaveURL("/dashboard/settings/account");
+  });
+
+  await test.step("the workspace page shows the company and its public address", async () => {
+    await open(page, "/dashboard/settings/workspace");
+    await expect(page.locator("#workspace-name")).toHaveValue("E2E closing");
+    await expect(page.locator("#workspace-url")).toHaveValue(
+      /\/support\/e2e-[0-9a-f-]+$/u
+    );
+  });
+
+  await test.step("deleting needs the name typed exactly", async () => {
+    await page.getByRole("button", { name: "Delete workspace" }).click();
+    const dialog = page.getByRole("dialog");
+    const confirm = dialog.getByRole("button", { name: "Delete workspace" });
+    await expect(confirm).toBeDisabled();
+    await dialog.locator('input[name="confirmName"]').fill("e2e closing");
+    await expect(confirm).toBeDisabled();
+    await dialog.locator('input[name="confirmName"]').fill("E2E closing");
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+    await expect(page).toHaveURL("/onboarding");
+  });
+
+  await test.step("the dashboard needs a new workspace", async () => {
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL("/onboarding");
+  });
+});
+
+test("only the owner is offered the delete button", async ({ page }) => {
+  await signIn(page, await createUser("staff", "agent"));
+  await open(page, "/dashboard/settings/workspace");
+  await expect(page.locator("#workspace-name")).toHaveValue("E2E staff");
+  await expect(
+    page.getByRole("button", { name: "Delete workspace" })
+  ).toHaveCount(0);
+});

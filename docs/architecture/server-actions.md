@@ -12,15 +12,17 @@ publicAction                       logging + error handling (base)
   authRoutesActionClient           + stricter auth-route limit, keyed by client IP
   authenticatedAction              + requires a valid session
     rateLimitedAuthenticatedAction + per-user rate limit, keyed by user and action name
+      memberAction                 + requires membership of a company
 ```
 
-| Client                           | Use for                                                              | Context added                           |
-| -------------------------------- | -------------------------------------------------------------------- | --------------------------------------- |
-| `publicAction`                   | rare public actions that need no limit (**no rate limit by itself**) | none                                    |
-| `rateLimitedPublicAction`        | public actions (contact form, newsletter)                            | none                                    |
-| `authRoutesActionClient`         | sign-in, sign-up, OTP, password reset                                | none                                    |
-| `authenticatedAction`            | signed-in actions that need no limit (**no rate limit by itself**)   | `ctx.user`, `ctx.session`, `ctx.claims` |
-| `rateLimitedAuthenticatedAction` | the default for signed-in actions                                    | same                                    |
+| Client                           | Use for                                                              | Context added                                                       |
+| -------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `publicAction`                   | rare public actions that need no limit (**no rate limit by itself**) | none                                                                |
+| `rateLimitedPublicAction`        | public actions (contact form, newsletter)                            | none                                                                |
+| `authRoutesActionClient`         | sign-in, sign-up, OTP, password reset                                | none                                                                |
+| `authenticatedAction`            | signed-in actions that need no limit (**no rate limit by itself**)   | `ctx.user`, `ctx.session`, `ctx.claims`                             |
+| `rateLimitedAuthenticatedAction` | the default for signed-in actions                                    | same                                                                |
+| `memberAction`                   | actions inside a company                                             | same, plus `ctx.organizationId`, `ctx.organizationName`, `ctx.role` |
 
 `ctx.user` is an `AuthUser` (`id`, `name`, `email`, `image`)
 built from the profile row. `ctx.claims` are the verified JWT claims; pass them
