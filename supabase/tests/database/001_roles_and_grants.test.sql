@@ -32,8 +32,8 @@ select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p
    join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'private' and has_function_privilege('app_server', p.oid, 'execute')),
-  array['claim_due_emails', 'create_notification', 'mark_email_failed', 'mark_email_sent'],
-  'the only private functions app_server can run are create_notification and the three that hand out and settle mail');
+  array['claim_due_emails', 'create_notification', 'get_public_workspace', 'mark_email_failed', 'mark_email_sent', 'submit_ticket'],
+  'the only private functions app_server can run are create_notification, the three that hand out and settle mail, and the two that take in a ticket');
 
 -- Tables ----------------------------------------------------------------------
 select is(

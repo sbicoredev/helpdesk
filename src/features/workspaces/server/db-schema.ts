@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   check,
   index,
+  integer,
   text,
   timestamp,
   uniqueIndex,
@@ -24,6 +25,8 @@ export const organizations = app.table(
     name: text("name").notNull(),
     /** Public page address: /support/<slug>. */
     slug: text("slug").notNull().unique(),
+    /** The number the next ticket gets. Taken with an update, which locks the row. */
+    nextTicketNumber: integer("next_ticket_number").default(1).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

@@ -7,6 +7,7 @@ import { checkRateLimit } from "~/server/rate-limit/check";
 import {
   getAuthRoutesRateLimit,
   getGeneralRateLimit,
+  getTicketSubmissionRateLimit,
 } from "~/server/rate-limit/policies";
 
 import { ActionError } from "../action-error";
@@ -29,6 +30,19 @@ export const authRoutesRateLimitMiddleware = createMiddleware().define(
     if (serverEnv.RATE_LIMIT_ENABLED) {
       const ip = await getIP();
       const outcome = await checkRateLimit(getAuthRoutesRateLimit(), ip);
+      if (!outcome.ok) {
+        throw new ActionError(ErrorMessage.rateLimit.tooManyRequest);
+      }
+    }
+    return await next();
+  }
+);
+
+export const ticketSubmissionRateLimitMiddleware = createMiddleware().define(
+  async ({ next }) => {
+    if (serverEnv.RATE_LIMIT_ENABLED) {
+      const ip = await getIP();
+      const outcome = await checkRateLimit(getTicketSubmissionRateLimit(), ip);
       if (!outcome.ok) {
         throw new ActionError(ErrorMessage.rateLimit.tooManyRequest);
       }

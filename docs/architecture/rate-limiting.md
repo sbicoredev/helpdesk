@@ -23,6 +23,7 @@ reading `RATE_LIMIT_*` while a module loads would crash page-data collection.
 | One-time codes, burst (`@ratelimit/otp`)       | e-mail address, lower-cased and trimmed    | 5 per 300 s                                                               | `limitOtpAttempts` (see [below](#one-time-codes))                         |
 | One-time codes, daily (`@ratelimit/otp-daily`) | the same e-mail address                    | 20 per 24 h                                                               | `limitOtpAttempts`                                                        |
 | Password guesses (`@ratelimit/password`)       | user id                                    | 5 per 900 s                                                               | re-authentication in change password and delete account                   |
+| Ticket form (`@ratelimit/ticket-submission`)   | client IP                                  | 5 per 600 s                                                               | `ticketSubmissionAction`, after the general limiter                       |
 
 Notes on how they combine:
 
@@ -42,6 +43,9 @@ Notes on how they combine:
   app), so a low `RATE_LIMIT_MAX` is used up faster than the page count suggests.
 - **Public actions share the page bucket.** `rateLimitedPublicAction` uses the
   general limiter with the same IP key as page loads.
+- **The ticket form is limited twice.** Every accepted submission is stored and
+  queues a mail, so it also passes through the general limiter and then its own,
+  stricter one. The database adds a limit per recipient address on top of this.
 - **Signed-in actions have no per-IP limit of their own**; the proxy's background
   bucket (per IP) and the per-user, per-action limit apply.
 - **Per-user keys** put the user in the Redis prefix and the action name in the

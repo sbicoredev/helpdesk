@@ -1,0 +1,1 @@
+ALTER TABLE "app"."organizations" ADD COLUMN "next_ticket_number" integer DEFAULT 1 NOT NULL;

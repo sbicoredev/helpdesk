@@ -5,12 +5,12 @@ checks are a second layer, not the only one.
 
 ## Roles
 
-| Role            | Used by                                           | Can do                                                                                                                                                                                          |
-| --------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app_server`    | The Next.js server (login role in `DATABASE_URL`) | Nothing on its own: `NOINHERIT`, no `BYPASSRLS`, no table privileges. May `set role authenticated`, and run `private.create_notification` and the three functions that hand out and settle mail |
-| `authenticated` | `app_server` inside a transaction                 | What the grants and policies below allow, for the user in the JWT claims                                                                                                                        |
-| `anon`          | Supabase Data API                                 | Nothing in schemas `app` or `private`                                                                                                                                                           |
-| `postgres`      | Migrations and the scripts that use `DIRECT_URL`  | Owner; never used by the running app                                                                                                                                                            |
+| Role            | Used by                                           | Can do                                                                                                                                                                                                                                     |
+| --------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app_server`    | The Next.js server (login role in `DATABASE_URL`) | Nothing on its own: `NOINHERIT`, no `BYPASSRLS`, no table privileges. May `set role authenticated`, and run `private.create_notification`, the three functions that hand out and settle mail and the two that let a customer open a ticket |
+| `authenticated` | `app_server` inside a transaction                 | What the grants and policies below allow, for the user in the JWT claims                                                                                                                                                                   |
+| `anon`          | Supabase Data API                                 | Nothing in schemas `app` or `private`                                                                                                                                                                                                      |
+| `postgres`      | Migrations and the scripts that use `DIRECT_URL`  | Owner; never used by the running app                                                                                                                                                                                                       |
 
 `withRls(claims, run)` opens a transaction, then runs
 `set_config('request.jwt.claims', <claims>, true)` and
@@ -138,6 +138,22 @@ ticket's (a composite foreign key), a customer's message never carries an author
 account and is never private, and a message is never empty or only white space.
 Deleting a ticket deletes its messages, and deleting a company deletes both.
 
+### How a customer opens a ticket
+
+A customer has no account, so there is no session to write a policy for.
+`app_server` has no table privileges; the server instead runs two functions it
+was granted by name. `get_public_workspace(slug)` returns the company name and
+nothing else. `submit_ticket(...)` stores a ticket and its first message.
+
+The number is taken by updating `organizations.next_ticket_number`. The update
+locks the company row until the transaction ends, so simultaneous submissions
+take turns and numbers are consecutive with no gaps; a refused submission rolls
+its number back with everything else. The limits on length and content are the
+table constraints, so calling the function without the form's validation stores
+nothing the form would refuse. The function trims the name and subject and
+lower-cases the address. Nobody else gets to update `organizations`, and
+`app_server` has no grant on the table.
+
 ## The private functions
 
 | Function                                                 | Callable by            | Purpose                                                                        |
@@ -155,6 +171,8 @@ Deleting a ticket deletes its messages, and deleting a company deletes both.
 | `create_notification(...)`                               | `app_server` only      | Server-side notification creation                                              |
 | `claim_due_emails(integer)`                              | `app_server` only      | Hands out mail that is due, under the per-company and daily caps               |
 | `mark_email_sent(uuid)`, `mark_email_failed(uuid, text)` | `app_server` only      | Settle a mail that was handed out                                              |
+| `get_public_workspace(text)`                             | `app_server` only      | The name of the company behind a public page address                           |
+| `submit_ticket(text, text, text, text, text)`            | `app_server` only      | Numbers and stores a customer's ticket and first message                       |
 | `run_scheduled_work()`                                   | the schedule only      | Every minute: asks `pg_net` to call the job route, if Vault holds both secrets |
 | `handle_new_user()`, `handle_user_updated()`             | triggers only          | Keep `profiles` in step with `auth.users`                                      |
 | `session_max_age()`                                      | definer functions only | The lifetime limit                                                             |

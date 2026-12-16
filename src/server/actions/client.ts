@@ -18,6 +18,7 @@ import { loggerMiddleware } from "./middleware/logger";
 import {
   authRoutesRateLimitMiddleware,
   generalRateLimitMiddleware,
+  ticketSubmissionRateLimitMiddleware,
 } from "./middleware/rate-limit";
 
 // Base client: error handling, logging, metadata
@@ -56,6 +57,11 @@ export const rateLimitedPublicAction = publicAction.use(
 /** Action client for auth routes with rate limit configured */
 export const authRoutesActionClient = publicAction.use(
   authRoutesRateLimitMiddleware
+);
+
+/** The public ticket form: no session, a strict limit per IP address. */
+export const ticketSubmissionAction = rateLimitedPublicAction.use(
+  ticketSubmissionRateLimitMiddleware
 );
 
 /** Authenticated client: requires valid session */
