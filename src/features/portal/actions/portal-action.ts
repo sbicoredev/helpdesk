@@ -1,5 +1,9 @@
 "use server";
 
+import { after } from "next/server";
+
+import { deliverDueEmails } from "~/features/email/server/deliver-due-emails";
+import { reportError } from "~/lib/error-reporter";
 import { ticketSubmissionAction } from "~/server/actions/client";
 
 import { submitTicketSchema } from "../schemas";
@@ -15,4 +19,11 @@ export const submitTicketAction = ticketSubmissionAction
       return;
     }
     await submitTicket(parsedInput);
+    // The confirmation is already in the outbox; this only sends it without
+    // waiting for the next run of the scheduled job.
+    after(() =>
+      deliverDueEmails().catch((error) =>
+        reportError(error, { scope: "email-delivery" })
+      )
+    );
   });

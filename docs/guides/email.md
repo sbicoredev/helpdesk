@@ -7,7 +7,8 @@ Two things send mail, and they are separate.
   (`signUp`, `resend`, `resetPasswordForEmail`, `updateUser`), and Auth sends a
   message with a 6-digit code. Everything up to
   [Mail the app sends](#mail-the-app-sends) is about this.
-- **The app** sends everything else (so far: invitations to join a company)
+- **The app** sends everything else (so far: invitations to join a company and
+  the confirmation of a customer's ticket)
   through an outbox. See [Mail the app sends](#mail-the-app-sends).
 
 ## Files
@@ -95,7 +96,7 @@ outbox, below. Do not log addresses or message bodies.
 
 ## Mail the app sends
 
-A change that causes a mail (an invitation) writes a row to `app.outbound_emails`
+A change that causes a mail (an invitation, a ticket) writes a row to `app.outbound_emails`
 in the same transaction, so there is never a change without its mail or a mail
 without its change. Sending happens afterwards, in `src/features/email`:
 
@@ -106,7 +107,9 @@ without its change. Sending happens afterwards, in `src/features/email`:
    leave room in Brevo's 300 a day for sign-in mail).
 2. `renderEmail` turns each row into a message. The text is fixed; the only
    values in it are the company name, which the database refuses to store with a
-   link in it, and addresses the app owns.
+   link in it, a ticket number, a link token the database made, and addresses the
+   app owns. Nothing a customer typed is in it, so the ticket form cannot be used
+   to put words in front of a stranger.
 3. `sendEmail` posts it: to Brevo's `POST /v3/smtp/email` (`api-key` header, plain
    `textContent`) when `BREVO_API_KEY` is set, otherwise to the local Mailpit's
    `POST /api/v1/send`. A request has 10 seconds.
@@ -115,7 +118,14 @@ without its change. Sending happens afterwards, in `src/features/email`:
 4. `mark_email_sent`, or `mark_email_failed` with the provider's status and error
    code (never its message, which can quote the address).
 
-**Right away.** The action that creates an invitation calls `deliverDueEmails()`
+**The ticket confirmation** carries a private link, `/ticket/<token>`. The token
+is made inside `claim_due_emails`, in the same call that hands the mail out, and
+exists nowhere else: the database keeps only its SHA-256. A retried mail therefore
+carries a new link, and the earlier one stays valid until it expires (30 days).
+A fourth confirmation to the same address within an hour is refused when the
+ticket is submitted, whichever company it is for.
+
+**Right away.** The actions that create an invitation or a ticket call `deliverDueEmails()`
 in `after()`, so the mail leaves once the response has gone out, without waiting
 for the minute job.
 

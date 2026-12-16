@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: "*",
         allow: "/",
         // Authenticated area and API: nothing here belongs in a search index.
-        disallow: ["/dashboard", "/onboarding", "/api/"],
+        disallow: ["/dashboard", "/onboarding", "/api/", "/ticket/"],
       },
     ],
     sitemap: `${siteConfig.url}/sitemap.xml`,

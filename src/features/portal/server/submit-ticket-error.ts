@@ -13,6 +13,11 @@ export function toSubmitTicketError(error: unknown): ActionError | null {
   if (pg.code === "P0002") {
     return new ActionError("This support page does not exist.");
   }
+  if (pg.code === "54000" && pg.constraint === "tickets_recipient_limit") {
+    return new ActionError(
+      "We have sent several messages to this address already. Please try again in an hour."
+    );
+  }
   if (
     pg.code === "23514" &&
     (pg.constraint?.startsWith("tickets_") ||

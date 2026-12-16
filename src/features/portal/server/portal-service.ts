@@ -3,7 +3,12 @@ import "server-only";
 import { cache } from "react";
 
 import type { SubmitTicketInput } from "../schemas";
-import { findPublicWorkspace, insertTicket } from "./repository";
+import { hashTicketToken, isTicketToken } from "../ticket-token";
+import {
+  findPublicWorkspace,
+  findTicketThread,
+  insertTicket,
+} from "./repository";
 import { toSubmitTicketError } from "./submit-ticket-error";
 
 /** Cached per request: a page and its metadata both ask. */
@@ -16,3 +21,8 @@ export async function submitTicket(input: SubmitTicketInput) {
     throw toSubmitTicketError(error) ?? error;
   }
 }
+
+/** Cached per request: the page and its metadata both ask. */
+export const getTicketThread = cache(async (token: string) =>
+  isTicketToken(token) ? await findTicketThread(hashTicketToken(token)) : null
+);

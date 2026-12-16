@@ -18,6 +18,8 @@ app.profiles 1 ── 0..1 app.memberships >── 1 app.organizations
 app.organizations 1 ──< app.invitations
 app.organizations 1 ──< app.outbound_emails
 app.invitations 1 ──< app.outbound_emails   (the mail about an invitation)
+app.tickets 1 ──< app.outbound_emails       (the confirmation of a ticket)
+app.tickets 1 ──< app.ticket_links
 app.organizations 1 ──< app.tickets 1 ──< app.messages
 ```
 
@@ -127,19 +129,20 @@ it, so a change and its mail are never separated. No grants and no policies: the
 server reaches it only through `private.claim_due_emails`, `mark_email_sent` and
 `mark_email_failed`, which only `app_server` may run.
 
-| Column            | Type        | Notes                                                                                   |
-| ----------------- | ----------- | --------------------------------------------------------------------------------------- |
-| `id`              | uuid, PK    | default `gen_random_uuid()`                                                             |
-| `organization_id` | uuid        | not null, FK to `app.organizations.id`, cascade; indexed                                |
-| `kind`            | text        | `invitation` (`outbound_emails_kind_check`)                                             |
-| `invitation_id`   | uuid        | FK to `app.invitations.id`, cascade; what an `invitation` mail is about                 |
-| `recipient`       | text        | 3 to 254 characters; indexed with `created_at` for the per-address limit                |
-| `status`          | text        | `pending` (default), `sent` or `failed`                                                 |
-| `attempts`        | integer     | not null, default 0; one more each time the mail is handed out                          |
-| `next_attempt_at` | timestamptz | not null, default now; the lease and the backoff in one: not due again before this time |
-| `sent_at`         | timestamptz | set when the provider accepted the mail                                                 |
-| `last_error`      | text        | at most 200 characters: the provider's status and error code, never an address          |
-| `created_at`      | timestamptz | not null, default now                                                                   |
+| Column            | Type        | Notes                                                                                                |
+| ----------------- | ----------- | ---------------------------------------------------------------------------------------------------- |
+| `id`              | uuid, PK    | default `gen_random_uuid()`                                                                          |
+| `organization_id` | uuid        | not null, FK to `app.organizations.id`, cascade; indexed                                             |
+| `kind`            | text        | `invitation` or `ticket_confirmation` (`outbound_emails_kind_check`)                                 |
+| `invitation_id`   | uuid        | FK to `app.invitations.id`, cascade; what an `invitation` mail is about                              |
+| `ticket_id`       | uuid        | FK to `app.tickets.id`, cascade; required for `ticket_confirmation` (`outbound_emails_ticket_check`) |
+| `recipient`       | text        | 3 to 254 characters; indexed with `created_at` for the per-address limit                             |
+| `status`          | text        | `pending` (default), `sent` or `failed`                                                              |
+| `attempts`        | integer     | not null, default 0; one more each time the mail is handed out                                       |
+| `next_attempt_at` | timestamptz | not null, default now; the lease and the backoff in one: not due again before this time              |
+| `sent_at`         | timestamptz | set when the provider accepted the mail                                                              |
+| `last_error`      | text        | at most 200 characters: the provider's status and error code, never an address                       |
+| `created_at`      | timestamptz | not null, default now                                                                                |
 
 Partial indexes on `next_attempt_at` for pending mail and on `sent_at` for sent mail.
 How delivery works: [Email](../guides/email.md#mail-the-app-sends).
@@ -185,6 +188,21 @@ company can `select`, nobody writes through a policy.
 
 Index `messages_ticket_id_created_at_idx` on `(ticket_id, created_at, id)`.
 
+## `app.ticket_links`
+
+The private link in a ticket mail. No grants and no policies: the server reaches
+it only through `private.get_ticket_thread`, and links are made only by
+`private.claim_due_emails`.
+
+| Column       | Type        | Notes                                                                       |
+| ------------ | ----------- | --------------------------------------------------------------------------- |
+| `id`         | uuid, PK    | default `gen_random_uuid()`                                                 |
+| `ticket_id`  | uuid        | not null, FK to `app.tickets.id`, cascade; indexed                          |
+| `token_hash` | bytea       | not null, unique, 32 bytes: the SHA-256 of the token. The token is not kept |
+| `expires_at` | timestamptz | not null, default 30 days from now                                          |
+| `revoked_at` | timestamptz | set when the link is withdrawn                                              |
+| `created_at` | timestamptz | not null, default now                                                       |
+
 ## Storage
 
 Bucket `avatars`: private, 2 MiB, `image/png`, `image/jpeg`, `image/webp`.
@@ -202,24 +220,26 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 
 ## Migrations
 
-| File                                               | Adds                                                                                                            |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `20261212081617_tables.sql`                        | schema `app`; `profiles`, `session_devices`, `notifications`, `notification_preferences` (generated)            |
-| `20261212081619_security.sql`                      | `app_server`, `private` functions, triggers, grants, RLS, avatar bucket and storage policies                    |
-| `20261212090000_session_expiry.sql`                | `private.session_max_age()` (7 days), `expire_current_session()`, updated session functions                     |
-| `20261214094216_drop_notification_preferences.sql` | drops `notification_preferences`, which nothing read                                                            |
-| `20261215081557_workspace_tables.sql`              | `organizations` and `memberships` (generated)                                                                   |
-| `20261215081603_workspace_security.sql`            | company functions, owner protection trigger, grants, RLS, and company-wide profile and avatar reads             |
-| `20261215094332_outbound_emails.sql`               | `outbound_emails` (generated)                                                                                   |
-| `20261215094349_email_outbox_security.sql`         | RLS on the outbox, `claim_due_emails`, `mark_email_sent`, `mark_email_failed`, grants to `app_server`           |
-| `20261216024959_scheduled_work.sql`                | extensions `pg_net` and `pg_cron`, `private.run_scheduled_work()`, the `scheduled-work` schedule                |
-| `20261216031148_team_invitations.sql`              | `invitations`, `outbound_emails.invitation_id` and the indexes on them (generated)                              |
-| `20261216054023_team_invitations_security.sql`     | RLS and the policy on `invitations`, the four invitation functions, `claim_due_emails` skips closed invitations |
-| `20261216061208_team_member_management.sql`        | `change_member_role` and `remove_member`                                                                        |
-| `20261216072954_tickets_tables.sql`                | `tickets` and `messages` (generated)                                                                            |
-| `20261216072955_tickets_security.sql`              | RLS, read grants and the company policies on `tickets` and `messages`                                           |
-| `20261216074427_ticket_counter.sql`                | `organizations.next_ticket_number` (generated)                                                                  |
-| `20261216074430_ticket_intake.sql`                 | `get_public_workspace` and `submit_ticket`, granted to `app_server`                                             |
+| File                                               | Adds                                                                                                             |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `20261212081617_tables.sql`                        | schema `app`; `profiles`, `session_devices`, `notifications`, `notification_preferences` (generated)             |
+| `20261212081619_security.sql`                      | `app_server`, `private` functions, triggers, grants, RLS, avatar bucket and storage policies                     |
+| `20261212090000_session_expiry.sql`                | `private.session_max_age()` (7 days), `expire_current_session()`, updated session functions                      |
+| `20261214094216_drop_notification_preferences.sql` | drops `notification_preferences`, which nothing read                                                             |
+| `20261215081557_workspace_tables.sql`              | `organizations` and `memberships` (generated)                                                                    |
+| `20261215081603_workspace_security.sql`            | company functions, owner protection trigger, grants, RLS, and company-wide profile and avatar reads              |
+| `20261215094332_outbound_emails.sql`               | `outbound_emails` (generated)                                                                                    |
+| `20261215094349_email_outbox_security.sql`         | RLS on the outbox, `claim_due_emails`, `mark_email_sent`, `mark_email_failed`, grants to `app_server`            |
+| `20261216024959_scheduled_work.sql`                | extensions `pg_net` and `pg_cron`, `private.run_scheduled_work()`, the `scheduled-work` schedule                 |
+| `20261216031148_team_invitations.sql`              | `invitations`, `outbound_emails.invitation_id` and the indexes on them (generated)                               |
+| `20261216054023_team_invitations_security.sql`     | RLS and the policy on `invitations`, the four invitation functions, `claim_due_emails` skips closed invitations  |
+| `20261216061208_team_member_management.sql`        | `change_member_role` and `remove_member`                                                                         |
+| `20261216072954_tickets_tables.sql`                | `tickets` and `messages` (generated)                                                                             |
+| `20261216072955_tickets_security.sql`              | RLS, read grants and the company policies on `tickets` and `messages`                                            |
+| `20261216074427_ticket_counter.sql`                | `organizations.next_ticket_number` (generated)                                                                   |
+| `20261216074430_ticket_intake.sql`                 | `get_public_workspace` and `submit_ticket`, granted to `app_server`                                              |
+| `20261216124221_ticket_links.sql`                  | `ticket_links`, `outbound_emails.ticket_id` and the `ticket_confirmation` kind (generated)                       |
+| `20261216124224_ticket_links_security.sql`         | `issue_ticket_link`, `get_ticket_thread`, `claim_due_emails` with links, `submit_ticket` with its mail and limit |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

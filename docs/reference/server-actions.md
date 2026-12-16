@@ -81,9 +81,9 @@ repeat them.
 
 ## Portal (`src/features/portal/actions/portal-action.ts`)
 
-| Action               | Client      | Input                | Behaviour                                                                                                                                                                                                                                                     |
-| -------------------- | ----------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `submitTicketAction` | ticket form | `submitTicketSchema` | Calls `private.submit_ticket(...)`, which numbers the ticket and stores it with the first message. When the hidden `website` field is filled it stores nothing and answers as if it worked. Answers "This support page does not exist" for an unknown address |
+| Action               | Client      | Input                | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------- | ----------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `submitTicketAction` | ticket form | `submitTicketSchema` | Calls `private.submit_ticket(...)`, which numbers the ticket and stores it with the first message. When the hidden `website` field is filled it stores nothing and answers as if it worked. Queues the confirmation mail and sends it after the response. Answers "This support page does not exist" for an unknown address and asks the person to wait when the address has had three confirmations in an hour |
 
 ## Schemas
 
