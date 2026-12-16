@@ -78,6 +78,17 @@ are missing. `.env.example` loosens the general and auth limits to 30 requests
 per 10 seconds for local development. The one-time-code and password-guess
 limits are fixed in code. See [Rate limiting](../architecture/rate-limiting.md).
 
+## Email the app sends
+
+| Variable             | Required                            | Default                                     | Description                                                                                                                                       |
+| -------------------- | ----------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BREVO_API_KEY`      | in production, unless `MAILPIT_URL` |                                             | Brevo API key. When set, mail goes to Brevo                                                                                                       |
+| `EMAIL_FROM_ADDRESS` | in production                       | `helpdesk@example.com` outside production   | Sender address; must be verified with Brevo                                                                                                       |
+| `MAILPIT_URL`        | no                                  | `http://127.0.0.1:54324` outside production | Mail catcher used when `BREVO_API_KEY` is unset. In production it is used only when set (a production build run against a local stack, as in e2e) |
+
+Mail from Supabase Auth (codes, security notices) does not use these: it is
+configured in Supabase. See [Email](../guides/email.md).
+
 ## Reverse proxy and client IP
 
 | Variable             | Required | Default           | Description                                                                                                          |
@@ -101,7 +112,7 @@ env schema (except `SKIP_ENV_VALIDATION`).
 | `APP_DB_PASSWORD`     |                             | `db:app-password`                           | Password to set for `app_server` (at least 16 characters). Use the same in `DATABASE_URL`                                 |
 | `SEED_EMAIL`          | `dev@example.com`           | `db:seed`                                   | Address of the account to create                                                                                          |
 | `SEED_PASSWORD`       | `Password123!` (local only) | `db:seed`                                   | Required on any non-local project; the script refuses the default there                                                   |
-| `MAILPIT_URL`         | `http://127.0.0.1:54324`    | e2e                                         | Mail catcher API used to read codes                                                                                       |
+| `MAILPIT_URL`         | `http://127.0.0.1:54324`    | e2e                                         | Mail catcher API used to read codes (the app reads the same variable, see above)                                          |
 | `E2E_BASE_URL`        | `http://localhost:3000`     | e2e                                         | Test a running instance instead of starting `pnpm start`                                                                  |
 | `SKIP_ENV_VALIDATION` |                             | builds, Vitest                              | Skip env validation. Set by the Dockerfile, the CI `build` job and Vitest                                                 |
 

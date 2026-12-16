@@ -1,7 +1,7 @@
 -- Who may do what, read from the catalogs: roles, schema and table grants,
 -- function EXECUTE rights and RLS flags. No data is needed.
 begin;
-select plan(33);
+select plan(36);
 
 -- app_server: the role the Next.js server logs in as ---------------------------
 select is((select rolcanlogin from pg_roles where rolname = 'app_server'), true,
@@ -32,8 +32,8 @@ select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p
    join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'private' and has_function_privilege('app_server', p.oid, 'execute')),
-  array['create_notification'],
-  'the only private function app_server can run is create_notification');
+  array['claim_due_emails', 'create_notification', 'mark_email_failed', 'mark_email_sent'],
+  'the only private functions app_server can run are create_notification and the three that hand out and settle mail');
 
 -- Tables ----------------------------------------------------------------------
 select is(
@@ -44,7 +44,7 @@ select is(
   (select array_agg(c.relname::text order by c.relname) from pg_class c
    join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'app' and c.relkind = 'r'),
-  array['memberships', 'notifications', 'organizations', 'profiles', 'session_devices'],
+  array['memberships', 'notifications', 'organizations', 'outbound_emails', 'profiles', 'session_devices'],
   'schema app holds exactly the expected tables (new tables need grants and policies on purpose)');
 select is(has_schema_privilege('anon', 'app', 'USAGE'), false,
   'anon has no USAGE on schema app');
@@ -73,6 +73,18 @@ select is(
   (select count(*) from unnest(array['app.organizations', 'app.memberships']) t
    where has_table_privilege('anon', t, 'select') or has_table_privilege('service_role', t, 'select')),
   0::bigint, 'anon and service_role cannot read organizations or memberships');
+select is(
+  (select count(*) from unnest(array['select', 'insert', 'update', 'delete']) p
+   where has_table_privilege('authenticated', 'app.outbound_emails', p)
+      or has_table_privilege('anon', 'app.outbound_emails', p)),
+  0::bigint, 'authenticated and anon have no privileges on the mail outbox');
+select is(
+  (select count(*) from unnest(array['claim_due_emails(integer)', 'mark_email_sent(uuid)', 'mark_email_failed(uuid, text)']) f
+   where has_function_privilege('authenticated', 'private.' || f, 'execute')
+      or has_function_privilege('anon', 'private.' || f, 'execute')),
+  0::bigint, 'only app_server can hand out and settle mail');
+select is((select count(*) from pg_policy where polrelid = 'app.outbound_emails'::regclass),
+  0::bigint, 'the mail outbox has no policy: functions only');
 
 -- Column grants: a user can never write their own email or ban fields ----------
 select is(

@@ -15,6 +15,7 @@ exposed by the Supabase Data API, and all have row level security enabled.
 auth.users 1 ── 1 app.profiles 1 ──< app.notifications
 auth.users 1 ──< app.session_devices   (keyed by the Auth session id)
 app.profiles 1 ── 0..1 app.memberships >── 1 app.organizations
+app.organizations 1 ──< app.outbound_emails
 ```
 
 Supabase owns `auth.users`, `auth.sessions`, `auth.identities` and
@@ -94,6 +95,29 @@ One company. Created and deleted only by `private.create_workspace` and
 | `role`            | text        | `owner`, `admin` or `agent`; at most one `owner` per company            |
 | `created_at`      | timestamptz | not null, default now                                                   |
 
+## `app.outbound_emails`
+
+Mail waiting to go out. Written in the same transaction as the change that causes
+it, so a change and its mail are never separated. No grants and no policies: the
+server reaches it only through `private.claim_due_emails`, `mark_email_sent` and
+`mark_email_failed`, which only `app_server` may run.
+
+| Column            | Type        | Notes                                                                                   |
+| ----------------- | ----------- | --------------------------------------------------------------------------------------- |
+| `id`              | uuid, PK    | default `gen_random_uuid()`                                                             |
+| `organization_id` | uuid        | not null, FK to `app.organizations.id`, cascade; indexed                                |
+| `kind`            | text        | `invitation` (`outbound_emails_kind_check`)                                             |
+| `recipient`       | text        | 3 to 254 characters                                                                     |
+| `status`          | text        | `pending` (default), `sent` or `failed`                                                 |
+| `attempts`        | integer     | not null, default 0; one more each time the mail is handed out                          |
+| `next_attempt_at` | timestamptz | not null, default now; the lease and the backoff in one: not due again before this time |
+| `sent_at`         | timestamptz | set when the provider accepted the mail                                                 |
+| `last_error`      | text        | at most 200 characters: the provider's status and error code, never an address          |
+| `created_at`      | timestamptz | not null, default now                                                                   |
+
+Partial indexes on `next_attempt_at` for pending mail and on `sent_at` for sent mail.
+How delivery works: [Email](../guides/email.md#mail-the-app-sends).
+
 ## Storage
 
 Bucket `avatars`: private, 2 MiB, `image/png`, `image/jpeg`, `image/webp`.
@@ -111,14 +135,16 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 
 ## Migrations
 
-| File                                               | Adds                                                                                                 |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `20261212081617_tables.sql`                        | schema `app`; `profiles`, `session_devices`, `notifications`, `notification_preferences` (generated) |
-| `20261212081619_security.sql`                      | `app_server`, `private` functions, triggers, grants, RLS, avatar bucket and storage policies         |
-| `20261212090000_session_expiry.sql`                | `private.session_max_age()` (7 days), `expire_current_session()`, updated session functions          |
-| `20261214094216_drop_notification_preferences.sql` | drops `notification_preferences`, which nothing read                                                 |
-| `20261215081557_workspace_tables.sql`              | `organizations` and `memberships` (generated)                                                        |
-| `20261215081603_workspace_security.sql`            | company functions, owner protection trigger, grants, RLS, and company-wide profile and avatar reads  |
+| File                                               | Adds                                                                                                  |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `20261212081617_tables.sql`                        | schema `app`; `profiles`, `session_devices`, `notifications`, `notification_preferences` (generated)  |
+| `20261212081619_security.sql`                      | `app_server`, `private` functions, triggers, grants, RLS, avatar bucket and storage policies          |
+| `20261212090000_session_expiry.sql`                | `private.session_max_age()` (7 days), `expire_current_session()`, updated session functions           |
+| `20261214094216_drop_notification_preferences.sql` | drops `notification_preferences`, which nothing read                                                  |
+| `20261215081557_workspace_tables.sql`              | `organizations` and `memberships` (generated)                                                         |
+| `20261215081603_workspace_security.sql`            | company functions, owner protection trigger, grants, RLS, and company-wide profile and avatar reads   |
+| `20261215094332_outbound_emails.sql`               | `outbound_emails` (generated)                                                                         |
+| `20261215094349_email_outbox_security.sql`         | RLS on the outbox, `claim_due_emails`, `mark_email_sent`, `mark_email_failed`, grants to `app_server` |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

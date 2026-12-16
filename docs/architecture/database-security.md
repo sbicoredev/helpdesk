@@ -5,12 +5,12 @@ checks are a second layer, not the only one.
 
 ## Roles
 
-| Role            | Used by                                           | Can do                                                                                                                                    |
-| --------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `app_server`    | The Next.js server (login role in `DATABASE_URL`) | Nothing on its own: `NOINHERIT`, no `BYPASSRLS`, no table privileges. May `set role authenticated`, and run `private.create_notification` |
-| `authenticated` | `app_server` inside a transaction                 | What the grants and policies below allow, for the user in the JWT claims                                                                  |
-| `anon`          | Supabase Data API                                 | Nothing in schemas `app` or `private`                                                                                                     |
-| `postgres`      | Migrations and the scripts that use `DIRECT_URL`  | Owner; never used by the running app                                                                                                      |
+| Role            | Used by                                           | Can do                                                                                                                                                                                          |
+| --------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app_server`    | The Next.js server (login role in `DATABASE_URL`) | Nothing on its own: `NOINHERIT`, no `BYPASSRLS`, no table privileges. May `set role authenticated`, and run `private.create_notification` and the three functions that hand out and settle mail |
+| `authenticated` | `app_server` inside a transaction                 | What the grants and policies below allow, for the user in the JWT claims                                                                                                                        |
+| `anon`          | Supabase Data API                                 | Nothing in schemas `app` or `private`                                                                                                                                                           |
+| `postgres`      | Migrations and the scripts that use `DIRECT_URL`  | Owner; never used by the running app                                                                                                                                                            |
 
 `withRls(claims, run)` opens a transaction, then runs
 `set_config('request.jwt.claims', <claims>, true)` and
@@ -21,7 +21,7 @@ fails with "permission denied" instead of returning rows.
 ## Schemas
 
 - `app`: the tables (`profiles`, `session_devices`, `notifications`,
-  `organizations`, `memberships`). See
+  `organizations`, `memberships`, `outbound_emails`). See
   [Database schema](../reference/database-schema.md).
 - `private`: `SECURITY DEFINER` functions. `EXECUTE` is revoked from `PUBLIC` and
   granted per role; every function pins `search_path = ''`.
@@ -50,7 +50,8 @@ themselves, and the sign-up trigger ignores anything in the metadata.
 
 ## Row Level Security
 
-Every table has RLS enabled. Every policy begins with
+Every table has RLS enabled. `session_devices` and `outbound_emails` have no
+policy and no grant: only `private` functions touch them. Every other policy begins with
 `private.current_session_is_active()` and then restricts rows to
 `auth.uid()` (and, for profiles, the members of the caller's own company), or,
 for companies, to the caller's own company. `session_devices` has no policy, so only the `private`
@@ -82,18 +83,39 @@ company.
 
 ## The private functions
 
-| Function                                             | Callable by            | Purpose                                                          |
-| ---------------------------------------------------- | ---------------------- | ---------------------------------------------------------------- |
-| `current_session_is_active()`                        | authenticated          | The gate used by every policy                                    |
-| `current_org_id()`, `current_org_role()`             | authenticated          | The caller's company and role; null without an active session    |
-| `create_workspace(text, text)`, `delete_workspace()` | authenticated          | Create a company as its owner; delete it (owner only)            |
-| `protect_workspace_owner()`                          | trigger only           | Refuses to delete an owner's membership while the company exists |
-| `list_my_sessions()`, `revoke_my_session(uuid)`      | authenticated          | The caller's own sessions                                        |
-| `record_session_device(text, text)`                  | authenticated          | Upsert device info; purges the caller's expired sessions         |
-| `expire_current_session()`                           | authenticated          | Deletes the caller's own session if it is past the lifetime      |
-| `create_notification(...)`                           | `app_server` only      | Server-side notification creation                                |
-| `handle_new_user()`, `handle_user_updated()`         | triggers only          | Keep `profiles` in step with `auth.users`                        |
-| `session_max_age()`                                  | definer functions only | The lifetime limit                                               |
+| Function                                                 | Callable by            | Purpose                                                          |
+| -------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------- |
+| `current_session_is_active()`                            | authenticated          | The gate used by every policy                                    |
+| `current_org_id()`, `current_org_role()`                 | authenticated          | The caller's company and role; null without an active session    |
+| `create_workspace(text, text)`, `delete_workspace()`     | authenticated          | Create a company as its owner; delete it (owner only)            |
+| `protect_workspace_owner()`                              | trigger only           | Refuses to delete an owner's membership while the company exists |
+| `list_my_sessions()`, `revoke_my_session(uuid)`          | authenticated          | The caller's own sessions                                        |
+| `record_session_device(text, text)`                      | authenticated          | Upsert device info; purges the caller's expired sessions         |
+| `expire_current_session()`                               | authenticated          | Deletes the caller's own session if it is past the lifetime      |
+| `create_notification(...)`                               | `app_server` only      | Server-side notification creation                                |
+| `claim_due_emails(integer)`                              | `app_server` only      | Hands out mail that is due, under the per-company and daily caps |
+| `mark_email_sent(uuid)`, `mark_email_failed(uuid, text)` | `app_server` only      | Settle a mail that was handed out                                |
+| `handle_new_user()`, `handle_user_updated()`             | triggers only          | Keep `profiles` in step with `auth.users`                        |
+| `session_max_age()`                                      | definer functions only | The lifetime limit                                               |
+
+## Mail
+
+`private.claim_due_emails(limit)` takes pending mail whose `next_attempt_at` has
+passed, `for update skip locked`, adds one to `attempts` and moves
+`next_attempt_at` forward by 2^`attempts` minutes (2, 4, 8, 16, 32). That one
+update is the lease and the backoff: a mail being sent is not due, and a mail
+that failed comes back later each time. `mark_email_failed` gives up after the
+fifth attempt, and a fifth attempt that never reports back is closed as failed
+the next time mail is handed out.
+
+Two caps leave room in the provider's daily quota for sign-in mail: 50 per
+company and 200 in total per rolling 24 hours. A mail counts from the moment it
+is handed out (delivered, being sent, or waiting for its retry). Calls take an
+advisory lock, so two overlapping runs cannot both read the same unused quota.
+
+Delivery is **at least once**. If the server dies after the provider accepted a
+message and before `mark_email_sent`, the lease runs out and the message is sent
+again. Rare, accepted, and not worth the cost of preventing.
 
 ## Session lifetime
 
@@ -143,7 +165,7 @@ notification; a failure in the notification never blocks sign-up.
 role attributes, profile RLS and column grants, revoked, banned
 and expired sessions, company isolation (rows, profiles and pictures of two
 companies), creating and deleting a company,
-`app_server` without a role switch, avatar storage policies, notifications,
+`app_server` without a role switch, the mail outbox (leases, backoff, caps, who may call what), avatar storage policies, notifications,
 session functions and the auth triggers. Each file is a transaction
 that rolls back.
 
