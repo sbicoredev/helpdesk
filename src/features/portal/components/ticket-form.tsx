@@ -80,8 +80,9 @@ export const TicketForm = ({
             Request received
           </CardTitle>
           <CardDescription>
-            Thank you. {workspaceName} has your request and will answer by
-            email.
+            Thank you. {workspaceName} has your request. We are sending a
+            message with a private link to follow it, and the answer will come
+            by email.
           </CardDescription>
         </CardHeader>
       </Card>

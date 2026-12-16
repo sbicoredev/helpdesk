@@ -3,6 +3,10 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import {
+  MESSAGE_AUTHOR_TYPES,
+  TICKET_STATUSES,
+} from "~/features/tickets/types";
 import { asServer } from "~/server/db/client";
 
 import type { SubmitTicketInput } from "../schemas";
@@ -14,6 +18,24 @@ import type { SubmitTicketInput } from "../schemas";
  */
 
 const workspaceRow = z.object({ name: z.string() });
+
+const threadSchema = z.object({
+  company: z.string(),
+  number: z.number().int(),
+  subject: z.string(),
+  status: z.enum(TICKET_STATUSES),
+  createdAt: z.coerce.date(),
+  messages: z.array(
+    z.object({
+      authorType: z.enum(MESSAGE_AUTHOR_TYPES),
+      authorName: z.string(),
+      body: z.string(),
+      createdAt: z.coerce.date(),
+    })
+  ),
+});
+
+export type TicketThread = z.infer<typeof threadSchema>;
 
 /** The company behind a public page, or null for an address nobody has. */
 export async function findPublicWorkspace(slug: string) {
@@ -36,4 +58,18 @@ export async function insertTicket({
       sql`select private.submit_ticket(${slug}, ${name}, ${email}, ${subject}, ${message})`
     )
   );
+}
+
+/**
+ * The conversation behind a ticket link, without the notes that are for the
+ * company only, or null for a link that is unknown, expired or revoked.
+ */
+export async function findTicketThread(tokenHash: string) {
+  const { rows } = await asServer((db) =>
+    db.execute(
+      sql`select private.get_ticket_thread(decode(${tokenHash}, 'hex')) as thread`
+    )
+  );
+  const thread = rows[0]?.thread;
+  return thread ? threadSchema.parse(thread) : null;
 }

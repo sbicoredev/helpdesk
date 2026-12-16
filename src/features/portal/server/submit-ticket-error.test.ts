@@ -15,6 +15,14 @@ describe("toSubmitTicketError", () => {
     expect(error?.message).toBe("This support page does not exist.");
   });
 
+  it("asks for patience when an address has had too many confirmations", () => {
+    const error = toSubmitTicketError(
+      pgError("54000", "tickets_recipient_limit")
+    );
+    expect(error).toBeInstanceOf(ActionError);
+    expect(error?.message).toContain("try again in an hour");
+  });
+
   it("turns a refused value into a message that does not name the constraint", () => {
     const error = toSubmitTicketError(
       pgError("23514", "tickets_subject_plain")

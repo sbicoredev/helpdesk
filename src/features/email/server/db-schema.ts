@@ -9,6 +9,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { app } from "~/features/auth/server/db-schema";
+import { tickets } from "~/features/tickets/server/db-schema";
 import {
   invitations,
   organizations,
@@ -34,6 +35,10 @@ export const outboundEmails = app.table(
     invitationId: uuid("invitation_id").references(() => invitations.id, {
       onDelete: "cascade",
     }),
+    /** What a `ticket_confirmation` mail is about. */
+    ticketId: uuid("ticket_id").references(() => tickets.id, {
+      onDelete: "cascade",
+    }),
     recipient: text("recipient").notNull(),
     status: text("status", { enum: EMAIL_STATUSES })
       .default("pending")
@@ -52,6 +57,7 @@ export const outboundEmails = app.table(
   (table) => [
     index("outbound_emails_organization_id_idx").on(table.organizationId),
     index("outbound_emails_invitation_id_idx").on(table.invitationId),
+    index("outbound_emails_ticket_id_idx").on(table.ticketId),
     index("outbound_emails_recipient_idx").on(table.recipient, table.createdAt),
     index("outbound_emails_due_idx")
       .on(table.nextAttemptAt)
@@ -59,7 +65,14 @@ export const outboundEmails = app.table(
     index("outbound_emails_sent_at_idx")
       .on(table.sentAt)
       .where(sql`${table.status} = 'sent'`),
-    check("outbound_emails_kind_check", sql`${table.kind} in ('invitation')`),
+    check(
+      "outbound_emails_kind_check",
+      sql`${table.kind} in ('invitation', 'ticket_confirmation')`
+    ),
+    check(
+      "outbound_emails_ticket_check",
+      sql`${table.kind} <> 'ticket_confirmation' or ${table.ticketId} is not null`
+    ),
     check(
       "outbound_emails_status_check",
       sql`${table.status} in ('pending', 'sent', 'failed')`

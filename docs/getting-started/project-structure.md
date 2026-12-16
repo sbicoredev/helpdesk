@@ -15,7 +15,7 @@ src/
     settings/             profile, email change, password, sessions
     notification/         the worked example: schema, repository, service, actions, hooks, UI
     workspaces/           companies, their members and invitations: onboarding, team page, membership lookup
-    portal/               the public ticket form: schema, repository, action, form
+    portal/               what customers see: the ticket form, the private ticket page, link tokens
     tickets/              ticket and message tables and their vocabulary
     email/                outbox delivery: provider requests, templates, the delivery loop
     theme/                theme customizer

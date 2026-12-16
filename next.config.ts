@@ -78,6 +78,17 @@ const config: NextConfig = {
         },
       ],
     },
+    // The link in a ticket mail is a credential. It must not travel in a
+    // Referer header, sit in a shared cache or be indexed. Keep it after the
+    // catch-all so its Referrer-Policy wins.
+    {
+      source: "/ticket/:token*",
+      headers: [
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Cache-Control", value: "no-store" },
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      ],
+    },
   ],
 };
 

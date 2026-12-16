@@ -5,7 +5,6 @@ import { z } from "zod";
 
 import { asServer } from "~/server/db/client";
 
-import type { EmailKind } from "../types";
 import { EMAIL_KINDS } from "../types";
 
 /**
@@ -14,13 +13,24 @@ import { EMAIL_KINDS } from "../types";
  * table access here to get wrong.
  */
 
-export type ClaimedEmail = {
+type ClaimedBase = {
   id: string;
-  kind: EmailKind;
   recipient: string;
   attempts: number;
   organizationName: string;
 };
+
+/**
+ * A ticket confirmation arrives with the one thing the mail needs that only the
+ * database knows: the link token, made when the mail was handed out.
+ */
+export type ClaimedEmail =
+  | (ClaimedBase & { kind: "invitation" })
+  | (ClaimedBase & {
+      kind: "ticket_confirmation";
+      ticketNumber: number;
+      linkToken: string;
+    });
 
 const claimedRowSchema = z.object({
   id: z.uuid(),
@@ -28,6 +38,8 @@ const claimedRowSchema = z.object({
   recipient: z.string(),
   attempts: z.number().int(),
   organization_name: z.string(),
+  ticket_number: z.number().int().nullable(),
+  link_token: z.string().nullable(),
 });
 
 export async function claimDueEmails(limit: number): Promise<ClaimedEmail[]> {
@@ -36,12 +48,23 @@ export async function claimDueEmails(limit: number): Promise<ClaimedEmail[]> {
   );
   return rows.map((row) => {
     const parsed = claimedRowSchema.parse(row);
-    return {
+    const base = {
       id: parsed.id,
-      kind: parsed.kind,
       recipient: parsed.recipient,
       attempts: parsed.attempts,
       organizationName: parsed.organization_name,
+    };
+    if (parsed.kind === "invitation") {
+      return { ...base, kind: parsed.kind };
+    }
+    if (parsed.ticket_number === null || parsed.link_token === null) {
+      throw new Error("A ticket confirmation was handed out without its link.");
+    }
+    return {
+      ...base,
+      kind: parsed.kind,
+      ticketNumber: parsed.ticket_number,
+      linkToken: parsed.link_token,
     };
   });
 }

@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  customType,
   foreignKey,
   index,
   integer,
@@ -140,6 +141,42 @@ export const messages = app.table(
     check(
       "messages_customer_is_public",
       sql`${table.authorType} <> 'customer' or (${table.authorId} is null and not ${table.isInternal})`
+    ),
+  ]
+);
+
+const bytea = customType<{ data: Buffer }>({
+  dataType: () => "bytea",
+});
+
+/**
+ * The private link in a ticket mail. Only the SHA-256 of the token is stored,
+ * so a copy of the database cannot be used to open anyone's ticket. Nothing
+ * reads or writes this table directly: `private.issue_ticket_link` creates a
+ * link and `private.get_ticket_thread` looks one up.
+ */
+export const ticketLinks = app.table(
+  "ticket_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => tickets.id, { onDelete: "cascade" }),
+    tokenHash: bytea("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true })
+      .default(sql`now() + interval '30 days'`)
+      .notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    unique("ticket_links_token_hash_unique").on(table.tokenHash),
+    index("ticket_links_ticket_id_idx").on(table.ticketId),
+    check(
+      "ticket_links_token_hash_length",
+      sql`octet_length(${table.tokenHash}) = 32`
     ),
   ]
 );

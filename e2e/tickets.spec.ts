@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import { createWorkspaceRow, queryDb } from "./helpers/database";
+import { getLatestMessageFor } from "./helpers/mailpit";
 import { open, uniqueEmail } from "./helpers/users";
 
 async function sendRequest(
@@ -53,6 +54,89 @@ test("a customer sends a request from the company's public page", async ({
       body: "It is smoking.\n\nPlease help.",
     },
   ]);
+});
+
+test("the emailed link opens a read-only thread without the company's private notes", async ({
+  page,
+}) => {
+  const { name, slug } = await createWorkspaceRow("link");
+  const email = uniqueEmail("customer");
+
+  await open(page, `/support/${slug}`);
+  await sendRequest(page, {
+    name: "Pat Customer",
+    email,
+    subject: "Invoice total",
+    message: "The total is wrong.",
+  });
+  await expect(page.getByText("Request received")).toBeVisible();
+
+  const mail = await getLatestMessageFor(
+    email,
+    `${name} received your request`
+  );
+  expect(mail.Text).toContain("Your ticket number is #1");
+  const link = mail.Text.match(/https?:\/\/\S+\/ticket\/\S+/u)?.[0];
+  expect(link).toBeTruthy();
+
+  await queryDb(
+    `insert into app.messages (ticket_id, organization_id, author_type, author_name, body, is_internal)
+     select t.id, t.organization_id, 'agent', 'Alice', $2, $3
+     from app.tickets t join app.organizations o on o.id = t.organization_id
+     where o.slug = $1`,
+    [slug, "Private: check the warranty", true]
+  );
+  await queryDb(
+    `insert into app.messages (ticket_id, organization_id, author_type, author_name, body)
+     select t.id, t.organization_id, 'agent', 'Alice', $2
+     from app.tickets t join app.organizations o on o.id = t.organization_id
+     where o.slug = $1`,
+    [slug, "We are looking at it."]
+  );
+
+  const path = new URL(link as string).pathname;
+  const response = await page.goto(path);
+  expect(response?.status()).toBe(200);
+  expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
+  expect(response?.headers()["cache-control"]).toBe("no-store");
+  expect(response?.headers()["x-robots-tag"]).toContain("noindex");
+
+  await expect(page.getByText("#1 Invoice total")).toBeVisible();
+  await expect(page.getByText("The total is wrong.")).toBeVisible();
+  await expect(page.getByText("We are looking at it.")).toBeVisible();
+  await expect(page.getByText("Private: check the warranty")).toHaveCount(0);
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+});
+
+test("a link that is unknown or has run out is a 404", async ({ page }) => {
+  const unknown = await page.goto(`/ticket/${"A".repeat(43)}`);
+  expect(unknown?.status()).toBe(404);
+  const malformed = await page.goto("/ticket/not-a-token");
+  expect(malformed?.status()).toBe(404);
+
+  const { slug } = await createWorkspaceRow("expired");
+  const email = uniqueEmail("customer");
+  await open(page, `/support/${slug}`);
+  await sendRequest(page, {
+    name: "Pat Customer",
+    email,
+    subject: "Late",
+    message: "Hello.",
+  });
+  await expect(page.getByText("Request received")).toBeVisible();
+  const mail = await getLatestMessageFor(email, "received your request");
+  const path = new URL(
+    mail.Text.match(/https?:\/\/\S+\/ticket\/\S+/u)?.[0] as string
+  ).pathname;
+
+  await queryDb(
+    `update app.ticket_links set expires_at = now() - interval '1 minute'
+     where ticket_id in (select t.id from app.tickets t
+       join app.organizations o on o.id = t.organization_id where o.slug = $1)`,
+    [slug]
+  );
+  const expired = await page.goto(path);
+  expect(expired?.status()).toBe(404);
 });
 
 test("an address nobody has is a 404", async ({ page }) => {

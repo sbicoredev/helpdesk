@@ -45,7 +45,8 @@ Notes on how they combine:
   general limiter with the same IP key as page loads.
 - **The ticket form is limited twice.** Every accepted submission is stored and
   queues a mail, so it also passes through the general limiter and then its own,
-  stricter one. The database adds a limit per recipient address on top of this.
+  stricter one. The database adds a limit on top of this: at most 3 confirmation mails to one
+  address per hour, from any company.
 - **Signed-in actions have no per-IP limit of their own**; the proxy's background
   bucket (per IP) and the per-user, per-action limit apply.
 - **Per-user keys** put the user in the Redis prefix and the action name in the

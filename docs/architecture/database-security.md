@@ -5,12 +5,12 @@ checks are a second layer, not the only one.
 
 ## Roles
 
-| Role            | Used by                                           | Can do                                                                                                                                                                                                                                     |
-| --------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `app_server`    | The Next.js server (login role in `DATABASE_URL`) | Nothing on its own: `NOINHERIT`, no `BYPASSRLS`, no table privileges. May `set role authenticated`, and run `private.create_notification`, the three functions that hand out and settle mail and the two that let a customer open a ticket |
-| `authenticated` | `app_server` inside a transaction                 | What the grants and policies below allow, for the user in the JWT claims                                                                                                                                                                   |
-| `anon`          | Supabase Data API                                 | Nothing in schemas `app` or `private`                                                                                                                                                                                                      |
-| `postgres`      | Migrations and the scripts that use `DIRECT_URL`  | Owner; never used by the running app                                                                                                                                                                                                       |
+| Role            | Used by                                           | Can do                                                                                                                                                                                                                                                |
+| --------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app_server`    | The Next.js server (login role in `DATABASE_URL`) | Nothing on its own: `NOINHERIT`, no `BYPASSRLS`, no table privileges. May `set role authenticated`, and run `private.create_notification`, the three functions that hand out and settle mail and the three that let a customer open and read a ticket |
+| `authenticated` | `app_server` inside a transaction                 | What the grants and policies below allow, for the user in the JWT claims                                                                                                                                                                              |
+| `anon`          | Supabase Data API                                 | Nothing in schemas `app` or `private`                                                                                                                                                                                                                 |
+| `postgres`      | Migrations and the scripts that use `DIRECT_URL`  | Owner; never used by the running app                                                                                                                                                                                                                  |
 
 `withRls(claims, run)` opens a transaction, then runs
 `set_config('request.jwt.claims', <claims>, true)` and
@@ -151,8 +151,34 @@ take turns and numbers are consecutive with no gaps; a refused submission rolls
 its number back with everything else. The limits on length and content are the
 table constraints, so calling the function without the form's validation stores
 nothing the form would refuse. The function trims the name and subject and
-lower-cases the address. Nobody else gets to update `organizations`, and
+lower-cases the address, and queues the confirmation mail in the same
+transaction. Nobody else gets to update `organizations`, and
 `app_server` has no grant on the table.
+
+The form could be used to send mail to a stranger's address, so
+`submit_ticket` refuses a fourth confirmation to the same address within an hour
+(error `54000`, constraint `tickets_recipient_limit`), whichever company it is
+for. It checks before storing anything, under an advisory lock on the address, so
+two requests at once cannot both pass.
+
+### The ticket link
+
+The link is the customer's credential. The token is 32 bytes from `pgcrypto`,
+written as 43 URL-safe characters. `ticket_links` stores only its SHA-256, so a
+copy of the database cannot be used to open a ticket, and the table has row level
+security with no policy and no grant, even for `app_server`. A link lasts 30 days
+and can be revoked (`revoked_at`); nothing revokes one yet.
+
+Only `claim_due_emails` can make a link (`issue_ticket_link` has no grant), so the
+server cannot mint links for tickets of its own choosing. The token is made at the
+moment the mail is handed out, because the mail is the only place it is written.
+
+`get_ticket_thread(hash)` returns the company name, the ticket's number, subject,
+status and time, and its messages that are not private notes, each with author,
+text and time. It never returns the requester's address or any id. An unknown,
+expired or revoked link gives the same answer, null. The server hashes the token
+before it asks, and refuses anything that is not 43 URL-safe characters without
+asking at all.
 
 ## The private functions
 
@@ -172,7 +198,9 @@ lower-cases the address. Nobody else gets to update `organizations`, and
 | `claim_due_emails(integer)`                              | `app_server` only      | Hands out mail that is due, under the per-company and daily caps               |
 | `mark_email_sent(uuid)`, `mark_email_failed(uuid, text)` | `app_server` only      | Settle a mail that was handed out                                              |
 | `get_public_workspace(text)`                             | `app_server` only      | The name of the company behind a public page address                           |
-| `submit_ticket(text, text, text, text, text)`            | `app_server` only      | Numbers and stores a customer's ticket and first message                       |
+| `submit_ticket(text, text, text, text, text)`            | `app_server` only      | Numbers and stores a customer's ticket and first message, and queues its mail  |
+| `get_ticket_thread(bytea)`                               | `app_server` only      | The public conversation behind a ticket link, or null                          |
+| `issue_ticket_link(uuid)`                                | nobody                 | Makes a link token; called only by `claim_due_emails`                          |
 | `run_scheduled_work()`                                   | the schedule only      | Every minute: asks `pg_net` to call the job route, if Vault holds both secrets |
 | `handle_new_user()`, `handle_user_updated()`             | triggers only          | Keep `profiles` in step with `auth.users`                                      |
 | `session_max_age()`                                      | definer functions only | The lifetime limit                                                             |
