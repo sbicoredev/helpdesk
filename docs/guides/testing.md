@@ -94,6 +94,7 @@ mechanism as `withRls`.
 | `011_team_invitations` | who may invite and revoke, the open and per-address limits, what the invitee sees and may accept, mail of closed invitations is not sent |
 | `012_team_members`     | who may change a role or remove a member, the owner and other companies are out of reach, a removed member keeps the account             |
 | `013_tickets`          | staff read their own company's tickets and messages only, nobody writes them, the table constraints, what is deleted with what           |
+| `014_ticket_intake`    | who may call the intake functions, the lookup, numbering per company, trimmed and lower-cased storage, refusals leave no trace or gap    |
 
 When a table, column grant or function changes, change the tests in the same
 pull request. `001` fails when a table appears in `app` that it does not list.
@@ -146,6 +147,7 @@ Behaviour:
 | `e2e/account.spec.ts`   | the real stack              | profile rename, private avatar (other users and anonymous get 404, a disguised script is refused), password change ends other sessions, session revoke, email change with two codes, account deletion                                                                                                 |
 | `e2e/team.spec.ts`      | the real stack (mail)       | invite by email, read the mail in Mailpit, sign up with that address, join from onboarding, see the team; revoke an invitation; an agent has no invitation form; the owner changes a role and removes a member, who lands on onboarding; an admin can only remove agents                              |
 | `e2e/workspace.spec.ts` | the real stack              | sign up, land on onboarding, create a company and reach the dashboard; the address follows the name; a taken address is refused; sign out from onboarding; an owner cannot delete the account before the workspace, and the typed name is needed to delete it; other roles are not offered the button |
+| `e2e/tickets.spec.ts`   | app and database            | a customer sends a request and it is stored, an unknown address is a 404, a filled trap field stores nothing, 20 parallel submissions are numbered 1 to 20                                                                                                                                            |
 
 `e2e/helpers/mailpit.ts` exposes `getLatestMessageFor(email, subject)` (the whole
 message) and `getLatestOtpFor(email, subject)`. It polls
@@ -157,6 +159,7 @@ of their own so they can reach the dashboard; pass `"agent"` to make them a memb
 of someone else's company, or `null` to leave them without one (they are sent to
 `/onboarding`). `createTeammate` adds an admin or an agent to an existing user's
 company. `signIn` expects `/dashboard` unless you pass another destination.
+`e2e/helpers/database.ts` runs one statement as the database owner (`queryDb`), creates a company with nobody in it for the pages customers see (`createWorkspaceRow`) and looks up the public page address of a user's company (`workspaceSlugOf`).
 
 ### Writing an e2e test
 

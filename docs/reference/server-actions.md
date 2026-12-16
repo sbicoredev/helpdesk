@@ -10,6 +10,8 @@ Legend for clients:
   by client IP. No session needed.
 - **user** = `rateLimitedAuthenticatedAction`: a verified session that is still
   alive in the database, then a per-user, per-action limit.
+- **ticket form** = `ticketSubmissionAction`: no session, the general limiter, then
+  a stricter limiter of 5 submissions per IP address per 10 minutes.
 - **member** = `memberAction`: everything **user** does, plus membership of a
   company. `ctx.organizationId`, `ctx.organizationName` and `ctx.role` come from
   the database.
@@ -77,30 +79,37 @@ repeat them.
 | `changeMemberRoleAction` | member | `changeMemberRoleSchema` | Owner only: moves a member between admin and agent                          |
 | `removeMemberAction`     | member | `removeMemberSchema`     | The owner removes anyone else; an admin removes agents. The account is kept |
 
+## Portal (`src/features/portal/actions/portal-action.ts`)
+
+| Action               | Client      | Input                | Behaviour                                                                                                                                                                                                                                                     |
+| -------------------- | ----------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `submitTicketAction` | ticket form | `submitTicketSchema` | Calls `private.submit_ticket(...)`, which numbers the ticket and stores it with the first message. When the hidden `website` field is filled it stores nothing and answers as if it worked. Answers "This support page does not exist" for an unknown address |
+
 ## Schemas
 
-| Schema                      | Fields                                                                                                                          |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `signInSchema`              | `email`, `password`, `rememberMe?` (accepted but not used anywhere)                                                             |
-| `signUpSchema`              | `name` (trimmed, 3 to 30 characters), `email`, `password`, `confirmPassword`                                                    |
-| `verifyEmailSchema`         | `email`, `otp` (exactly six digits)                                                                                             |
-| `sendVerificationOtpSchema` | `email`                                                                                                                         |
-| `forgotPasswordSchema`      | `email`                                                                                                                         |
-| `resetPasswordSchema`       | `email`, `otp` (six digits), `password`, `confirmPassword`                                                                      |
-| OAuth input                 | `provider` (`google` or `github`), `redirectTo?` (at most 2000 characters)                                                      |
-| `updateProfileSchema`       | `name` (trimmed, 2 to 30 characters)                                                                                            |
-| `updatePasswordSchema`      | `currentPassword` (1 to 128 characters, no strength rules), `newPassword`, `confirmPassword`                                    |
-| `deleteAccountSchema`       | `password?` (at most 128)                                                                                                       |
-| `requestEmailChangeSchema`  | `newEmail`                                                                                                                      |
-| `confirmEmailCodeSchema`    | `newEmail`, `otp` (six digits), `address` (`current` or `new`)                                                                  |
-| `sessionIdSchema`           | `sessionId` (UUID)                                                                                                              |
-| `notificationIdSchema`      | `id` (UUID)                                                                                                                     |
-| `createWorkspaceSchema`     | `name` (trimmed, 2 to 60 characters, no web address), `slug` (3 to 40 characters, lowercase letters, digits and single hyphens) |
-| `deleteWorkspaceSchema`     | `confirmName` (at most 100 characters)                                                                                          |
-| `inviteMemberSchema`        | `email` (trimmed, lower-cased), `role` (`admin` or `agent`)                                                                     |
-| `invitationIdSchema`        | `invitationId` (UUID)                                                                                                           |
-| `changeMemberRoleSchema`    | `userId` (UUID), `role` (`admin` or `agent`)                                                                                    |
-| `removeMemberSchema`        | `userId` (UUID)                                                                                                                 |
+| Schema                      | Fields                                                                                                                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `signInSchema`              | `email`, `password`, `rememberMe?` (accepted but not used anywhere)                                                                                                                                 |
+| `signUpSchema`              | `name` (trimmed, 3 to 30 characters), `email`, `password`, `confirmPassword`                                                                                                                        |
+| `verifyEmailSchema`         | `email`, `otp` (exactly six digits)                                                                                                                                                                 |
+| `sendVerificationOtpSchema` | `email`                                                                                                                                                                                             |
+| `forgotPasswordSchema`      | `email`                                                                                                                                                                                             |
+| `resetPasswordSchema`       | `email`, `otp` (six digits), `password`, `confirmPassword`                                                                                                                                          |
+| OAuth input                 | `provider` (`google` or `github`), `redirectTo?` (at most 2000 characters)                                                                                                                          |
+| `updateProfileSchema`       | `name` (trimmed, 2 to 30 characters)                                                                                                                                                                |
+| `updatePasswordSchema`      | `currentPassword` (1 to 128 characters, no strength rules), `newPassword`, `confirmPassword`                                                                                                        |
+| `deleteAccountSchema`       | `password?` (at most 128)                                                                                                                                                                           |
+| `requestEmailChangeSchema`  | `newEmail`                                                                                                                                                                                          |
+| `confirmEmailCodeSchema`    | `newEmail`, `otp` (six digits), `address` (`current` or `new`)                                                                                                                                      |
+| `sessionIdSchema`           | `sessionId` (UUID)                                                                                                                                                                                  |
+| `notificationIdSchema`      | `id` (UUID)                                                                                                                                                                                         |
+| `createWorkspaceSchema`     | `name` (trimmed, 2 to 60 characters, no web address), `slug` (3 to 40 characters, lowercase letters, digits and single hyphens)                                                                     |
+| `deleteWorkspaceSchema`     | `confirmName` (at most 100 characters)                                                                                                                                                              |
+| `inviteMemberSchema`        | `email` (trimmed, lower-cased), `role` (`admin` or `agent`)                                                                                                                                         |
+| `invitationIdSchema`        | `invitationId` (UUID)                                                                                                                                                                               |
+| `changeMemberRoleSchema`    | `userId` (UUID), `role` (`admin` or `agent`)                                                                                                                                                        |
+| `removeMemberSchema`        | `userId` (UUID)                                                                                                                                                                                     |
+| `submitTicketSchema`        | `slug` (3 to 40 characters), `name` (trimmed, 1 to 100), `email` (trimmed, lower-cased, at most 254), `subject` (1 to 150), `message` (trimmed, 1 to 5000), `website` (the trap field, at most 200) |
 
 Password rules wherever a password is chosen or checked at sign-in
 (`passwordValidator` in `src/shared/lib/validators/common.ts`): 8 to 30

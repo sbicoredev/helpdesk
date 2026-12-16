@@ -82,12 +82,13 @@ can run.
 One company. Created and deleted only by `private.create_workspace` and
 `private.delete_workspace`.
 
-| Column       | Type        | Notes                                                                                        |
-| ------------ | ----------- | -------------------------------------------------------------------------------------------- |
-| `id`         | uuid, PK    | default `gen_random_uuid()`                                                                  |
-| `name`       | text        | 2 to 60 characters; no link, control character or surrounding space (`organizations_name_*`) |
-| `slug`       | text        | unique; lower case letters, digits and single hyphens, 3 to 40 characters                    |
-| `created_at` | timestamptz | not null, default now                                                                        |
+| Column               | Type        | Notes                                                                                          |
+| -------------------- | ----------- | ---------------------------------------------------------------------------------------------- |
+| `id`                 | uuid, PK    | default `gen_random_uuid()`                                                                    |
+| `name`               | text        | 2 to 60 characters; no link, control character or surrounding space (`organizations_name_*`)   |
+| `slug`               | text        | unique; lower case letters, digits and single hyphens, 3 to 40 characters                      |
+| `created_at`         | timestamptz | not null, default now                                                                          |
+| `next_ticket_number` | integer     | not null, default 1; the number the next ticket takes. Changed only by `private.submit_ticket` |
 
 ## `app.memberships`
 
@@ -217,6 +218,8 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261216061208_team_member_management.sql`        | `change_member_role` and `remove_member`                                                                        |
 | `20261216072954_tickets_tables.sql`                | `tickets` and `messages` (generated)                                                                            |
 | `20261216072955_tickets_security.sql`              | RLS, read grants and the company policies on `tickets` and `messages`                                           |
+| `20261216074427_ticket_counter.sql`                | `organizations.next_ticket_number` (generated)                                                                  |
+| `20261216074430_ticket_intake.sql`                 | `get_public_workspace` and `submit_ticket`, granted to `app_server`                                             |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

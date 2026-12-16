@@ -5,6 +5,7 @@ src/
   app/                    Routing only: pages and layouts call into features and server
     (auth)/               sign-in, sign-up, verify-email, forgot/reset password, onboarding
     (dashboard)/dashboard dashboard, notifications, users, permissions, settings/*
+    (portal)/             what customers see without an account: support/[slug]
     (site)/               public pages
     api/                  session, avatars/[...path], health, jobs/scheduled
     auth/callback/        OAuth code exchange
@@ -14,6 +15,8 @@ src/
     settings/             profile, email change, password, sessions
     notification/         the worked example: schema, repository, service, actions, hooks, UI
     workspaces/           companies, their members and invitations: onboarding, team page, membership lookup
+    portal/               the public ticket form: schema, repository, action, form
+    tickets/              ticket and message tables and their vocabulary
     email/                outbox delivery: provider requests, templates, the delivery loop
     theme/                theme customizer
   server/

@@ -19,6 +19,7 @@ let authRoutes: Ratelimit | undefined;
 let otp: Ratelimit | undefined;
 let otpDaily: Ratelimit | undefined;
 let passwordAttempts: Ratelimit | undefined;
+let ticketSubmissions: Ratelimit | undefined;
 
 // General API rate limit
 export function getGeneralRateLimit(): Ratelimit {
@@ -115,6 +116,26 @@ export function getPasswordAttemptRateLimit(): Ratelimit {
     prefix: "@ratelimit/password",
   });
   return passwordAttempts;
+}
+
+// The public ticket form, keyed by IP address. It is open to anyone and every
+// accepted request is stored and may send mail, so it is much stricter than the
+// general limit.
+export const TICKET_SUBMISSIONS_PER_WINDOW = {
+  max: 5,
+  window: "600 s",
+} as const;
+
+export function getTicketSubmissionRateLimit(): Ratelimit {
+  ticketSubmissions ??= new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(
+      TICKET_SUBMISSIONS_PER_WINDOW.max,
+      TICKET_SUBMISSIONS_PER_WINDOW.window
+    ),
+    prefix: "@ratelimit/ticket-submission",
+  });
+  return ticketSubmissions;
 }
 
 // Optional: Per-user (after auth)
