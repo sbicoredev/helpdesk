@@ -1,0 +1,145 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+import { app, profiles } from "~/features/auth/server/db-schema";
+import { organizations } from "~/features/workspaces/server/db-schema";
+
+import {
+  MESSAGE_AUTHOR_TYPES,
+  TICKET_PRIORITIES,
+  TICKET_STATUSES,
+} from "../types";
+
+/**
+ * One customer request. Customers have no account, so signed-in users never
+ * write this table; staff of the same company can read it.
+ */
+export const tickets = app.table(
+  "tickets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Per company, from 1, with no gaps: what people say out loud. */
+    number: integer("number").notNull(),
+    subject: text("subject").notNull(),
+    requesterName: text("requester_name").notNull(),
+    /** Lower case. Not verified: the company is told so. */
+    requesterEmail: text("requester_email").notNull(),
+    status: text("status", { enum: TICKET_STATUSES }).default("open").notNull(),
+    priority: text("priority", { enum: TICKET_PRIORITIES })
+      .default("normal")
+      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    /** Latest activity, which the agent list sorts by. */
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    unique("tickets_organization_id_number_unique").on(
+      table.organizationId,
+      table.number
+    ),
+    // Lets messages point at a ticket and its company together, so a message
+    // can never belong to one company and a ticket of another.
+    unique("tickets_id_organization_id_unique").on(
+      table.id,
+      table.organizationId
+    ),
+    // Read backwards for "newest activity first".
+    index("tickets_organization_id_updated_at_idx").on(
+      table.organizationId,
+      table.updatedAt,
+      table.id
+    ),
+    check("tickets_number_check", sql`${table.number} > 0`),
+    check(
+      "tickets_subject_plain",
+      sql`char_length(${table.subject}) between 1 and 150 and ${table.subject} = btrim(${table.subject}) and ${table.subject} !~ '[[:cntrl:]]'`
+    ),
+    check(
+      "tickets_requester_name_plain",
+      sql`char_length(${table.requesterName}) between 1 and 100 and ${table.requesterName} = btrim(${table.requesterName}) and ${table.requesterName} !~ '[[:cntrl:]]'`
+    ),
+    check(
+      "tickets_requester_email_format",
+      sql`${table.requesterEmail} = lower(btrim(${table.requesterEmail})) and char_length(${table.requesterEmail}) between 3 and 254 and ${table.requesterEmail} ~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'`
+    ),
+    check(
+      "tickets_status_check",
+      sql`${table.status} in ('open', 'pending', 'resolved')`
+    ),
+    check(
+      "tickets_priority_check",
+      sql`${table.priority} in ('low', 'normal', 'high', 'urgent')`
+    ),
+  ]
+);
+
+/**
+ * A line in a ticket's conversation: the customer's, or an agent's reply or
+ * private note. Notes (`is_internal`) never leave the company.
+ */
+export const messages = app.table(
+  "messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ticketId: uuid("ticket_id").notNull(),
+    /** Repeated from the ticket so policies can filter without a join. */
+    organizationId: uuid("organization_id").notNull(),
+    authorType: text("author_type", { enum: MESSAGE_AUTHOR_TYPES }).notNull(),
+    /** Null for customers, and for an agent whose account is gone. */
+    authorId: uuid("author_id").references(() => profiles.id, {
+      onDelete: "set null",
+    }),
+    /** Kept when the author leaves, so the conversation still reads. */
+    authorName: text("author_name").notNull(),
+    body: text("body").notNull(),
+    isInternal: boolean("is_internal").default(false).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "messages_ticket_id_organization_id_fk",
+      columns: [table.ticketId, table.organizationId],
+      foreignColumns: [tickets.id, tickets.organizationId],
+    }).onDelete("cascade"),
+    index("messages_ticket_id_created_at_idx").on(
+      table.ticketId,
+      table.createdAt,
+      table.id
+    ),
+    check(
+      "messages_author_type_check",
+      sql`${table.authorType} in ('customer', 'agent')`
+    ),
+    check(
+      "messages_author_name_length",
+      sql`char_length(${table.authorName}) between 1 and 100`
+    ),
+    check(
+      "messages_body_length",
+      sql`char_length(${table.body}) between 1 and 5000 and ${table.body} !~ '^[[:space:]]*$'`
+    ),
+    check(
+      "messages_customer_is_public",
+      sql`${table.authorType} <> 'customer' or (${table.authorId} is null and not ${table.isInternal})`
+    ),
+  ]
+);

@@ -93,6 +93,7 @@ mechanism as `withRls`.
 | `010_scheduled_work`   | the schedule exists, the function is not callable by users, nothing is queued without both Vault secrets, the queued request is right    |
 | `011_team_invitations` | who may invite and revoke, the open and per-address limits, what the invitee sees and may accept, mail of closed invitations is not sent |
 | `012_team_members`     | who may change a role or remove a member, the owner and other companies are out of reach, a removed member keeps the account             |
+| `013_tickets`          | staff read their own company's tickets and messages only, nobody writes them, the table constraints, what is deleted with what           |
 
 When a table, column grant or function changes, change the tests in the same
 pull request. `001` fails when a table appears in `app` that it does not list.

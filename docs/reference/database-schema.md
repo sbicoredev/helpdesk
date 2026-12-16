@@ -18,6 +18,7 @@ app.profiles 1 ── 0..1 app.memberships >── 1 app.organizations
 app.organizations 1 ──< app.invitations
 app.organizations 1 ──< app.outbound_emails
 app.invitations 1 ──< app.outbound_emails   (the mail about an invitation)
+app.organizations 1 ──< app.tickets 1 ──< app.messages
 ```
 
 Supabase owns `auth.users`, `auth.sessions`, `auth.identities` and
@@ -142,6 +143,47 @@ server reaches it only through `private.claim_due_emails`, `mark_email_sent` and
 Partial indexes on `next_attempt_at` for pending mail and on `sent_at` for sent mail.
 How delivery works: [Email](../guides/email.md#mail-the-app-sends).
 
+## `app.tickets`
+
+One customer request. Customers have no account, so nobody writes this table
+through a policy; members of the company can `select` its rows.
+
+| Column            | Type        | Notes                                                                                       |
+| ----------------- | ----------- | ------------------------------------------------------------------------------------------- |
+| `id`              | uuid, PK    | default `gen_random_uuid()`                                                                 |
+| `organization_id` | uuid        | not null, FK to `app.organizations.id`, cascade                                             |
+| `number`          | integer     | not null, greater than 0; unique per company (`tickets_organization_id_number_unique`)      |
+| `subject`         | text        | 1 to 150 characters, no control character or surrounding space (`tickets_subject_plain`)    |
+| `requester_name`  | text        | 1 to 100 characters, same rules (`tickets_requester_name_plain`)                            |
+| `requester_email` | text        | lower case, trimmed, 3 to 254 characters (`tickets_requester_email_format`); never verified |
+| `status`          | text        | `open` (default), `pending` or `resolved`                                                   |
+| `priority`        | text        | `low`, `normal` (default), `high` or `urgent`                                               |
+| `created_at`      | timestamptz | not null, default now                                                                       |
+| `updated_at`      | timestamptz | not null, default now; the agent list sorts by it                                           |
+
+`tickets_id_organization_id_unique` exists so that messages can reference a ticket
+together with its company. Index `tickets_organization_id_updated_at_idx` on
+`(organization_id, updated_at, id)` serves the list, read backwards.
+
+## `app.messages`
+
+A line in a ticket's conversation. Same access as `tickets`: members of the
+company can `select`, nobody writes through a policy.
+
+| Column            | Type        | Notes                                                                                                |
+| ----------------- | ----------- | ---------------------------------------------------------------------------------------------------- |
+| `id`              | uuid, PK    | default `gen_random_uuid()`                                                                          |
+| `ticket_id`       | uuid        | not null; with `organization_id` a composite FK to `app.tickets`, cascade                            |
+| `organization_id` | uuid        | not null; the same company as the ticket, which the foreign key enforces                             |
+| `author_type`     | text        | `customer` or `agent`                                                                                |
+| `author_id`       | uuid        | FK to `app.profiles.id`, set null on delete; always null for a customer                              |
+| `author_name`     | text        | 1 to 100 characters; kept when the author's account is gone                                          |
+| `body`            | text        | 1 to 5000 characters, not only white space (`messages_body_length`)                                  |
+| `is_internal`     | boolean     | not null, default `false`; a private note. Never true for a customer (`messages_customer_is_public`) |
+| `created_at`      | timestamptz | not null, default now                                                                                |
+
+Index `messages_ticket_id_created_at_idx` on `(ticket_id, created_at, id)`.
+
 ## Storage
 
 Bucket `avatars`: private, 2 MiB, `image/png`, `image/jpeg`, `image/webp`.
@@ -173,6 +215,8 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261216031148_team_invitations.sql`              | `invitations`, `outbound_emails.invitation_id` and the indexes on them (generated)                              |
 | `20261216054023_team_invitations_security.sql`     | RLS and the policy on `invitations`, the four invitation functions, `claim_due_emails` skips closed invitations |
 | `20261216061208_team_member_management.sql`        | `change_member_role` and `remove_member`                                                                        |
+| `20261216072954_tickets_tables.sql`                | `tickets` and `messages` (generated)                                                                            |
+| `20261216072955_tickets_security.sql`              | RLS, read grants and the company policies on `tickets` and `messages`                                           |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.
