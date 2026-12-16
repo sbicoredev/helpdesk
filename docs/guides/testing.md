@@ -80,17 +80,18 @@ rolls back, and impersonates users with
 `set_config('request.jwt.claims', ...)` and `set role authenticated`, the same
 mechanism as `withRls`.
 
-| File                   | Covers                                                                                                                                |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `001_roles_and_grants` | `app_server` attributes and lack of privileges, grants, column grants, `private` ACLs, RLS on every table                             |
-| `002_profiles_rls`     | who reads which profile, own-row updates, writes to columns users may not touch                                                       |
-| `004_sessions`         | revoked, banned, timed-out and expired sessions, listing and revoking                                                                 |
-| `005_notifications`    | notification isolation, no insert for users                                                                                           |
-| `006_storage_avatars`  | bucket settings and `storage.objects` policies                                                                                        |
-| `007_auth_triggers`    | profile creation and mirroring, metadata never makes a membership, welcome failure tolerated                                          |
-| `008_workspaces`       | creating and deleting a company, isolation of rows, profiles and pictures between companies                                           |
-| `009_email_outbox`     | handing out mail, lease and backoff, the retry limit, the per-company and daily caps, who may call what                               |
-| `010_scheduled_work`   | the schedule exists, the function is not callable by users, nothing is queued without both Vault secrets, the queued request is right |
+| File                   | Covers                                                                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `001_roles_and_grants` | `app_server` attributes and lack of privileges, grants, column grants, `private` ACLs, RLS on every table                                |
+| `002_profiles_rls`     | who reads which profile, own-row updates, writes to columns users may not touch                                                          |
+| `004_sessions`         | revoked, banned, timed-out and expired sessions, listing and revoking                                                                    |
+| `005_notifications`    | notification isolation, no insert for users                                                                                              |
+| `006_storage_avatars`  | bucket settings and `storage.objects` policies                                                                                           |
+| `007_auth_triggers`    | profile creation and mirroring, metadata never makes a membership, welcome failure tolerated                                             |
+| `008_workspaces`       | creating and deleting a company, isolation of rows, profiles and pictures between companies                                              |
+| `009_email_outbox`     | handing out mail, lease and backoff, the retry limit, the per-company and daily caps, who may call what                                  |
+| `010_scheduled_work`   | the schedule exists, the function is not callable by users, nothing is queued without both Vault secrets, the queued request is right    |
+| `011_team_invitations` | who may invite and revoke, the open and per-address limits, what the invitee sees and may accept, mail of closed invitations is not sent |
 
 When a table, column grant or function changes, change the tests in the same
 pull request. `001` fails when a table appears in `app` that it does not list.
@@ -141,9 +142,11 @@ Behaviour:
 | `e2e/smoke.spec.ts`     | app and database            | health, anonymous redirect with the full `callback-url`, custom 404, security headers, sitemap and robots                                                                                                                                                                                             |
 | `e2e/auth.spec.ts`      | the real stack (Auth, mail) | sign up, verify with the emailed code, httpOnly cookies, sign out, forgot and reset password, old password rejected                                                                                                                                                                                   |
 | `e2e/account.spec.ts`   | the real stack              | profile rename, private avatar (other users and anonymous get 404, a disguised script is refused), password change ends other sessions, session revoke, email change with two codes, account deletion                                                                                                 |
+| `e2e/team.spec.ts`      | the real stack (mail)       | invite by email, read the mail in Mailpit, sign up with that address, join from onboarding, see the team; revoke an invitation; an agent has no invitation form                                                                                                                                       |
 | `e2e/workspace.spec.ts` | the real stack              | sign up, land on onboarding, create a company and reach the dashboard; the address follows the name; a taken address is refused; sign out from onboarding; an owner cannot delete the account before the workspace, and the typed name is needed to delete it; other roles are not offered the button |
 
-`e2e/helpers/mailpit.ts` exposes `getLatestOtpFor(email, subject)`. It polls
+`e2e/helpers/mailpit.ts` exposes `getLatestMessageFor(email, subject)` (the whole
+message) and `getLatestOtpFor(email, subject)`. It polls
 Mailpit's API for the newest message with that subject and extracts the 6-digit
 code from the HTML. It only works against Mailpit.
 `e2e/helpers/users.ts` creates confirmed users directly (`createUser`), waits for

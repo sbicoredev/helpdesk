@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { createWorkspaceSchema, suggestSlug } from "./schemas";
+import {
+  createWorkspaceSchema,
+  invitationIdSchema,
+  inviteMemberSchema,
+  suggestSlug,
+} from "./schemas";
 
 const parse = (name: string, slug = "acme") =>
   createWorkspaceSchema.safeParse({ name, slug });
@@ -70,5 +75,42 @@ describe("suggestSlug", () => {
   it("produces something the schema accepts when long enough", () => {
     const slug = suggestSlug("Acme Support Desk");
     expect(parse("Acme", slug).success).toBe(true);
+  });
+});
+
+describe("inviteMemberSchema", () => {
+  const parse = (email: string, role = "agent") =>
+    inviteMemberSchema.safeParse({ email, role });
+
+  it("trims the address and puts it in lower case", () => {
+    expect(parse("  Erin@Example.Test ").data?.email).toBe("erin@example.test");
+  });
+
+  it.each(["", "erin", "erin@", "@example.test", "er in@example.test"])(
+    "rejects %j as an address",
+    (email) => {
+      expect(parse(email).success).toBe(false);
+    }
+  );
+
+  it.each(["admin", "agent"])("accepts the role %s", (role) => {
+    expect(parse("erin@example.test", role).success).toBe(true);
+  });
+
+  it.each(["owner", "boss", ""])("rejects the role %j", (role) => {
+    expect(parse("erin@example.test", role).success).toBe(false);
+  });
+});
+
+describe("invitationIdSchema", () => {
+  it("wants a uuid", () => {
+    expect(invitationIdSchema.safeParse({ invitationId: "nope" }).success).toBe(
+      false
+    );
+    expect(
+      invitationIdSchema.safeParse({
+        invitationId: "0b5f2d1c-6c44-4a3e-9d52-7a1d3c2b1a90",
+      }).success
+    ).toBe(true);
   });
 });

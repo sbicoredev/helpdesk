@@ -77,6 +77,35 @@ is null for a dead session. Nobody writes them directly:
   spaces, because it appears in email. The slug is lower case letters, digits and
   single hyphens.
 
+### Invitations
+
+An invitation is addressed to an email address, not carried by a token, so there
+is nothing to leak or guess: it can only be taken by the account that owns that
+address, and only while that address is verified.
+
+- `private.invite_member(email, role)`: the owner invites admins and agents, an
+  admin invites agents, an agent nobody. The invitation and its mail
+  (`outbound_emails`) are written in one transaction. The address is lower-cased
+  and trimmed. Inviting a member of your own company is refused; inviting someone
+  who is in another company is not, so the answer never reveals who has an
+  account where. An invitation that ran out is closed when the same address is
+  invited again.
+- Two limits keep the form from becoming a way to send mail to strangers: at
+  most 20 open invitations per company, and at most 3 invitation mails to one
+  address in 24 hours, counted over all companies. They are checked after the
+  insert, which the exception then undoes, so a repeat invitation is reported as
+  a repeat and a refused one leaves nothing behind.
+- `private.revoke_invitation(id)`: whoever could have sent it, so the owner for
+  any, an admin for agent invitations.
+- `private.pending_invitations()` and `private.accept_invitation(id)`: for the
+  signed-in user, with a verified address that matches, in no company yet. The
+  membership and the closing of the invitation happen together; two people
+  cannot take one invitation, and one person cannot take two companies.
+- `app.invitations` has a `select` policy for the owner and admins of the
+  company. Nobody can write it directly.
+- `claim_due_emails` closes the mail of an invitation that was accepted, revoked
+  or has run out, as failed with `invitation closed`, instead of sending it.
+
 Members can read each other's `profiles` row, which includes the email address,
 and each other's pictures. Nobody can read a profile or picture from another
 company.
@@ -89,6 +118,8 @@ company.
 | `current_org_id()`, `current_org_role()`                 | authenticated          | The caller's company and role; null without an active session                  |
 | `create_workspace(text, text)`, `delete_workspace()`     | authenticated          | Create a company as its owner; delete it (owner only)                          |
 | `protect_workspace_owner()`                              | trigger only           | Refuses to delete an owner's membership while the company exists               |
+| `invite_member(text, text)`, `revoke_invitation(uuid)`   | authenticated          | Invite by email and take an invitation back; the role rules are inside         |
+| `pending_invitations()`, `accept_invitation(uuid)`       | authenticated          | The caller's own invitations, and joining the company of one of them           |
 | `list_my_sessions()`, `revoke_my_session(uuid)`          | authenticated          | The caller's own sessions                                                      |
 | `record_session_device(text, text)`                      | authenticated          | Upsert device info; purges the caller's expired sessions                       |
 | `expire_current_session()`                               | authenticated          | Deletes the caller's own session if it is past the lifetime                    |
@@ -186,7 +217,7 @@ notification; a failure in the notification never blocks sign-up.
 role attributes, profile RLS and column grants, revoked, banned
 and expired sessions, company isolation (rows, profiles and pictures of two
 companies), creating and deleting a company,
-`app_server` without a role switch, the mail outbox (leases, backoff, caps, who may call what), the scheduled-work function and its schedule, avatar storage policies, notifications,
+`app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), the mail outbox (leases, backoff, caps, who may call what), the scheduled-work function and its schedule, avatar storage policies, notifications,
 session functions and the auth triggers. Each file is a transaction
 that rolls back.
 

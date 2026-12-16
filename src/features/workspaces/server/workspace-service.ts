@@ -3,14 +3,23 @@ import "server-only";
 import type { JwtPayload } from "@supabase/supabase-js";
 import { sql } from "drizzle-orm";
 
+import { avatarSrc } from "~/lib/avatar";
 import { ActionError } from "~/server/actions/action-error";
+import type { Tx } from "~/server/db/client";
 import { withRls } from "~/server/db/client";
 
-import type { CreateWorkspaceInput } from "../schemas";
-import type { Membership } from "../types";
+import type { CreateWorkspaceInput, InviteMemberInput } from "../schemas";
+import type {
+  Membership,
+  PendingInvitation,
+  TeamInvitation,
+  TeamMember,
+} from "../types";
 import { toCreateWorkspaceError } from "./create-workspace-error";
 // biome-ignore lint/performance/noNamespaceImport: repository functions read as `repository.x()` at call sites, which keeps the data-access layer visible.
 import * as repository from "./repository";
+import type { TeamOperation } from "./team-error";
+import { toTeamError } from "./team-error";
 
 export function getMembership(claims: JwtPayload): Promise<Membership | null> {
   return withRls(claims, (tx) => repository.findMembership(tx, claims.sub));
@@ -41,4 +50,70 @@ export async function deleteWorkspace(
   await withRls(claims, (tx) =>
     tx.execute(sql`select private.delete_workspace()`)
   );
+}
+
+/** Runs a team function and turns the failures a person can fix into messages. */
+async function runTeamFunction(
+  claims: JwtPayload,
+  operation: TeamOperation,
+  run: (tx: Tx) => Promise<unknown>
+) {
+  try {
+    await withRls(claims, run);
+  } catch (error) {
+    throw toTeamError(error, operation) ?? error;
+  }
+}
+
+/** Invitations are read only by the owner and admins, so agents get none. */
+export function getTeam(
+  claims: JwtPayload,
+  organizationId: string,
+  canManage: boolean
+): Promise<{ members: TeamMember[]; invitations: TeamInvitation[] }> {
+  return withRls(claims, async (tx) => {
+    const [members, invitations] = await Promise.all([
+      repository.listMembers(tx, organizationId),
+      canManage ? repository.listOpenInvitations(tx, organizationId) : [],
+    ]);
+    return {
+      members: members.map((member) => ({
+        userId: member.userId,
+        name: member.name,
+        email: member.email,
+        image: avatarSrc(member),
+        role: member.role,
+        joinedAt: member.joinedAt,
+      })),
+      invitations,
+    };
+  });
+}
+
+/** Writes the invitation and its mail together; the caller sends the mail. */
+export function inviteMember(
+  claims: JwtPayload,
+  { email, role }: InviteMemberInput
+) {
+  return runTeamFunction(claims, "invite", (tx) =>
+    tx.execute(sql`select private.invite_member(${email}, ${role})`)
+  );
+}
+
+export function revokeInvitation(claims: JwtPayload, invitationId: string) {
+  return runTeamFunction(claims, "revoke", (tx) =>
+    tx.execute(sql`select private.revoke_invitation(${invitationId}::uuid)`)
+  );
+}
+
+export function acceptInvitation(claims: JwtPayload, invitationId: string) {
+  return runTeamFunction(claims, "accept", (tx) =>
+    tx.execute(sql`select private.accept_invitation(${invitationId}::uuid)`)
+  );
+}
+
+export function getPendingInvitations(
+  claims: JwtPayload
+): Promise<PendingInvitation[]> {
+  return withRls(claims, (tx) => repository.listInvitationsForMe(tx));
 }

@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import { emailValidator } from "~/lib/validators/common";
+
+import { INVITABLE_ROLES } from "./types";
+
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/u;
 // Mirrors organizations_name_plain in the database: the name is put into
 // email, so it may not look like a link.
@@ -38,6 +42,15 @@ export const deleteWorkspaceSchema = z.object({
   confirmName: z.string().max(100),
 });
 export type DeleteWorkspaceInput = z.infer<typeof deleteWorkspaceSchema>;
+
+export const inviteMemberSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(emailValidator),
+  role: z.enum(INVITABLE_ROLES),
+});
+export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
+
+export const invitationIdSchema = z.object({ invitationId: z.uuid() });
+export type InvitationIdInput = z.infer<typeof invitationIdSchema>;
 
 /** A slug a company name would naturally lead to. May still be too short. */
 export function suggestSlug(name: string): string {
