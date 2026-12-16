@@ -42,6 +42,8 @@ Configuration: `vitest.config.mts`.
 | Database TLS           | `src/server/db/ssl.test.ts`                                                                                                                                                          |
 | Avatar type detection  | `src/server/storage/image-type.test.ts` (magic bytes, SVG rejected)                                                                                                                  |
 | Supabase configuration | `src/shared/lib/supabase-config.test.ts` (`app` and `private` not exposed, code settings, timebox equals the database limit)                                                         |
+| Outgoing mail          | `src/features/email/**/*.test.ts` (provider requests, error text without addresses, templates, delivery loop)                                                                        |
+| Scheduled job          | `src/server/job-auth.test.ts` (header parsing, no secret configured), `src/app/api/jobs/scheduled/route.test.ts` (401 without touching the outbox, 200, 500)                         |
 | Open-redirect defence  | `src/shared/utils/safe-redirect.test.ts`                                                                                                                                             |
 | Utilities              | `debounce`, `throttle`, `string` tests                                                                                                                                               |
 | Metadata routes        | `src/app/metadata-routes.test.ts` (sitemap, robots, manifest)                                                                                                                        |
@@ -78,16 +80,17 @@ rolls back, and impersonates users with
 `set_config('request.jwt.claims', ...)` and `set role authenticated`, the same
 mechanism as `withRls`.
 
-| File                   | Covers                                                                                                    |
-| ---------------------- | --------------------------------------------------------------------------------------------------------- |
-| `001_roles_and_grants` | `app_server` attributes and lack of privileges, grants, column grants, `private` ACLs, RLS on every table |
-| `002_profiles_rls`     | who reads which profile, own-row updates, writes to columns users may not touch                           |
-| `004_sessions`         | revoked, banned, timed-out and expired sessions, listing and revoking                                     |
-| `005_notifications`    | notification isolation, no insert for users                                                               |
-| `006_storage_avatars`  | bucket settings and `storage.objects` policies                                                            |
-| `007_auth_triggers`    | profile creation and mirroring, metadata never makes a membership, welcome failure tolerated              |
-| `008_workspaces`       | creating and deleting a company, isolation of rows, profiles and pictures between companies               |
-| `009_email_outbox`     | handing out mail, lease and backoff, the retry limit, the per-company and daily caps, who may call what   |
+| File                   | Covers                                                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `001_roles_and_grants` | `app_server` attributes and lack of privileges, grants, column grants, `private` ACLs, RLS on every table                             |
+| `002_profiles_rls`     | who reads which profile, own-row updates, writes to columns users may not touch                                                       |
+| `004_sessions`         | revoked, banned, timed-out and expired sessions, listing and revoking                                                                 |
+| `005_notifications`    | notification isolation, no insert for users                                                                                           |
+| `006_storage_avatars`  | bucket settings and `storage.objects` policies                                                                                        |
+| `007_auth_triggers`    | profile creation and mirroring, metadata never makes a membership, welcome failure tolerated                                          |
+| `008_workspaces`       | creating and deleting a company, isolation of rows, profiles and pictures between companies                                           |
+| `009_email_outbox`     | handing out mail, lease and backoff, the retry limit, the per-company and daily caps, who may call what                               |
+| `010_scheduled_work`   | the schedule exists, the function is not callable by users, nothing is queued without both Vault secrets, the queued request is right |
 
 When a table, column grant or function changes, change the tests in the same
 pull request. `001` fails when a table appears in `app` that it does not list.
@@ -128,7 +131,7 @@ Behaviour:
   trace on first retry; HTML report in `playwright-report/`.
 - The helpers need `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `DIRECT_URL` from
   `.env` (they create users through the Auth admin API and their companies and
-  memberships with SQL), and `MAILPIT_URL` (default `http://127.0.0.1:54324`) to read codes.
+  memberships with SQL), and `MAILPIT_URL` (default `http://127.0.0.1:54324`) to read codes. `e2e/jobs.spec.ts` also reads `JOB_SECRET`.
 - Keep rate limiting off (`RATE_LIMIT_ENABLED=false`) unless you run Redis.
 
 ### Existing specs

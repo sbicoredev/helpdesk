@@ -84,6 +84,12 @@ export const serverEnv = createEnv({
      * is how a production build can run against a local stack (e2e).
      */
     MAILPIT_URL: z.url().optional(),
+    /**
+     * The bearer secret of POST /api/jobs/scheduled, which the database calls
+     * every minute. At least 32 characters, e.g. `openssl rand -hex 32`. While
+     * unset the route refuses every request.
+     */
+    JOB_SECRET: z.string().min(32).optional(),
   },
   // If you're using Next.js < 13.4.4, you'll need to specify the runtimeEnv manually
   // runtimeEnv: {
@@ -122,10 +128,11 @@ if (
   serverEnv.NODE_ENV === "production" &&
   !(
     serverEnv.EMAIL_FROM_ADDRESS &&
+    serverEnv.JOB_SECRET &&
     (serverEnv.BREVO_API_KEY || serverEnv.MAILPIT_URL)
   )
 ) {
   throw new Error(
-    "In production, set EMAIL_FROM_ADDRESS and BREVO_API_KEY (or MAILPIT_URL to use a local mail catcher)."
+    "In production, set EMAIL_FROM_ADDRESS, JOB_SECRET and BREVO_API_KEY (or MAILPIT_URL to use a local mail catcher)."
   );
 }

@@ -136,6 +136,8 @@ jobs:
           echo "::add-mask::$SECRET_KEY"
           APP_DB_PASSWORD="$(openssl rand -hex 24)"
           echo "::add-mask::$APP_DB_PASSWORD"
+          JOB_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$JOB_SECRET"
           {
             echo "SUPABASE_URL=http://127.0.0.1:54321"
             echo "SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
@@ -144,6 +146,7 @@ jobs:
             echo "DIRECT_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres"
             echo "EMAIL_FROM_ADDRESS=helpdesk@example.com"
             echo "MAILPIT_URL=http://127.0.0.1:54324"
+            echo "JOB_SECRET=$JOB_SECRET"
           } >> .env
           APP_DB_PASSWORD="$APP_DB_PASSWORD" pnpm db:app-password
 

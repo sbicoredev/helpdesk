@@ -145,6 +145,7 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261215081603_workspace_security.sql`            | company functions, owner protection trigger, grants, RLS, and company-wide profile and avatar reads   |
 | `20261215094332_outbound_emails.sql`               | `outbound_emails` (generated)                                                                         |
 | `20261215094349_email_outbox_security.sql`         | RLS on the outbox, `claim_due_emails`, `mark_email_sent`, `mark_email_failed`, grants to `app_server` |
+| `20261216024959_scheduled_work.sql`                | extensions `pg_net` and `pg_cron`, `private.run_scheduled_work()`, the `scheduled-work` schedule      |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

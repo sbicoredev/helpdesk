@@ -6,7 +6,7 @@ src/
     (auth)/               sign-in, sign-up, verify-email, forgot/reset password, onboarding
     (dashboard)/dashboard dashboard, notifications, users, permissions, settings/*
     (site)/               public pages
-    api/                  session, avatars/[...path], health
+    api/                  session, avatars/[...path], health, jobs/scheduled
     auth/callback/        OAuth code exchange
     sitemap.ts robots.ts manifest.ts global-error.tsx not-found.tsx
   features/               one folder per feature
@@ -14,6 +14,7 @@ src/
     settings/             profile, email change, password, sessions
     notification/         the worked example: schema, repository, service, actions, hooks, UI
     workspaces/           companies and their members: onboarding, membership lookup
+    email/                outbox delivery: provider requests, templates, the delivery loop
     theme/                theme customizer
   server/
     actions/              next-safe-action clients, ActionError, middleware
@@ -22,7 +23,7 @@ src/
     supabase/             server clients, cookie options, key selection
     storage/              avatar helpers, image type detection
     rate-limit/           limiters, request classification, OTP limits, responses
-    get-ip.ts resolve-client-ip.ts
+    get-ip.ts resolve-client-ip.ts job-auth.ts
   shared/                 components, validated env, constants, hooks, utils
   configs/                site, dashboard navigation, auth configuration
   proxy.ts                session refresh, page rate limit, first dashboard gate

@@ -49,6 +49,7 @@ Sign-in and OAuth redirects honour a requested target only when it passes
 | `GET /api/session`                  | The signed-in user (or `null`) for the header and nav (`useSessionUser`) | API limiter, per IP then per user |
 | `GET /api/avatars/<uid>/<id>.<ext>` | Serves a private avatar if Storage RLS lets the caller read it           | API limiter, per IP then per user |
 | `GET /auth/callback`                | OAuth return leg: exchanges the code for a session cookie                | proxy page limit                  |
+| `POST /api/jobs/scheduled`          | Delivers mail that is due; called every minute by the database           | the job secret; no rate limit     |
 
 ### `GET /api/health`
 
@@ -81,6 +82,23 @@ Responses carry the content type chosen from the extension, `nosniff`,
 `Cache-Control: private, max-age=3600` and
 `Content-Security-Policy: default-src 'none'; sandbox`. Users can read their own
 folder and those of the members of their own company.
+
+### `POST /api/jobs/scheduled`
+
+Called by `pg_cron` through `pg_net` every minute (see
+[Deployment](../operations/deployment.md#scheduled-work)). The only credential
+is `Authorization: Bearer <JOB_SECRET>`; there is no session.
+
+| Answer | When                                                                            |
+| ------ | ------------------------------------------------------------------------------- |
+| 401    | the header is missing or wrong, or `JOB_SECRET` is not set. No body             |
+| 200    | the work ran: `{ "emails": { "claimed": 3, "sent": 3, "failed": 0 } }`          |
+| 500    | delivery itself threw (reported through `reportError`). `{ "error": "failed" }` |
+
+Other methods return 405. Responses carry `Cache-Control: no-store`. The secret
+is compared as two SHA-256 digests with `timingSafeEqual`
+(`src/server/job-auth.ts`). The route is outside the proxy and is deliberately
+not rate limited; why is in [Security](../operations/security.md#the-job-endpoint-has-no-rate-limit).
 
 There is no `/api/auth/*`: the browser never calls Supabase Auth, and all auth
 operations are Server Actions. See the [Server actions catalogue](server-actions.md).
