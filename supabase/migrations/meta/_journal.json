@@ -92,6 +92,13 @@
       "when": 1797399623251,
       "tag": "20261216054023_team_invitations_security",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797401528450,
+      "tag": "20261216061208_team_member_management",
+      "breakpoints": true
     }
   ]
 }

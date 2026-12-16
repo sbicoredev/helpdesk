@@ -8,7 +8,11 @@ import { ActionError } from "~/server/actions/action-error";
 import type { Tx } from "~/server/db/client";
 import { withRls } from "~/server/db/client";
 
-import type { CreateWorkspaceInput, InviteMemberInput } from "../schemas";
+import type {
+  ChangeMemberRoleInput,
+  CreateWorkspaceInput,
+  InviteMemberInput,
+} from "../schemas";
 import type {
   Membership,
   PendingInvitation,
@@ -103,6 +107,21 @@ export function inviteMember(
 export function revokeInvitation(claims: JwtPayload, invitationId: string) {
   return runTeamFunction(claims, "revoke", (tx) =>
     tx.execute(sql`select private.revoke_invitation(${invitationId}::uuid)`)
+  );
+}
+
+export function changeMemberRole(
+  claims: JwtPayload,
+  { userId, role }: ChangeMemberRoleInput
+) {
+  return runTeamFunction(claims, "changeRole", (tx) =>
+    tx.execute(sql`select private.change_member_role(${userId}::uuid, ${role})`)
+  );
+}
+
+export function removeMember(claims: JwtPayload, userId: string) {
+  return runTeamFunction(claims, "remove", (tx) =>
+    tx.execute(sql`select private.remove_member(${userId}::uuid)`)
   );
 }
 

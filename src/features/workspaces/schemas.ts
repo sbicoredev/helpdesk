@@ -52,6 +52,15 @@ export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
 export const invitationIdSchema = z.object({ invitationId: z.uuid() });
 export type InvitationIdInput = z.infer<typeof invitationIdSchema>;
 
+export const changeMemberRoleSchema = z.object({
+  userId: z.uuid(),
+  role: z.enum(INVITABLE_ROLES),
+});
+export type ChangeMemberRoleInput = z.infer<typeof changeMemberRoleSchema>;
+
+export const removeMemberSchema = z.object({ userId: z.uuid() });
+export type RemoveMemberInput = z.infer<typeof removeMemberSchema>;
+
 /** A slug a company name would naturally lead to. May still be too short. */
 export function suggestSlug(name: string): string {
   return name

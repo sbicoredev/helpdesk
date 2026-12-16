@@ -26,6 +26,11 @@ describe("toTeamError", () => {
     ["invite", "54000", "invitations_recipient_limit", "right now"],
     ["revoke", "P0002", undefined, "no longer available"],
     ["accept", "P0002", undefined, "no longer available"],
+    ["changeRole", "42501", undefined, "Only the owner"],
+    ["remove", "42501", undefined, "removing that member"],
+    ["remove", "23001", undefined, "cannot be removed"],
+    ["changeRole", "P0002", undefined, "member is no longer"],
+    ["remove", "P0002", undefined, "member is no longer"],
   ] as const)("explains %s: %s %s", (operation, code, constraint, text) => {
     const result = toTeamError(wrapped(pgError(code, constraint)), operation);
     expect(result).toBeInstanceOf(ActionError);
@@ -45,6 +50,7 @@ describe("toTeamError", () => {
     ["another unique constraint", pgError("23505", "profiles_pkey")],
     ["another check constraint", pgError("23514", "invitations_role_check")],
     ["a limit it does not know", pgError("54000", "something_else")],
+    ["a role the schema would have refused", pgError("22023")],
     ["a connection failure", pgError("08006")],
     ["a plain error", new Error("boom")],
   ])("leaves %s to be reported", (_label, error) => {

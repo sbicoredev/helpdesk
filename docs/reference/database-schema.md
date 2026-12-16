@@ -172,6 +172,7 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261216024959_scheduled_work.sql`                | extensions `pg_net` and `pg_cron`, `private.run_scheduled_work()`, the `scheduled-work` schedule                |
 | `20261216031148_team_invitations.sql`              | `invitations`, `outbound_emails.invitation_id` and the indexes on them (generated)                              |
 | `20261216054023_team_invitations_security.sql`     | RLS and the policy on `invitations`, the four invitation functions, `claim_due_emails` skips closed invitations |
+| `20261216061208_team_member_management.sql`        | `change_member_role` and `remove_member`                                                                        |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

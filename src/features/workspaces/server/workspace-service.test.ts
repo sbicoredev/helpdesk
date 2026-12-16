@@ -5,9 +5,11 @@ import { ActionError } from "~/server/actions/action-error";
 
 import {
   acceptInvitation,
+  changeMemberRole,
   deleteWorkspace,
   getTeam,
   inviteMember,
+  removeMember,
 } from "./workspace-service";
 
 const withRls = vi.hoisted(() => vi.fn());
@@ -69,6 +71,35 @@ describe("acceptInvitation", () => {
     await expect(
       acceptInvitation(claims, "0b5f2d1c-6c44-4a3e-9d52-7a1d3c2b1a90")
     ).rejects.toThrow("You already belong to a workspace.");
+  });
+});
+
+describe("changeMemberRole", () => {
+  beforeEach(() => {
+    withRls.mockReset();
+  });
+
+  it("explains a refusal in terms of roles", async () => {
+    withRls.mockRejectedValue(pgError("42501"));
+    await expect(
+      changeMemberRole(claims, {
+        userId: "0b5f2d1c-6c44-4a3e-9d52-7a1d3c2b1a90",
+        role: "admin",
+      })
+    ).rejects.toThrow("Only the owner can change roles.");
+  });
+});
+
+describe("removeMember", () => {
+  beforeEach(() => {
+    withRls.mockReset();
+  });
+
+  it("says that the member has already gone", async () => {
+    withRls.mockRejectedValue(pgError("P0002"));
+    await expect(
+      removeMember(claims, "0b5f2d1c-6c44-4a3e-9d52-7a1d3c2b1a90")
+    ).rejects.toThrow("That member is no longer in your workspace.");
   });
 });
 

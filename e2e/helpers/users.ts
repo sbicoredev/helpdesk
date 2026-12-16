@@ -77,6 +77,31 @@ export async function createUser(
   return email;
 }
 
+/** Adds a confirmed user to the company that `ownerEmail` belongs to. */
+export async function createTeammate(
+  ownerEmail: string,
+  role: "admin" | "agent",
+  tag: string
+) {
+  const email = uniqueEmail(tag);
+  const userId = await createConfirmedUser(email, `E2E ${tag}`);
+  const db = new Client({ connectionString: process.env.DIRECT_URL });
+  await db.connect();
+  try {
+    await db.query(
+      `insert into app.memberships (user_id, organization_id, role)
+       select $1, m.organization_id, $2
+       from app.memberships m
+       join app.profiles p on p.id = m.user_id
+       where p.email = $3`,
+      [userId, role, ownerEmail]
+    );
+  } finally {
+    await db.end();
+  }
+  return email;
+}
+
 /**
  * Opens a page and waits for React to hydrate. Text typed before that is thrown
  * away when the form's state takes over.

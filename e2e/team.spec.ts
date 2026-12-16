@@ -6,6 +6,7 @@ import {
   SUBJECT,
 } from "./helpers/mailpit";
 import {
+  createTeammate,
   createUser,
   open,
   PASSWORD,
@@ -116,4 +117,77 @@ test("an agent sees the team without the invitation form", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Send invitation" })
   ).toHaveCount(0);
+});
+
+test("the owner changes a role and removes a member", async ({
+  page,
+  browser,
+}) => {
+  const owner = await createUser("manager");
+  const teammate = await createTeammate(owner, "agent", "teammate");
+
+  const context = await browser.newContext();
+  const member = await context.newPage();
+  await signIn(member, teammate);
+
+  await signIn(page, owner);
+  await open(page, "/dashboard/team");
+  const row = page.getByRole("listitem").filter({ hasText: teammate });
+  const actions = row.getByRole("button", { name: "Actions for E2E teammate" });
+
+  await test.step("there is no menu on the owner's own row", async () => {
+    await expect(
+      page.getByRole("button", { name: /^Actions for/u })
+    ).toHaveCount(1);
+  });
+
+  await test.step("promote and demote", async () => {
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Make admin" }).click();
+    await expect(page.getByText("E2E teammate is now an admin.")).toBeVisible();
+    await expect(row.getByText("Admin", { exact: true })).toBeVisible();
+
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Make agent" }).click();
+    await expect(row.getByText("Agent", { exact: true })).toBeVisible();
+  });
+
+  await test.step("removal asks first", async () => {
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Remove from workspace" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(row).toBeVisible();
+
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Remove from workspace" }).click();
+    await page.getByRole("button", { name: "Remove member" }).click();
+    await expect(page.getByText("E2E teammate was removed.")).toBeVisible();
+    await expect(row).toHaveCount(0);
+  });
+
+  await test.step("the removed member is sent to onboarding", async () => {
+    await member.goto("/dashboard");
+    await expect(member).toHaveURL("/onboarding");
+  });
+
+  await context.close();
+});
+
+test("an admin can only remove agents", async ({ page }) => {
+  const owner = await createUser("boss");
+  const admin = await createTeammate(owner, "admin", "lead");
+  await createTeammate(owner, "admin", "peer");
+  await createTeammate(owner, "agent", "junior");
+
+  await signIn(page, admin);
+  await open(page, "/dashboard/team");
+
+  await expect(page.getByRole("button", { name: /^Actions for/u })).toHaveCount(
+    1
+  );
+  await page.getByRole("button", { name: "Actions for E2E junior" }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Remove from workspace" })
+  ).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /^Make/u })).toHaveCount(0);
 });

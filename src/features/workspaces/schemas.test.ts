@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  changeMemberRoleSchema,
   createWorkspaceSchema,
   invitationIdSchema,
   inviteMemberSchema,
+  removeMemberSchema,
   suggestSlug,
 } from "./schemas";
 
@@ -110,6 +112,42 @@ describe("invitationIdSchema", () => {
     expect(
       invitationIdSchema.safeParse({
         invitationId: "0b5f2d1c-6c44-4a3e-9d52-7a1d3c2b1a90",
+      }).success
+    ).toBe(true);
+  });
+});
+
+describe("changeMemberRoleSchema", () => {
+  const userId = "0b5f2d1c-6c44-4a3e-9d52-7a1d3c2b1a90";
+
+  it.each(["admin", "agent"])("accepts the role %s", (role) => {
+    expect(changeMemberRoleSchema.safeParse({ userId, role }).success).toBe(
+      true
+    );
+  });
+
+  it.each(["owner", "boss", ""])("rejects the role %j", (role) => {
+    expect(changeMemberRoleSchema.safeParse({ userId, role }).success).toBe(
+      false
+    );
+  });
+
+  it("wants a uuid for the member", () => {
+    expect(
+      changeMemberRoleSchema.safeParse({ userId: "nope", role: "agent" })
+        .success
+    ).toBe(false);
+  });
+});
+
+describe("removeMemberSchema", () => {
+  it("wants a uuid", () => {
+    expect(removeMemberSchema.safeParse({ userId: "nope" }).success).toBe(
+      false
+    );
+    expect(
+      removeMemberSchema.safeParse({
+        userId: "0b5f2d1c-6c44-4a3e-9d52-7a1d3c2b1a90",
       }).success
     ).toBe(true);
   });

@@ -9,9 +9,10 @@ company. The company and the person's role in it live in two tables:
   partial unique index allows one owner per company.
 
 The role is stored there and nowhere else: never in `user_metadata`, which users
-can write themselves. Nobody writes these tables directly. A company is created
-and deleted by `private.create_workspace` and `private.delete_workspace`, which
-check the caller themselves.
+can write themselves. Nobody writes these tables directly: `private` functions
+create and delete a company, add a member who accepts an invitation, change a
+role and remove a member, and each checks the caller itself. See
+[Database security](../architecture/database-security.md#companies).
 
 **Enforcement is in the database.** RLS policies and the `private` functions
 decide; the TypeScript guards and the sidebar are convenience on top. See
@@ -56,9 +57,9 @@ Anything a customer or another unauthenticated caller does goes through a
 
 Keep taking the company and the role from the session or the database, never from
 an action's input: `memberAction` puts them in `ctx` for you. It checks that the
-caller belongs to a company, not what their role allows, so an action that is
-limited to some roles checks `ctx.role` itself, and the `private` function it calls
-checks again (see `deleteWorkspaceAction`).
+caller belongs to a company, not what their role allows. The `private` function
+an action calls must check the role; `deleteWorkspaceAction` also checks
+`ctx.role` first, while the team actions leave it to the database.
 
 ## Testing access rules
 
