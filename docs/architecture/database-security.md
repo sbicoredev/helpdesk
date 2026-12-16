@@ -138,6 +138,11 @@ ticket's (a composite foreign key), a customer's message never carries an author
 account and is never private, and a message is never empty or only white space.
 Deleting a ticket deletes its messages, and deleting a company deletes both.
 
+The agent list runs as the signed-in user, so the policy is what keeps it to one
+company; its own `organization_id` filter is a second guard. It orders by
+`updated_at desc, id desc`, which the `(organization_id, updated_at, id)` index
+serves read backwards with no sort (checked in `016_ticket_list`).
+
 ### How a customer opens a ticket
 
 A customer has no account, so there is no session to write a policy for.

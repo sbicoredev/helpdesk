@@ -1,5 +1,10 @@
 import type { LucideIcon } from "lucide-react";
-import { LucideLayoutDashboard, SettingsIcon, UsersIcon } from "lucide-react";
+import {
+  InboxIcon,
+  LucideLayoutDashboard,
+  SettingsIcon,
+  UsersIcon,
+} from "lucide-react";
 
 export type SidebarNav = {
   label: string;
@@ -29,6 +34,11 @@ export const dashboardNav: SidebarNav[] = [
         title: "Dashboard",
         icon: LucideLayoutDashboard,
         url: "/dashboard",
+      },
+      {
+        title: "Tickets",
+        icon: InboxIcon,
+        url: "/dashboard/tickets",
       },
       {
         title: "Team",

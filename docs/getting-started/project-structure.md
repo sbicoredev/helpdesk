@@ -16,7 +16,7 @@ src/
     notification/         the worked example: schema, repository, service, actions, hooks, UI
     workspaces/           companies, their members and invitations: onboarding, team page, membership lookup
     portal/               what customers see: the ticket form, the private ticket page, link tokens
-    tickets/              ticket and message tables and their vocabulary
+    tickets/              ticket and message tables, the agents' ticket list
     email/                outbox delivery: provider requests, templates, the delivery loop
     theme/                theme customizer
   server/
