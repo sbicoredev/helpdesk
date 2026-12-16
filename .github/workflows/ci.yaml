@@ -142,6 +142,8 @@ jobs:
             echo "SUPABASE_SECRET_KEY=$SECRET_KEY"
             echo "DATABASE_URL=postgresql://app_server:${APP_DB_PASSWORD}@127.0.0.1:54322/postgres"
             echo "DIRECT_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+            echo "EMAIL_FROM_ADDRESS=helpdesk@example.com"
+            echo "MAILPIT_URL=http://127.0.0.1:54324"
           } >> .env
           APP_DB_PASSWORD="$APP_DB_PASSWORD" pnpm db:app-password
 

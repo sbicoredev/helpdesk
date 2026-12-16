@@ -86,6 +86,8 @@ mechanism as `withRls`.
 | `005_notifications`    | notification isolation, no insert for users                                                               |
 | `006_storage_avatars`  | bucket settings and `storage.objects` policies                                                            |
 | `007_auth_triggers`    | profile creation and mirroring, metadata never makes a membership, welcome failure tolerated              |
+| `008_workspaces`       | creating and deleting a company, isolation of rows, profiles and pictures between companies               |
+| `009_email_outbox`     | handing out mail, lease and backoff, the retry limit, the per-company and daily caps, who may call what   |
 
 When a table, column grant or function changes, change the tests in the same
 pull request. `001` fails when a table appears in `app` that it does not list.

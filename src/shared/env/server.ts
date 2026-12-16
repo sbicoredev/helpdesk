@@ -74,6 +74,16 @@ export const serverEnv = createEnv({
     AUTH_RATE_LIMIT_MAX: z.coerce.number().default(5),
     UPSTASH_REDIS_REST_URL: z.url().optional(),
     UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
+    /** Brevo API key for the mail the app sends. Unset: mail goes to Mailpit. */
+    BREVO_API_KEY: z.string().min(1).optional(),
+    /** A sender address verified with the mail provider. */
+    EMAIL_FROM_ADDRESS: z.email().optional(),
+    /**
+     * Mail catcher for local runs. Outside production it defaults to the one
+     * the Supabase stack starts; in production it is used only when set, which
+     * is how a production build can run against a local stack (e2e).
+     */
+    MAILPIT_URL: z.url().optional(),
   },
   // If you're using Next.js < 13.4.4, you'll need to specify the runtimeEnv manually
   // runtimeEnv: {
@@ -104,5 +114,18 @@ if (
 ) {
   throw new Error(
     "Rate limiting is enabled (RATE_LIMIT_ENABLED=true, the default in production) but UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN are not set."
+  );
+}
+
+if (
+  !process.env.SKIP_ENV_VALIDATION &&
+  serverEnv.NODE_ENV === "production" &&
+  !(
+    serverEnv.EMAIL_FROM_ADDRESS &&
+    (serverEnv.BREVO_API_KEY || serverEnv.MAILPIT_URL)
+  )
+) {
+  throw new Error(
+    "In production, set EMAIL_FROM_ADDRESS and BREVO_API_KEY (or MAILPIT_URL to use a local mail catcher)."
   );
 }

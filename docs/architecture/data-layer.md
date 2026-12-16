@@ -39,7 +39,9 @@ await asServer((db) =>
   claims from `getCurrentSession()` (they are `ctx.claims` in actions), never
   anything the client sent.
 - `asServer(run)` runs as `app_server`, which has no table privileges. Today it is
-  used for `private.create_notification(...)` and the health probe's `select 1`.
+  used for `private.create_notification(...)`, the mail outbox functions
+  (`claim_due_emails`, `mark_email_sent`, `mark_email_failed`) and the health
+  probe's `select 1`.
 - `Tx` is the transaction type, for repository functions.
 
 Because there is no way to get a connection without choosing an identity, a

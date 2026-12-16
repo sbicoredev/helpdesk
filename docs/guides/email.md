@@ -1,9 +1,14 @@
 # Email
 
-All transactional email is sent by **Supabase Auth**. The app has no mailer, no
-SMTP settings and no email templates in code. The Next.js server only asks Auth
-to send something (`signUp`, `resend`, `resetPasswordForEmail`, `updateUser`),
-and Auth sends a message with a 6-digit code.
+Two things send mail, and they are separate.
+
+- **Supabase Auth** sends the sign-up, reset and email-change codes and the
+  security notices. The Next.js server only asks Auth to send something
+  (`signUp`, `resend`, `resetPasswordForEmail`, `updateUser`), and Auth sends a
+  message with a 6-digit code. Everything up to
+  [Mail the app sends](#mail-the-app-sends) is about this.
+- **The app** sends everything else (so far: invitations to join a company)
+  through an outbox. See [Mail the app sends](#mail-the-app-sends).
 
 ## Files
 
@@ -33,7 +38,7 @@ per 60 seconds per address, and Supabase also caps the number of emails sent
 the app asks for codes, not links. The notification templates use `{{ .Email }}`
 and `{{ .OldEmail }}`.
 
-Security messages always go out. Your own code sends no mail yet.
+Security messages always go out.
 
 ## Local development
 
@@ -75,9 +80,8 @@ none of them has been verified against a real project.
 3. Restart the local stack and trigger the flow; open the message in Mailpit.
 4. Mirror it in the hosted dashboard.
 
-Supabase Auth only sends its own message types. To send other mail (a welcome
-message, a digest) add a mailer to the app yourself.
-Do not log addresses or message bodies.
+Supabase Auth only sends its own message types. Other mail goes through the
+outbox, below. Do not log addresses or message bodies.
 
 ## Production checklist
 
@@ -86,3 +90,34 @@ Do not log addresses or message bodies.
 - Codes are 6 digits and expire in 300 s; confirmation, secure email change and
   secure password change are on.
 - Watch the Auth logs in the dashboard for delivery errors after each change.
+
+## Mail the app sends
+
+A change that causes a mail (an invitation) writes a row to `app.outbound_emails`
+in the same transaction, so there is never a change without its mail or a mail
+without its change. Sending happens afterwards, in `src/features/email`:
+
+1. `claimDueEmails` calls `private.claim_due_emails`, which hands out mail that is
+   due and moves `next_attempt_at` forward by 2^attempts minutes. See
+   [Database security](../architecture/database-security.md#mail) for the lease,
+   the retry limit and the caps (50 per company, 200 per rolling 24 hours, which
+   leave room in Brevo's 300 a day for sign-in mail).
+2. `renderEmail` turns each row into a message. The text is fixed; the only
+   values in it are the company name, which the database refuses to store with a
+   link in it, and addresses the app owns.
+3. `sendEmail` posts it: to Brevo's `POST /v3/smtp/email` (`api-key` header, plain
+   `textContent`) when `BREVO_API_KEY` is set, otherwise to the local Mailpit's
+   `POST /api/v1/send`. A request has 10 seconds.
+4. `mark_email_sent`, or `mark_email_failed` with the provider's status and error
+   code (never its message, which can quote the address).
+
+**At least once.** If the server dies after Brevo accepted a message and before
+it was marked sent, the lease runs out and the message is sent again. A
+recipient may very rarely get one twice.
+
+**Free-tier limits.** Brevo's free plan allows 300 mails a day and replaces a
+free-provider sender address (such as a Gmail address) with its own, so some
+mail may land in spam. A verified domain fixes that later.
+
+Locally the mail arrives in Mailpit, <http://localhost:54324>. Read the
+configuration in [Environment variables](../reference/environment-variables.md#email-the-app-sends).
