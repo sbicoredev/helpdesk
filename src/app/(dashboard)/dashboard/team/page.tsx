@@ -34,7 +34,11 @@ export default async function TeamPage() {
         <InviteMemberForm canInviteAdmins={membership.role === "owner"} />
       ) : null}
       <TeamInvitations callerRole={membership.role} invitations={invitations} />
-      <TeamMembers currentUserId={user.id} members={members} />
+      <TeamMembers
+        callerRole={membership.role}
+        currentUserId={user.id}
+        members={members}
+      />
     </Container>
   );
 }

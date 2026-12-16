@@ -59,10 +59,23 @@ Each action `href` must be a path on this site, or `createNotification` throws.
 
 ## Workspaces (`src/features/workspaces/actions/workspace-action.ts`)
 
-| Action                  | Client | Input                   | Behaviour                                                                                                                                                                                                                                                                                                  |
-| ----------------------- | ------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createWorkspaceAction` | user   | `createWorkspaceSchema` | Calls `private.create_workspace(name, slug)` as the caller, which makes them the owner, then redirects to `/dashboard`. Answers "That address is already taken", "You already belong to a workspace" and "Sign in with a verified email address" from the database's own errors (`toCreateWorkspaceError`) |
-| `deleteWorkspaceAction` | member | `deleteWorkspaceSchema` | Owner only (checked here and again by `private.delete_workspace()`). The typed name must match the workspace name exactly. Deletes the company and, by cascade, its memberships, then redirects to `/onboarding`                                                                                           |
+| Action                   | Client | Input                   | Behaviour                                                                                                                                                                                                                                                                                                  |
+| ------------------------ | ------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createWorkspaceAction`  | user   | `createWorkspaceSchema` | Calls `private.create_workspace(name, slug)` as the caller, which makes them the owner, then redirects to `/dashboard`. Answers "That address is already taken", "You already belong to a workspace" and "Sign in with a verified email address" from the database's own errors (`toCreateWorkspaceError`) |
+| `deleteWorkspaceAction`  | member | `deleteWorkspaceSchema` | Owner only (checked here and again by `private.delete_workspace()`). The typed name must match the workspace name exactly. Deletes the company and, by cascade, its memberships, then redirects to `/onboarding`                                                                                           |
+| `acceptInvitationAction` | user   | `invitationIdSchema`    | Calls `private.accept_invitation(id)` for the signed-in address, then redirects to `/dashboard`                                                                                                                                                                                                            |
+
+## Team (`src/features/workspaces/actions/team-action.ts`)
+
+The role rules are inside the `private` functions these call; the actions do not
+repeat them.
+
+| Action                   | Client | Input                    | Behaviour                                                                   |
+| ------------------------ | ------ | ------------------------ | --------------------------------------------------------------------------- |
+| `inviteMemberAction`     | member | `inviteMemberSchema`     | Writes the invitation and its mail, then sends due mail after the response  |
+| `revokeInvitationAction` | member | `invitationIdSchema`     | Takes an open invitation back                                               |
+| `changeMemberRoleAction` | member | `changeMemberRoleSchema` | Owner only: moves a member between admin and agent                          |
+| `removeMemberAction`     | member | `removeMemberSchema`     | The owner removes anyone else; an admin removes agents. The account is kept |
 
 ## Schemas
 
@@ -84,6 +97,10 @@ Each action `href` must be a path on this site, or `createNotification` throws.
 | `notificationIdSchema`      | `id` (UUID)                                                                                                                     |
 | `createWorkspaceSchema`     | `name` (trimmed, 2 to 60 characters, no web address), `slug` (3 to 40 characters, lowercase letters, digits and single hyphens) |
 | `deleteWorkspaceSchema`     | `confirmName` (at most 100 characters)                                                                                          |
+| `inviteMemberSchema`        | `email` (trimmed, lower-cased), `role` (`admin` or `agent`)                                                                     |
+| `invitationIdSchema`        | `invitationId` (UUID)                                                                                                           |
+| `changeMemberRoleSchema`    | `userId` (UUID), `role` (`admin` or `agent`)                                                                                    |
+| `removeMemberSchema`        | `userId` (UUID)                                                                                                                 |
 
 Password rules wherever a password is chosen or checked at sign-in
 (`passwordValidator` in `src/shared/lib/validators/common.ts`): 8 to 30

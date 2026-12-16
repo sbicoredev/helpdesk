@@ -8,15 +8,18 @@ import {
 } from "~/components/ui/card";
 import { UserAvatar } from "~/components/user-avatar";
 
-import type { TeamMember } from "../types";
+import type { TeamMember, WorkspaceRole } from "../types";
 import { ROLE_LABELS } from "../types";
+import { MemberActions } from "./member-actions";
 
 export const TeamMembers = ({
   members,
   currentUserId,
+  callerRole,
 }: {
   members: TeamMember[];
   currentUserId: string;
+  callerRole: WorkspaceRole;
 }) => (
   <Card>
     <CardHeader>
@@ -51,6 +54,21 @@ export const TeamMembers = ({
             <Badge variant={member.role === "agent" ? "secondary" : "default"}>
               {ROLE_LABELS[member.role]}
             </Badge>
+            {callerRole === "agent" ? null : (
+              // Kept on rows without a menu so the badges stay in line.
+              <div className="size-8 shrink-0">
+                {member.role !== "owner" &&
+                member.userId !== currentUserId &&
+                (callerRole === "owner" || member.role === "agent") ? (
+                  <MemberActions
+                    canChangeRole={callerRole === "owner"}
+                    name={member.name || member.email}
+                    role={member.role}
+                    userId={member.userId}
+                  />
+                ) : null}
+              </div>
+            )}
           </li>
         ))}
       </ul>

@@ -1,7 +1,20 @@
 import { ActionError } from "~/server/actions/action-error";
 import { findPgError } from "~/server/db/pg-error";
 
-export type TeamOperation = "invite" | "revoke" | "accept";
+export type TeamOperation =
+  | "invite"
+  | "revoke"
+  | "accept"
+  | "changeRole"
+  | "remove";
+
+const NOT_ALLOWED: Record<TeamOperation, string> = {
+  invite: "Your role does not allow that.",
+  revoke: "Your role does not allow that.",
+  accept: "Sign in with a verified email address to join a workspace.",
+  changeRole: "Only the owner can change roles.",
+  remove: "Your role does not allow removing that member.",
+};
 
 /**
  * The failures of the team functions in schema `private` that a person can act
@@ -19,11 +32,10 @@ export function toTeamError(
     return null;
   }
   if (pg.code === "42501") {
-    return new ActionError(
-      operation === "accept"
-        ? "Sign in with a verified email address to join a workspace."
-        : "Your role does not allow that."
-    );
+    return new ActionError(NOT_ALLOWED[operation]);
+  }
+  if (pg.code === "23001") {
+    return new ActionError("The owner and you cannot be removed.");
   }
   if (pg.code === "23505" && pg.constraint === "memberships_pkey") {
     return new ActionError(
@@ -49,7 +61,11 @@ export function toTeamError(
     );
   }
   if (pg.code === "P0002") {
-    return new ActionError("That invitation is no longer available.");
+    return new ActionError(
+      operation === "changeRole" || operation === "remove"
+        ? "That member is no longer in your workspace."
+        : "That invitation is no longer available."
+    );
   }
   return null;
 }

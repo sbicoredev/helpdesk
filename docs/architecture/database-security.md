@@ -106,6 +106,18 @@ address, and only while that address is verified.
 - `claim_due_emails` closes the mail of an invitation that was accepted, revoked
   or has run out, as failed with `invitation closed`, instead of sending it.
 
+### Members
+
+Once someone has joined, two functions change the membership. Both check the
+caller's role themselves and only reach members of the caller's company.
+
+- `private.change_member_role(user_id, role)`: the owner moves a member between
+  admin and agent. The owner's own role cannot be changed.
+- `private.remove_member(user_id)`: the owner removes anyone but themself, an
+  admin removes agents. The removed person keeps their account. Without a
+  membership every policy that depends on a company fails closed, and the
+  dashboard sends them to onboarding.
+
 Members can read each other's `profiles` row, which includes the email address,
 and each other's pictures. Nobody can read a profile or picture from another
 company.
@@ -120,6 +132,7 @@ company.
 | `protect_workspace_owner()`                              | trigger only           | Refuses to delete an owner's membership while the company exists               |
 | `invite_member(text, text)`, `revoke_invitation(uuid)`   | authenticated          | Invite by email and take an invitation back; the role rules are inside         |
 | `pending_invitations()`, `accept_invitation(uuid)`       | authenticated          | The caller's own invitations, and joining the company of one of them           |
+| `change_member_role(uuid, text)`, `remove_member(uuid)`  | authenticated          | Change a member's role and remove a member; the role rules are inside          |
 | `list_my_sessions()`, `revoke_my_session(uuid)`          | authenticated          | The caller's own sessions                                                      |
 | `record_session_device(text, text)`                      | authenticated          | Upsert device info; purges the caller's expired sessions                       |
 | `expire_current_session()`                               | authenticated          | Deletes the caller's own session if it is past the lifetime                    |
@@ -217,7 +230,7 @@ notification; a failure in the notification never blocks sign-up.
 role attributes, profile RLS and column grants, revoked, banned
 and expired sessions, company isolation (rows, profiles and pictures of two
 companies), creating and deleting a company,
-`app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), the mail outbox (leases, backoff, caps, who may call what), the scheduled-work function and its schedule, avatar storage policies, notifications,
+`app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), changing roles and removing members, the mail outbox (leases, backoff, caps, who may call what), the scheduled-work function and its schedule, avatar storage policies, notifications,
 session functions and the auth triggers. Each file is a transaction
 that rolls back.
 
