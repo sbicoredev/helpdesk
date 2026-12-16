@@ -21,7 +21,8 @@ fails with "permission denied" instead of returning rows.
 ## Schemas
 
 - `app`: the tables (`profiles`, `session_devices`, `notifications`,
-  `organizations`, `memberships`, `outbound_emails`). See
+  `organizations`, `memberships`, `invitations`, `outbound_emails`, `tickets`,
+  `messages`). See
   [Database schema](../reference/database-schema.md).
 - `private`: `SECURITY DEFINER` functions. `EXECUTE` is revoked from `PUBLIC` and
   granted per role; every function pins `search_path = ''`.
@@ -121,6 +122,21 @@ caller's role themselves and only reach members of the caller's company.
 Members can read each other's `profiles` row, which includes the email address,
 and each other's pictures. Nobody can read a profile or picture from another
 company.
+
+## Tickets
+
+`tickets` and `messages` have a `select` policy each, `organization_id =
+private.current_org_id()`, so every member reads all of their company's tickets
+and messages (private notes included) and a dead session reads none. Nobody
+writes them: customers have no account, and nothing grants `insert`, `update` or
+`delete` to `authenticated`.
+
+Constraints hold the data to its shape whoever writes it. A ticket's subject and
+name are plain single-line text, its address is lower case and well formed, and
+its number is unique per company. A message's company is the same as its
+ticket's (a composite foreign key), a customer's message never carries an author
+account and is never private, and a message is never empty or only white space.
+Deleting a ticket deletes its messages, and deleting a company deletes both.
 
 ## The private functions
 
