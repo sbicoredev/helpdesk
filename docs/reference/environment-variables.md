@@ -86,8 +86,22 @@ limits are fixed in code. See [Rate limiting](../architecture/rate-limiting.md).
 | `EMAIL_FROM_ADDRESS` | in production                       | `helpdesk@example.com` outside production   | Sender address; must be verified with Brevo                                                                                                       |
 | `MAILPIT_URL`        | no                                  | `http://127.0.0.1:54324` outside production | Mail catcher used when `BREVO_API_KEY` is unset. In production it is used only when set (a production build run against a local stack, as in e2e) |
 
+In production the app refuses to boot unless `EMAIL_FROM_ADDRESS`, `JOB_SECRET`
+and one of `BREVO_API_KEY` or `MAILPIT_URL` are set.
+
 Mail from Supabase Auth (codes, security notices) does not use these: it is
 configured in Supabase. See [Email](../guides/email.md).
+
+## Scheduled work
+
+| Variable     | Required      | Default | Description                                                                                                                                            |
+| ------------ | ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `JOB_SECRET` | in production |         | Bearer secret of `POST /api/jobs/scheduled`, at least 32 characters (`openssl rand -hex 32`). While it is unset the route answers 401 to every request |
+
+The database calls that route every minute and sends the same value, which it
+reads from the Vault secret `job_secret`. A local stack never calls it; set
+`JOB_SECRET` locally only for `e2e/jobs.spec.ts` or to call the route by hand.
+Setup and rotation: [Deployment](../operations/deployment.md#scheduled-work).
 
 ## Reverse proxy and client IP
 

@@ -13,14 +13,15 @@ HTTPS in front.
 
 ## What you need
 
-| Component              | Requirement                                                                                                                                               |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App runtime            | The `runner` image, or Node >= 26.15 running the standalone build                                                                                         |
-| Supabase project       | Auth, Postgres and Storage. Create it with the same Postgres major version as `db.major_version` in `supabase/config.jsonc` (17)                          |
-| Redis (Upstash)        | An Upstash Redis REST URL and token: rate limiting is on by default in production, and the app refuses to boot without them                               |
-| Email                  | Sent by Supabase Auth, not by the app. Use your own SMTP provider and check the limits of the built-in mailer for your plan ([Email](../guides/email.md)) |
-| HTTPS                  | Terminated by your proxy or platform. HSTS and secure cookies assume it                                                                                   |
-| A machine with the CLI | For migrations: a checkout and `pnpm install`. The runtime image has neither migrations nor the Supabase CLI                                              |
+| Component              | Requirement                                                                                                                                  |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| App runtime            | The `runner` image, or Node >= 26.15 running the standalone build                                                                            |
+| Supabase project       | Auth, Postgres and Storage. Create it with the same Postgres major version as `db.major_version` in `supabase/config.jsonc` (17)             |
+| Redis (Upstash)        | An Upstash Redis REST URL and token: rate limiting is on by default in production, and the app refuses to boot without them                  |
+| Email                  | Auth mail is sent by Supabase Auth (use your own SMTP provider). The app's own mail goes through the Brevo API ([Email](../guides/email.md)) |
+| Scheduler              | `pg_cron` and `pg_net` call `POST /api/jobs/scheduled` every minute; needs two Vault secrets ([Scheduled work](#scheduled-work))             |
+| HTTPS                  | Terminated by your proxy or platform. HSTS and secure cookies assume it                                                                      |
+| A machine with the CLI | For migrations: a checkout and `pnpm install`. The runtime image has neither migrations nor the Supabase CLI                                 |
 
 If you use the standalone build without Docker: `next build` copies `.env` into
 `.next/standalone/`. Delete that copy before moving the folder anywhere, and give
@@ -50,8 +51,8 @@ in place of building and starting the image.
 
    `db:push` is `supabase db push --remote`. In CLI 3.6 `db push` acts on the
    **local** database unless `--remote` is given, so the script always means the
-   linked project. Read the dry-run output: it must list the three migrations and
-   nothing else.
+   linked project. Read the dry-run output: it must list the migrations you have not applied yet
+   and nothing else.
 4. **Apply them, then give the runtime role a password**:
 
    ```bash
@@ -172,6 +173,23 @@ with SPF and DKIM. Sending from a single verified address without a domain is
 not confirmed to work: try sign-up with addresses at several providers and look
 in the Auth logs. A verified domain fixes deliverability later.
 
+### Brevo, for the app's own mail
+
+The app sends invitations itself, through Brevo's HTTP API, not through the SMTP
+relay above.
+
+1. Create an **API key** (Settings, SMTP and API). It is a different key from the
+   SMTP key.
+2. Leave Brevo's authorized-IP restriction off for it, for the reason in the
+   list above.
+3. Set `EMAIL_FROM_ADDRESS` to the address you verified in Brevo, and
+   `BREVO_API_KEY` to the key. Brevo rejects a sender it has not verified, and
+   the mail then fails and is retried until it gives up.
+
+Both variables are listed under [Vercel](#vercel). The mail shares the 300 a day
+with Auth mail; the app hands out at most 200 in a rolling 24 hours (50 per
+company), see [Database security](../architecture/database-security.md#mail).
+
 ### Vercel
 
 1. Create the project (Hobby) from the repository with the Vercel CLI, or
@@ -184,6 +202,8 @@ in the Auth logs. A verified domain fixes deliverability later.
    | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` | From the Supabase dashboard                                                        |
    | `DATABASE_URL`, `DATABASE_CA_CERT`                                | As above                                                                           |
    | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`              | From the Upstash console                                                           |
+   | `EMAIL_FROM_ADDRESS`, `BREVO_API_KEY`                             | The verified sender and the Brevo API key                                          |
+   | `JOB_SECRET`                                                      | `openssl rand -hex 32`; same value as the Vault secret `job_secret`                |
    | `ENABLE_EXPERIMENTAL_COREPACK`                                    | `1`, so the build uses the pnpm version in `packageManager`                        |
    | `RATE_LIMIT_TTL`, `RATE_LIMIT_MAX`                                | `10`, `30`                                                                         |
    | `AUTH_RATE_LIMIT_TTL`, `AUTH_RATE_LIMIT_MAX`                      | `10`, `10`                                                                         |
@@ -207,9 +227,56 @@ in the Auth logs. A verified domain fixes deliverability later.
 The build runs `pnpm build` with real environment validation, so a missing
 variable fails the deployment with the name of the variable.
 
+### Scheduled work
+
+Every minute the database calls the app so that mail that failed, or whose
+request ended before it was sent, goes out. `pg_cron` runs the schedule and
+`pg_net` makes the request; the migration `scheduled_work` creates the schedule
+and `private.run_scheduled_work()`. The function does nothing until Vault holds
+two secrets, which is why a local stack and CI never call anything. Creating
+them is the project owner's job, once, in the Supabase SQL editor:
+
+```sql
+select vault.create_secret('https://<your app origin>', 'app_url');
+select vault.create_secret('<the value of JOB_SECRET>', 'job_secret');
+```
+
+`app_url` is the public origin with no path. `job_secret` must equal `JOB_SECRET`
+in Vercel, which has to be set (and the app redeployed) before the first call
+can succeed. Do not put either value in the repository.
+
+**Check that it runs.** After a minute or two:
+
+```sql
+select status, return_message, start_time
+from cron.job_run_details order by start_time desc limit 5;
+
+select id, status_code, error_msg, created
+from net._http_response order by created desc limit 5;
+```
+
+The first lists the runs of the schedule (`succeeded`), the second the answers
+the app gave: `status_code` 200. A 401 means the two secrets differ. No rows at
+all means Vault is missing one of them, or the extensions are not enabled.
+
+**Rotate the secret.** Set the new `JOB_SECRET` in Vercel and redeploy, then
+update Vault:
+
+```sql
+select vault.update_secret(id, '<new value>') from vault.secrets where name = 'job_secret';
+```
+
+Requests made between the two changes get 401 and the mail waits for the next minute.
+Rotate it at once if it may have leaked: see
+[Security](security.md#the-job-secret-passes-through-a-queue-that-database-roles-can-read).
+
+**Pause it.** `select cron.unschedule('scheduled-work');` stops the calls;
+re-running the migration's `cron.schedule(...)` line restores them.
+
 ### Check the deployment
 
 - `GET /api/health` returns 200.
+- `POST /api/jobs/scheduled` without a header returns 401.
 - Sign up with an address outside your Supabase organization and confirm the
   code arrives.
 - Sign in, upload an avatar and revoke a session.
@@ -232,6 +299,8 @@ repository:
 | `DATABASE_CA_CERT`                                                                                         | the database CA as PEM (`\n` allowed). TLS is verified for every non-local host unless you set `DATABASE_SSL=disable`  |
 | `AUTH_OAUTH_PROVIDERS`                                                                                     | optional: `google`, `github` or both                                                                                   |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                                                       | from the Upstash console                                                                                               |
+| `EMAIL_FROM_ADDRESS`, `BREVO_API_KEY`                                                                      | the verified sender and the Brevo API key; production refuses to boot without them                                     |
+| `JOB_SECRET`                                                                                               | 32 or more characters, required in production; same value as the Vault secret `job_secret`                             |
 | `RATE_LIMIT_TTL`, `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_*`, `BACKGROUND_RATE_LIMIT_MAX`, `API_RATE_LIMIT_MAX` | tuned for real traffic (schema defaults: 5 per 60 s for pages, auth and per-user actions)                              |
 | `CLIENT_IP_HEADER`, `TRUSTED_PROXY_HOPS`                                                                   | see [below](#running-behind-a-reverse-proxy)                                                                           |
 
@@ -336,18 +405,19 @@ tables on Postgres 16, not Supabase's real schemas (and `config.jsonc` says
 17). Check each item on the hosted project, ideally a staging one, before real
 users arrive. Tick them off in your own copy; there is no automated check.
 
-| #   | Check                                                                                                                                  | How to check it                                                                                                                                                                                                                                                                                                             |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | **The `app_server` grant and the pooler login (`app_server.<project-ref>`)** work, and the role has no privileges of its own           | Connect with `DATABASE_URL` through the pooler. `select current_user` returns `app_server`; `select * from app.profiles` fails with "permission denied"; `GET /api/health` is `200`; signing in works. As the owner: `select rolcanlogin, rolinherit, rolbypassrls from pg_roles where rolname = 'app_server'` is `t, f, f` |
-| 2   | **The migration role can read and delete `auth.sessions`**, and keeps doing so                                                         | The first migration raises if `has_table_privilege('auth.sessions', 'select')` or `'delete'` is false for the role running it, so a successful `db:push` proves it for that moment. The `private` functions run with that role's rights, so confirm it again after Supabase upgrades                                        |
-| 3   | **Triggers on `auth.users` still fire** after `revoke all on all functions in schema private from public`                              | Sign up a test user. A row in `app.profiles` (role `user`) and a "Welcome!" notification must exist. If the profile is missing, sign-up would have failed or produced an account the app cannot see                                                                                                                         |
-| 4   | **Policies on `storage.objects`** exist and behave: the owner and members of the same company read, others do not, no anonymous access | `select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects'` lists `avatars_select`, `avatars_insert_own`, `avatars_delete_own`. Upload an avatar as one user; another user and an anonymous request must get 404 from `/api/avatars/...`                                                    |
-| 5   | **`Sb-Forwarded-For` is enabled** on the project                                                                                       | Make Auth requests from two different client IPs through the real proxy and confirm in the Auth logs that Supabase sees each visitor's address rather than the server's. If it does not, every visitor shares one Supabase rate-limit bucket                                                                                |
-| 6   | **Dashboard Auth settings match `config.jsonc`**                                                                                       | Compare each row of [the table above](#auth-settings-to-match). A code that does not arrive, a link instead of a code in an email, or an old password accepted after a change usually means a setting differs                                                                                                               |
-| 7   | **The session time-box is available on your plan**                                                                                     | Look for the setting in the dashboard. If it is missing, the 7-day limit still holds because the database enforces it (`private.session_max_age()`); only the Auth server's own limit is absent                                                                                                                             |
-| 8   | **The CLI ignores `supabase/migrations/meta`**                                                                                         | `pnpm db:push --dry-run` must list exactly the three `.sql` files, with no warning about the `meta` folder                                                                                                                                                                                                                  |
-| 9   | **OAuth and Upstash** work: neither has been tested                                                                                    | OAuth: enable a provider, list it in `AUTH_OAUTH_PROVIDERS`, sign in, land on `/dashboard`. Upstash: with a real URL and token, exceed a limit and expect `429` with `Retry-After`; with a wrong token expect `503` (fail closed)                                                                                           |
-| 10  | **Postgres version**: local tests used 16, `config.jsonc` says 17                                                                      | Run `pnpm db:test` on a real local stack (CI does this in `database-and-e2e`, which has not run either) and against the hosted version                                                                                                                                                                                      |
+| #   | Check                                                                                                                                  | How to check it                                                                                                                                                                                                                                                                                                                                                      |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **The `app_server` grant and the pooler login (`app_server.<project-ref>`)** work, and the role has no privileges of its own           | Connect with `DATABASE_URL` through the pooler. `select current_user` returns `app_server`; `select * from app.profiles` fails with "permission denied"; `GET /api/health` is `200`; signing in works. As the owner: `select rolcanlogin, rolinherit, rolbypassrls from pg_roles where rolname = 'app_server'` is `t, f, f`                                          |
+| 2   | **The migration role can read and delete `auth.sessions`**, and keeps doing so                                                         | The first migration raises if `has_table_privilege('auth.sessions', 'select')` or `'delete'` is false for the role running it, so a successful `db:push` proves it for that moment. The `private` functions run with that role's rights, so confirm it again after Supabase upgrades                                                                                 |
+| 3   | **Triggers on `auth.users` still fire** after `revoke all on all functions in schema private from public`                              | Sign up a test user. A row in `app.profiles` (role `user`) and a "Welcome!" notification must exist. If the profile is missing, sign-up would have failed or produced an account the app cannot see                                                                                                                                                                  |
+| 4   | **Policies on `storage.objects`** exist and behave: the owner and members of the same company read, others do not, no anonymous access | `select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects'` lists `avatars_select`, `avatars_insert_own`, `avatars_delete_own`. Upload an avatar as one user; another user and an anonymous request must get 404 from `/api/avatars/...`                                                                                             |
+| 5   | **`Sb-Forwarded-For` is enabled** on the project                                                                                       | Make Auth requests from two different client IPs through the real proxy and confirm in the Auth logs that Supabase sees each visitor's address rather than the server's. If it does not, every visitor shares one Supabase rate-limit bucket                                                                                                                         |
+| 6   | **Dashboard Auth settings match `config.jsonc`**                                                                                       | Compare each row of [the table above](#auth-settings-to-match). A code that does not arrive, a link instead of a code in an email, or an old password accepted after a change usually means a setting differs                                                                                                                                                        |
+| 7   | **The session time-box is available on your plan**                                                                                     | Look for the setting in the dashboard. If it is missing, the 7-day limit still holds because the database enforces it (`private.session_max_age()`); only the Auth server's own limit is absent                                                                                                                                                                      |
+| 8   | **The CLI ignores `supabase/migrations/meta`**                                                                                         | `pnpm db:push --dry-run` must list only the `.sql` files not applied yet, with no warning about the `meta` folder                                                                                                                                                                                                                                                    |
+| 9   | **OAuth and Upstash** work: neither has been tested                                                                                    | OAuth: enable a provider, list it in `AUTH_OAUTH_PROVIDERS`, sign in, land on `/dashboard`. Upstash: with a real URL and token, exceed a limit and expect `429` with `Retry-After`; with a wrong token expect `503` (fail closed)                                                                                                                                    |
+| 10  | **Postgres version**: local tests used 16, `config.jsonc` says 17                                                                      | Run `pnpm db:test` on a real local stack (CI does this in `database-and-e2e`, which has not run either) and against the hosted version                                                                                                                                                                                                                               |
+| 11  | **The minute job reaches the app**: `pg_cron` and `pg_net` are enabled by the migration, and `net._http_response` shows 200            | Follow [Scheduled work](#scheduled-work): `cron.job_run_details` shows `succeeded` and `net._http_response` shows `status_code` 200. Local tests used a stand-in for `pg_net`; only `pg_cron` was real. Confirm too that `app_server` can read `net.http_request_queue` ([Security](security.md#the-job-secret-passes-through-a-queue-that-database-roles-can-read)) |
 
 Also not exercised anywhere: the Docker image build and the compose `app`
 profile in a Docker-enabled environment, and the CI job `database-and-e2e`

@@ -55,8 +55,10 @@ and `SUPABASE_CLI_VERSION` (informational; the CLI that runs is the one pinned i
    message unless `PUBLISHABLE_KEY` starts with `sb_publishable_` and `SECRET_KEY`
    with `sb_secret_` (so a renamed variable in a future CLI fails here). It masks
    the secret key, generates a random `app_server` password with `openssl rand`,
-   masks that too, appends `SUPABASE_URL`, both keys, `DATABASE_URL` and
-   `DIRECT_URL` to `.env`, and runs `pnpm db:app-password`.
+   masks that too, generates a `JOB_SECRET` the same way, appends
+   `SUPABASE_URL`, both keys, `DATABASE_URL`, `DIRECT_URL`, `EMAIL_FROM_ADDRESS`,
+   `MAILPIT_URL` and `JOB_SECRET` to `.env`, and runs `pnpm db:app-password`. The
+   last three are there because the production boot check requires them.
 5. `pnpm build` **with** env validation (this is the only job that builds with the
    real schema).
 6. `pnpm exec playwright install --with-deps chromium`.

@@ -90,6 +90,8 @@ outbox, below. Do not log addresses or message bodies.
 - Codes are 6 digits and expire in 300 s; confirmation, secure email change and
   secure password change are on.
 - Watch the Auth logs in the dashboard for delivery errors after each change.
+- For the app's mail: `EMAIL_FROM_ADDRESS` is a verified Brevo sender,
+  `BREVO_API_KEY` is set, and `net._http_response` shows 200 for the minute job.
 
 ## Mail the app sends
 
@@ -110,6 +112,19 @@ without its change. Sending happens afterwards, in `src/features/email`:
    `POST /api/v1/send`. A request has 10 seconds.
 4. `mark_email_sent`, or `mark_email_failed` with the provider's status and error
    code (never its message, which can quote the address).
+
+**Every minute.** The database calls `POST /api/jobs/scheduled` once a minute
+(`pg_cron` and `pg_net`, see
+[Scheduled work](../operations/deployment.md#scheduled-work)), and the route runs
+the same delivery. That is what retries mail that failed and sends mail whose
+request ended before it could. It only does anything on a hosted project that
+has the two Vault secrets; locally, trigger it yourself:
+
+```bash
+curl -X POST -H "Authorization: Bearer $JOB_SECRET" http://localhost:3000/api/jobs/scheduled
+```
+
+It answers with the counts: `{"emails":{"claimed":1,"sent":1,"failed":0}}`.
 
 **At least once.** If the server dies after Brevo accepted a message and before
 it was marked sent, the lease runs out and the message is sent again. A

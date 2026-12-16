@@ -83,20 +83,21 @@ company.
 
 ## The private functions
 
-| Function                                                 | Callable by            | Purpose                                                          |
-| -------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------- |
-| `current_session_is_active()`                            | authenticated          | The gate used by every policy                                    |
-| `current_org_id()`, `current_org_role()`                 | authenticated          | The caller's company and role; null without an active session    |
-| `create_workspace(text, text)`, `delete_workspace()`     | authenticated          | Create a company as its owner; delete it (owner only)            |
-| `protect_workspace_owner()`                              | trigger only           | Refuses to delete an owner's membership while the company exists |
-| `list_my_sessions()`, `revoke_my_session(uuid)`          | authenticated          | The caller's own sessions                                        |
-| `record_session_device(text, text)`                      | authenticated          | Upsert device info; purges the caller's expired sessions         |
-| `expire_current_session()`                               | authenticated          | Deletes the caller's own session if it is past the lifetime      |
-| `create_notification(...)`                               | `app_server` only      | Server-side notification creation                                |
-| `claim_due_emails(integer)`                              | `app_server` only      | Hands out mail that is due, under the per-company and daily caps |
-| `mark_email_sent(uuid)`, `mark_email_failed(uuid, text)` | `app_server` only      | Settle a mail that was handed out                                |
-| `handle_new_user()`, `handle_user_updated()`             | triggers only          | Keep `profiles` in step with `auth.users`                        |
-| `session_max_age()`                                      | definer functions only | The lifetime limit                                               |
+| Function                                                 | Callable by            | Purpose                                                                        |
+| -------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------ |
+| `current_session_is_active()`                            | authenticated          | The gate used by every policy                                                  |
+| `current_org_id()`, `current_org_role()`                 | authenticated          | The caller's company and role; null without an active session                  |
+| `create_workspace(text, text)`, `delete_workspace()`     | authenticated          | Create a company as its owner; delete it (owner only)                          |
+| `protect_workspace_owner()`                              | trigger only           | Refuses to delete an owner's membership while the company exists               |
+| `list_my_sessions()`, `revoke_my_session(uuid)`          | authenticated          | The caller's own sessions                                                      |
+| `record_session_device(text, text)`                      | authenticated          | Upsert device info; purges the caller's expired sessions                       |
+| `expire_current_session()`                               | authenticated          | Deletes the caller's own session if it is past the lifetime                    |
+| `create_notification(...)`                               | `app_server` only      | Server-side notification creation                                              |
+| `claim_due_emails(integer)`                              | `app_server` only      | Hands out mail that is due, under the per-company and daily caps               |
+| `mark_email_sent(uuid)`, `mark_email_failed(uuid, text)` | `app_server` only      | Settle a mail that was handed out                                              |
+| `run_scheduled_work()`                                   | the schedule only      | Every minute: asks `pg_net` to call the job route, if Vault holds both secrets |
+| `handle_new_user()`, `handle_user_updated()`             | triggers only          | Keep `profiles` in step with `auth.users`                                      |
+| `session_max_age()`                                      | definer functions only | The lifetime limit                                                             |
 
 ## Mail
 
@@ -116,6 +117,26 @@ advisory lock, so two overlapping runs cannot both read the same unused quota.
 Delivery is **at least once**. If the server dies after the provider accepted a
 message and before `mark_email_sent`, the lease runs out and the message is sent
 again. Rare, accepted, and not worth the cost of preventing.
+
+## Scheduled work
+
+`private.run_scheduled_work()` is what `pg_cron` runs every minute, as the role
+that scheduled it (`postgres`); nobody else can execute it. It reads the Vault
+secrets `app_url` and `job_secret` and, only if both exist, makes `pg_net` send
+`POST <app_url>/api/jobs/scheduled` with `Authorization: Bearer <job_secret>`
+and a 10 second timeout. Without them it returns at once, so a local stack and CI
+do nothing. The function is `SECURITY DEFINER` with `search_path = ''` like the
+others, because it has to read `vault.decrypted_secrets`.
+
+It never touches the outbox itself: the app does that when the request arrives,
+through the three mail functions above. If the app is down the request fails and
+the next minute tries again. The schedule is named `scheduled-work`; scheduling
+under an existing name replaces the job.
+
+`pg_net` keeps a request in a queue table until its worker sends it, headers
+included, and Supabase documents that table as readable by every role that can
+log in. What follows from that for the secret:
+[Security](../operations/security.md#the-job-secret-passes-through-a-queue-that-database-roles-can-read).
 
 ## Session lifetime
 
@@ -165,7 +186,7 @@ notification; a failure in the notification never blocks sign-up.
 role attributes, profile RLS and column grants, revoked, banned
 and expired sessions, company isolation (rows, profiles and pictures of two
 companies), creating and deleting a company,
-`app_server` without a role switch, the mail outbox (leases, backoff, caps, who may call what), avatar storage policies, notifications,
+`app_server` without a role switch, the mail outbox (leases, backoff, caps, who may call what), the scheduled-work function and its schedule, avatar storage policies, notifications,
 session functions and the auth triggers. Each file is a transaction
 that rolls back.
 
