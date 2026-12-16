@@ -53,8 +53,8 @@ insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) value
   ('80000000-0000-0000-0000-000000000008', 'Hank@Example.Test',  now(), '{"name":"Hank"}'),
   ('70000000-0000-0000-0000-000000000007', 'ivy@example.test',   now(), '{"name":"Ivy"}'),
   ('60000000-0000-0000-0000-000000000006', 'jack@example.test',  now(), '{"name":"Jack"}');
-insert into auth.sessions (id, user_id)
-select ('00000000-0000-0000-0000-0000000000' || right(u.id::text, 2))::uuid, u.id
+insert into auth.sessions (id, user_id, created_at)
+select ('00000000-0000-0000-0000-0000000000' || right(u.id::text, 2))::uuid, u.id, now()
 from auth.users u where u.email <> 'gina@example.test';
 
 select tap.as_user('a0000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a');
