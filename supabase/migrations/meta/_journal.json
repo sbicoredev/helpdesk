@@ -78,6 +78,20 @@
       "when": 1797389399712,
       "tag": "20261216024959_scheduled_work",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797390708100,
+      "tag": "20261216031148_team_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797399623251,
+      "tag": "20261216054023_team_invitations_security",
+      "breakpoints": true
     }
   ]
 }

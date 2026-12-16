@@ -13,7 +13,7 @@ src/
     auth/                 forms, auth-service, cookies, profile table definition
     settings/             profile, email change, password, sessions
     notification/         the worked example: schema, repository, service, actions, hooks, UI
-    workspaces/           companies and their members: onboarding, membership lookup
+    workspaces/           companies, their members and invitations: onboarding, team page, membership lookup
     email/                outbox delivery: provider requests, templates, the delivery loop
     theme/                theme customizer
   server/

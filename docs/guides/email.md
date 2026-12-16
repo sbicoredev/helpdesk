@@ -110,8 +110,14 @@ without its change. Sending happens afterwards, in `src/features/email`:
 3. `sendEmail` posts it: to Brevo's `POST /v3/smtp/email` (`api-key` header, plain
    `textContent`) when `BREVO_API_KEY` is set, otherwise to the local Mailpit's
    `POST /api/v1/send`. A request has 10 seconds.
+   Mail about an invitation that was accepted, revoked or has run out is not sent:
+   `claim_due_emails` closes it as failed with `invitation closed`.
 4. `mark_email_sent`, or `mark_email_failed` with the provider's status and error
    code (never its message, which can quote the address).
+
+**Right away.** The action that creates an invitation calls `deliverDueEmails()`
+in `after()`, so the mail leaves once the response has gone out, without waiting
+for the minute job.
 
 **Every minute.** The database calls `POST /api/jobs/scheduled` once a minute
 (`pg_cron` and `pg_net`, see

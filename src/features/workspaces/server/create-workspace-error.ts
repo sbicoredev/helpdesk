@@ -1,24 +1,5 @@
 import { ActionError } from "~/server/actions/action-error";
-
-type PgError = { code: string; constraint?: string };
-
-const MAX_CAUSE_DEPTH = 4;
-const PG_CODE_LENGTH = 5;
-
-/** Drizzle wraps the driver error, so the database's own fields sit on `cause`. */
-function findPgError(error: unknown, depth = 0): PgError | null {
-  if (typeof error !== "object" || !error || depth >= MAX_CAUSE_DEPTH) {
-    return null;
-  }
-  const { code, constraint, cause } = error as Record<string, unknown>;
-  if (typeof code === "string" && code.length === PG_CODE_LENGTH) {
-    return {
-      code,
-      constraint: typeof constraint === "string" ? constraint : undefined,
-    };
-  }
-  return findPgError(cause, depth + 1);
-}
+import { findPgError } from "~/server/db/pg-error";
 
 /**
  * The failures of `private.create_workspace` a person can act on, as messages

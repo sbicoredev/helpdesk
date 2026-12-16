@@ -2,20 +2,21 @@
 
 ## Pages
 
-| Path                            | Group         | Access    | Notes                                                                                                                                                      |
-| ------------------------------- | ------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                             | `(site)`      | public    | short description with sign-up and sign-in links; the page calls `getCurrentSession()` on the server, the header (`useSessionUser`) fetches `/api/session` |
-| `/signin`                       | `(auth)`      | anonymous | signed-in users are redirected to `/dashboard`. Accepts `?callback-url=`                                                                                   |
-| `/signup`                       | `(auth)`      | anonymous | redirected away when signed in                                                                                                                             |
-| `/verify-email`                 | `(auth)`      | anonymous | needs the `sign-up-email` cookie, else redirects to `/signup`                                                                                              |
-| `/forgot-password`              | `(auth)`      | anonymous | redirected away when signed in                                                                                                                             |
-| `/reset-password`               | `(auth)`      | anonymous | needs the `email-otp` cookie, else redirects to `/signin`                                                                                                  |
-| `/onboarding`                   | `(auth)`      | signed in | create a company workspace. Members of a company are redirected to `/dashboard`                                                                            |
-| `/dashboard`                    | `(dashboard)` | member    | landing page of the signed-in area. Signed-in users without a company are redirected to `/onboarding`                                                      |
-| `/dashboard/notifications`      | `(dashboard)` | member    | full notification list                                                                                                                                     |
-| `/dashboard/settings/account`   | `(dashboard)` | member    | profile, picture, email change, delete account                                                                                                             |
-| `/dashboard/settings/security`  | `(dashboard)` | member    | password, device sessions                                                                                                                                  |
-| `/dashboard/settings/workspace` | `(dashboard)` | member    | company name, public page address; the owner can delete the workspace                                                                                      |
+| Path                            | Group         | Access    | Notes                                                                                                                                                         |
+| ------------------------------- | ------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                             | `(site)`      | public    | short description with sign-up and sign-in links; the page calls `getCurrentSession()` on the server, the header (`useSessionUser`) fetches `/api/session`    |
+| `/signin`                       | `(auth)`      | anonymous | signed-in users are redirected to `/dashboard`. Accepts `?callback-url=`                                                                                      |
+| `/signup`                       | `(auth)`      | anonymous | redirected away when signed in                                                                                                                                |
+| `/verify-email`                 | `(auth)`      | anonymous | needs the `sign-up-email` cookie, else redirects to `/signup`                                                                                                 |
+| `/forgot-password`              | `(auth)`      | anonymous | redirected away when signed in                                                                                                                                |
+| `/reset-password`               | `(auth)`      | anonymous | needs the `email-otp` cookie, else redirects to `/signin`                                                                                                     |
+| `/onboarding`                   | `(auth)`      | signed in | join a company you were invited to (listed when the verified address has open invitations) or create one. Members of a company are redirected to `/dashboard` |
+| `/dashboard`                    | `(dashboard)` | member    | landing page of the signed-in area. Signed-in users without a company are redirected to `/onboarding`                                                         |
+| `/dashboard/notifications`      | `(dashboard)` | member    | full notification list                                                                                                                                        |
+| `/dashboard/team`               | `(dashboard)` | member    | the people in the company. Owner and admins invite, see and revoke invitations                                                                                |
+| `/dashboard/settings/account`   | `(dashboard)` | member    | profile, picture, email change, delete account                                                                                                                |
+| `/dashboard/settings/security`  | `(dashboard)` | member    | password, device sessions                                                                                                                                     |
+| `/dashboard/settings/workspace` | `(dashboard)` | member    | company name, public page address; the owner can delete the workspace                                                                                         |
 
 Anonymous visitors requesting `/dashboard/**` are redirected by the proxy to
 `/signin?callback-url=<original path and query>`. The original query string is

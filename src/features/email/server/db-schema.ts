@@ -9,7 +9,10 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { app } from "~/features/auth/server/db-schema";
-import { organizations } from "~/features/workspaces/server/db-schema";
+import {
+  invitations,
+  organizations,
+} from "~/features/workspaces/server/db-schema";
 
 import { EMAIL_KINDS, EMAIL_STATUSES } from "../types";
 
@@ -27,6 +30,10 @@ export const outboundEmails = app.table(
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: EMAIL_KINDS }).notNull(),
+    /** What an `invitation` mail is about; the mail is moot once it is closed. */
+    invitationId: uuid("invitation_id").references(() => invitations.id, {
+      onDelete: "cascade",
+    }),
     recipient: text("recipient").notNull(),
     status: text("status", { enum: EMAIL_STATUSES })
       .default("pending")
@@ -44,6 +51,8 @@ export const outboundEmails = app.table(
   },
   (table) => [
     index("outbound_emails_organization_id_idx").on(table.organizationId),
+    index("outbound_emails_invitation_id_idx").on(table.invitationId),
+    index("outbound_emails_recipient_idx").on(table.recipient, table.createdAt),
     index("outbound_emails_due_idx")
       .on(table.nextAttemptAt)
       .where(sql`${table.status} = 'pending'`),

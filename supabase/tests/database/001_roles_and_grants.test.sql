@@ -44,7 +44,7 @@ select is(
   (select array_agg(c.relname::text order by c.relname) from pg_class c
    join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'app' and c.relkind = 'r'),
-  array['memberships', 'notifications', 'organizations', 'outbound_emails', 'profiles', 'session_devices'],
+  array['invitations', 'memberships', 'notifications', 'organizations', 'outbound_emails', 'profiles', 'session_devices'],
   'schema app holds exactly the expected tables (new tables need grants and policies on purpose)');
 select is(has_schema_privilege('anon', 'app', 'USAGE'), false,
   'anon has no USAGE on schema app');
@@ -65,14 +65,14 @@ select is(has_table_privilege('authenticated', 'app.profiles', 'delete'), false,
 select is(has_table_privilege('authenticated', 'app.notifications', 'insert'), false,
   'authenticated cannot insert notifications');
 select is(
-  (select count(*) from unnest(array['app.organizations', 'app.memberships']) t
+  (select count(*) from unnest(array['app.organizations', 'app.memberships', 'app.invitations']) t
    cross join unnest(array['insert', 'update', 'delete']) p
    where has_table_privilege('authenticated', t, p)),
-  0::bigint, 'authenticated cannot write organizations or memberships directly');
+  0::bigint, 'authenticated cannot write organizations, memberships or invitations directly');
 select is(
-  (select count(*) from unnest(array['app.organizations', 'app.memberships']) t
+  (select count(*) from unnest(array['app.organizations', 'app.memberships', 'app.invitations']) t
    where has_table_privilege('anon', t, 'select') or has_table_privilege('service_role', t, 'select')),
-  0::bigint, 'anon and service_role cannot read organizations or memberships');
+  0::bigint, 'anon and service_role cannot read organizations, memberships or invitations');
 select is(
   (select count(*) from unnest(array['select', 'insert', 'update', 'delete']) p
    where has_table_privilege('authenticated', 'app.outbound_emails', p)

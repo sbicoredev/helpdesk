@@ -10,14 +10,30 @@ import {
   rateLimitedAuthenticatedAction,
 } from "~/server/actions/client";
 
-import { createWorkspaceSchema, deleteWorkspaceSchema } from "../schemas";
-import { createWorkspace, deleteWorkspace } from "../server/workspace-service";
+import {
+  createWorkspaceSchema,
+  deleteWorkspaceSchema,
+  invitationIdSchema,
+} from "../schemas";
+import {
+  acceptInvitation,
+  createWorkspace,
+  deleteWorkspace,
+} from "../server/workspace-service";
 
 export const createWorkspaceAction = rateLimitedAuthenticatedAction
   .metadata({ actionName: "createWorkspaceAction" })
   .inputSchema(createWorkspaceSchema)
   .action(async ({ parsedInput, ctx }) => {
     await createWorkspace(ctx.claims, parsedInput);
+    redirect("/dashboard");
+  });
+
+export const acceptInvitationAction = rateLimitedAuthenticatedAction
+  .metadata({ actionName: "acceptInvitationAction" })
+  .inputSchema(invitationIdSchema)
+  .action(async ({ parsedInput, ctx }) => {
+    await acceptInvitation(ctx.claims, parsedInput.invitationId);
     redirect("/dashboard");
   });
 
