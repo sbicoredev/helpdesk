@@ -1,9 +1,13 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-import { createWorkspaceRow, queryDb } from "./helpers/database";
+import {
+  createWorkspaceRow,
+  queryDb,
+  workspaceSlugOf,
+} from "./helpers/database";
 import { getLatestMessageFor } from "./helpers/mailpit";
-import { open, uniqueEmail } from "./helpers/users";
+import { createUser, open, signIn, uniqueEmail } from "./helpers/users";
 
 async function sendRequest(
   page: Page,
@@ -194,4 +198,73 @@ test("twenty requests at once get twenty different, consecutive numbers", async 
   expect(rows.map((row) => row.number)).toEqual(
     Array.from({ length: 20 }, (_, i) => i + 1)
   );
+});
+
+test("a request sent from the public page shows up in the agent's list", async ({
+  page,
+  browser,
+}) => {
+  const agent = await createUser("lister");
+  const slug = await workspaceSlugOf(agent);
+  const other = await createWorkspaceRow("other");
+  await queryDb("select private.submit_ticket($1, $2, $3, $4, $5)", [
+    other.slug,
+    "Someone Else",
+    uniqueEmail("elsewhere"),
+    "Belongs to another company",
+    "Hello.",
+  ]);
+
+  await signIn(page, agent);
+  await open(page, "/dashboard/tickets");
+  await expect(page.getByText("No tickets yet")).toBeVisible();
+
+  const customer = await browser.newContext();
+  const customerPage = await customer.newPage();
+  await open(customerPage, `/support/${slug}`);
+  await sendRequest(customerPage, {
+    name: "Pat Customer",
+    email: uniqueEmail("customer"),
+    subject: "Printer on fire",
+    message: "It is smoking.",
+  });
+  await expect(customerPage.getByText("Request received")).toBeVisible();
+  await customer.close();
+
+  await open(page, "/dashboard/tickets");
+  const row = page.getByRole("row", { name: /Printer on fire/u });
+  await expect(row).toContainText("#1");
+  await expect(row).toContainText("Pat Customer");
+  await expect(row).toContainText("Open");
+  await expect(page.getByText("Belongs to another company")).toHaveCount(0);
+});
+
+test("the list is paged, newest activity first", async ({ page }) => {
+  const agent = await createUser("pager");
+  const slug = await workspaceSlugOf(agent);
+  await queryDb(
+    `insert into app.tickets (organization_id, number, subject, requester_name, requester_email, updated_at)
+     select o.id, i, 'Ticket ' || i, 'Pat', 'pat' || i || '@example.test', now() - make_interval(mins => 100 - i)
+     from app.organizations o, generate_series(1, 30) i where o.slug = $1`,
+    [slug]
+  );
+
+  await signIn(page, agent);
+  await open(page, "/dashboard/tickets");
+  await expect(page.getByRole("row", { name: /Ticket 30/u })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Ticket 6\b/u })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Ticket 5\b/u })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Newer" })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Older" }).click();
+  await expect(page).toHaveURL(/page=2/u);
+  await expect(page.getByRole("row", { name: /Ticket 5\b/u })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Ticket 1\b/u })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Older" })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Newer" }).click();
+  await expect(page.getByRole("row", { name: /Ticket 30/u })).toBeVisible();
+
+  await open(page, "/dashboard/tickets?page=nonsense");
+  await expect(page.getByRole("row", { name: /Ticket 30/u })).toBeVisible();
 });

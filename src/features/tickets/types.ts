@@ -10,5 +10,14 @@ export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
 export const TICKET_PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 export type TicketPriority = (typeof TICKET_PRIORITIES)[number];
 
+export const TICKET_PRIORITY_LABELS: Record<TicketPriority, string> = {
+  low: "Low",
+  normal: "Normal",
+  high: "High",
+  urgent: "Urgent",
+};
+
+export const TICKETS_PAGE_SIZE = 25;
+
 export const MESSAGE_AUTHOR_TYPES = ["customer", "agent"] as const;
 export type MessageAuthorType = (typeof MESSAGE_AUTHOR_TYPES)[number];
