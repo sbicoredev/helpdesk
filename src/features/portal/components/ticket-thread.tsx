@@ -29,7 +29,7 @@ export const TicketThread = ({ thread }: { thread: Thread }) => (
       <CardDescription>
         Your request to {thread.company}, sent{" "}
         {formatTime.format(thread.createdAt)} UTC. Anyone with this link can
-        read the conversation, so keep it to yourself.
+        read and reply, so keep it to yourself.
       </CardDescription>
     </CardHeader>
     <CardContent>

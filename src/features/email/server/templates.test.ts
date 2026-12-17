@@ -59,6 +59,12 @@ describe("renderEmail", () => {
       expect(text.match(/https?:\/\/\S+/gu)).toHaveLength(1);
     });
 
+    it("tells the customer the link also lets them reply", () => {
+      expect(renderEmail(confirmation).text).toContain(
+        "follow it and reply here"
+      );
+    });
+
     it("is plain text with no markup", () => {
       expect(renderEmail(confirmation).text).not.toMatch(MARKUP);
     });
@@ -95,6 +101,12 @@ describe("renderEmail", () => {
       const { text } = renderEmail(reply);
       expect(text).toContain(`http://localhost:3000/ticket/${reply.linkToken}`);
       expect(text.match(/https?:\/\/\S+/gu)).toHaveLength(1);
+    });
+
+    it("tells the customer the link also lets them answer", () => {
+      expect(renderEmail(reply).text).toContain(
+        "read the whole conversation and answer here"
+      );
     });
 
     it("keeps the subject free of what the reply says", () => {

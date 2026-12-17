@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { messageBodySchema } from "~/features/tickets/schemas";
 import { MESSAGE_MAX_LENGTH } from "~/features/tickets/types";
 import { emailValidator } from "~/lib/validators/common";
 
@@ -51,3 +52,13 @@ export const submitTicketSchema = z.object({
   website: z.string().max(200),
 });
 export type SubmitTicketInput = z.infer<typeof submitTicketSchema>;
+
+/**
+ * A customer's reply to their ticket. The token is the one in the page address;
+ * its shape is checked on the server, together with whether it still works.
+ */
+export const replyToTicketSchema = z.object({
+  token: z.string().max(100),
+  body: messageBodySchema,
+});
+export type ReplyToTicketInput = z.infer<typeof replyToTicketSchema>;

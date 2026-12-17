@@ -36,7 +36,7 @@ const ticketConfirmation = ({
   text: [
     `${organizationName} received your request. Your ticket number is #${ticketNumber}.`,
     "",
-    "You can follow it here. Anyone with this link can read the conversation, so keep it to yourself:",
+    "You can follow it and reply here. Anyone with this link can read and reply, so keep it to yourself:",
     `${siteConfig.url}/ticket/${linkToken}`,
     "",
     "The link works for 30 days. If you did not send this request, you can ignore this message.",
@@ -56,7 +56,7 @@ const ticketReply = ({
     "",
     body,
     "",
-    "You can read the whole conversation here. Anyone with this link can read it, so keep it to yourself:",
+    "You can read the whole conversation and answer here. Anyone with this link can read and answer, so keep it to yourself:",
     `${siteConfig.url}/ticket/${linkToken}`,
     "",
     "The link works for 30 days.",

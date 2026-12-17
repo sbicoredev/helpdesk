@@ -129,7 +129,7 @@ ticket is submitted, whichever company it is for.
 **A reply** is queued by a trigger on `messages`, so any public reply written by
 staff has its mail and a private note never does. The mail goes to the address the
 ticket has, carries the reply and a link made when the mail is handed out, like
-the confirmation's. A reply is not throttled per address the way the form is:
+the confirmation's. Both mails say the link lets the customer read and reply. A reply is not throttled per address the way the form is:
 whoever writes it is signed in, and the per-company and daily caps still apply.
 An agent who replies on a ticket whose customer mistyped the address writes to
 whoever owns that address; nothing here can tell, because customers never verify

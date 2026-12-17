@@ -70,7 +70,7 @@ test("a customer sends a request from the company's public page", async ({
   ]);
 });
 
-test("the emailed link opens a read-only thread without the company's private notes", async ({
+test("the emailed link opens the thread without the company's private notes", async ({
   page,
 }) => {
   const { name, slug } = await createWorkspaceRow("link");
@@ -119,7 +119,142 @@ test("the emailed link opens a read-only thread without the company's private no
   await expect(page.getByText("The total is wrong.")).toBeVisible();
   await expect(page.getByText("We are looking at it.")).toBeVisible();
   await expect(page.getByText("Private: check the warranty")).toHaveCount(0);
-  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("textbox")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Send reply" })).toBeVisible();
+});
+
+/** Files a request through the public form and returns the path of its mailed link. */
+async function requestThroughForm(page: Page, slug: string, subject: string) {
+  const email = uniqueEmail("customer");
+  await open(page, `/support/${slug}`);
+  await sendRequest(page, {
+    name: "Pat Customer",
+    email,
+    subject,
+    message: "It is smoking.",
+  });
+  await expect(page.getByText("Request received")).toBeVisible();
+  const mail = await getLatestMessageFor(email, "received your request");
+  return new URL(mail.Text.match(/https?:\/\/\S+\/ticket\/\S+/u)?.[0] as string)
+    .pathname;
+}
+
+test("a customer replies from their link and the assigned agent is told", async ({
+  page,
+  browser,
+}) => {
+  const agent = await createUser("answered");
+  const slug = await workspaceSlugOf(agent);
+
+  const customer = await browser.newContext();
+  const customerPage = await customer.newPage();
+  const link = await requestThroughForm(customerPage, slug, "Printer on fire");
+
+  const [ticket] = await queryDb<{ id: string }>(
+    `select t.id from app.tickets t
+     join app.organizations o on o.id = t.organization_id where o.slug = $1`,
+    [slug]
+  );
+  const ticketId = ticket?.id as string;
+  await queryDb(
+    `update app.tickets
+     set assignee_id = (select id from app.profiles where email = $2), status = 'pending'
+     where id = $1`,
+    [ticketId, agent]
+  );
+
+  await open(customerPage, link);
+  await customerPage
+    .locator('textarea[name="body"]')
+    .fill("It is still smoking.");
+  await customerPage.getByRole("button", { name: "Send reply" }).click();
+  await expect(customerPage.getByText("Reply sent.")).toBeVisible();
+  await expect(
+    customerPage
+      .getByRole("listitem")
+      .filter({ hasText: "It is still smoking." })
+  ).toContainText("Pat Customer");
+  await expect(customerPage.locator('textarea[name="body"]')).toHaveValue("");
+
+  const [message] = await queryDb<{
+    author_type: string;
+    author_name: string;
+    author_id: string | null;
+    is_internal: boolean;
+    status: string;
+  }>(
+    `select m.author_type, m.author_name, m.author_id, m.is_internal, t.status
+     from app.messages m join app.tickets t on t.id = m.ticket_id
+     where m.ticket_id = $1 and m.body = $2`,
+    [ticketId, "It is still smoking."]
+  );
+  expect(message).toEqual({
+    author_type: "customer",
+    author_name: "Pat Customer",
+    author_id: null,
+    is_internal: false,
+    status: "open",
+  });
+
+  await signIn(page, agent);
+  await open(page, "/dashboard/notifications");
+  await expect(page.getByText("New reply on #1")).toBeVisible();
+  await open(page, `/dashboard/tickets/${ticketId}`);
+  await expect(page.getByRole("list", { name: "Conversation" })).toContainText(
+    "It is still smoking."
+  );
+  await customer.close();
+});
+
+test("a reply on a resolved ticket says so and reopens it", async ({
+  page,
+}) => {
+  const { slug } = await createWorkspaceRow("reopen");
+  const link = await requestThroughForm(page, slug, "Wrong total");
+  await queryDb(
+    `update app.tickets set status = 'resolved'
+     where organization_id = (select id from app.organizations where slug = $1)`,
+    [slug]
+  );
+
+  await open(page, link);
+  await expect(page.getByText("Replying reopens it.")).toBeVisible();
+  await page.locator('textarea[name="body"]').fill("It came back.");
+  await page.getByRole("button", { name: "Send reply" }).click();
+  await expect(page.getByText("Reply sent.")).toBeVisible();
+
+  const [row] = await queryDb<{ status: string }>(
+    `select status from app.tickets
+     where organization_id = (select id from app.organizations where slug = $1)`,
+    [slug]
+  );
+  expect(row?.status).toBe("open");
+});
+
+test("a reply sent after the link was revoked is refused and stores nothing", async ({
+  page,
+}) => {
+  const { slug } = await createWorkspaceRow("revoked");
+  const link = await requestThroughForm(page, slug, "Late answer");
+
+  await open(page, link);
+  await queryDb(
+    `update app.ticket_links set revoked_at = now()
+     where ticket_id in (select t.id from app.tickets t
+       join app.organizations o on o.id = t.organization_id where o.slug = $1)`,
+    [slug]
+  );
+  await page.locator('textarea[name="body"]').fill("Anyone there?");
+  await page.getByRole("button", { name: "Send reply" }).click();
+  await expect(
+    page.getByText("This link has expired or was taken back")
+  ).toBeVisible();
+
+  const [count] = await queryDb<{ n: string }>(
+    "select count(*) as n from app.messages where body = $1",
+    ["Anyone there?"]
+  );
+  expect(count?.n).toBe("0");
 });
 
 test("a link that is unknown or has run out is a 404", async ({ page }) => {

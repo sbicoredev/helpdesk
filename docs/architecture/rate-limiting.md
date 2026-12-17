@@ -13,17 +13,19 @@ reading `RATE_LIMIT_*` while a module loads would crash page-data collection.
 
 ## Every limiter
 
-| Limiter (Redis prefix)                         | Key                                        | Limit                                                                     | Applied by                                                                |
-| ---------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| General (`@ratelimit/general`)                 | client IP                                  | `RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 5 per 60 s)              | `src/proxy.ts` for pages and router prefetches; `rateLimitedPublicAction` |
-| Background (`@ratelimit/background`)           | client IP                                  | `BACKGROUND_RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 100 per 60 s) | `src/proxy.ts` for Server Action calls and browser prefetches             |
-| API (`@ratelimit/api`)                         | `ip:<ip>`, then `user:<id>` once signed in | `API_RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 120 per 60 s)        | `/api/session` and `/api/avatars/*`, which the proxy does not cover       |
-| Auth (`@ratelimit/auth`)                       | client IP                                  | `AUTH_RATE_LIMIT_MAX` per `AUTH_RATE_LIMIT_TTL` s (default 5 per 60 s)    | `authRoutesActionClient`: sign-in, sign-up, codes, password reset         |
-| Per user (`@ratelimit/user/<user id>`)         | action name, within the user's own prefix  | `RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 5 per 60 s)              | `rateLimitedAuthenticatedAction`                                          |
-| One-time codes, burst (`@ratelimit/otp`)       | e-mail address, lower-cased and trimmed    | 5 per 300 s                                                               | `limitOtpAttempts` (see [below](#one-time-codes))                         |
-| One-time codes, daily (`@ratelimit/otp-daily`) | the same e-mail address                    | 20 per 24 h                                                               | `limitOtpAttempts`                                                        |
-| Password guesses (`@ratelimit/password`)       | user id                                    | 5 per 900 s                                                               | re-authentication in change password and delete account                   |
-| Ticket form (`@ratelimit/ticket-submission`)   | client IP                                  | 5 per 600 s                                                               | `ticketSubmissionAction`, after the general limiter                       |
+| Limiter (Redis prefix)                                   | Key                                        | Limit                                                                     | Applied by                                                                |
+| -------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| General (`@ratelimit/general`)                           | client IP                                  | `RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 5 per 60 s)              | `src/proxy.ts` for pages and router prefetches; `rateLimitedPublicAction` |
+| Background (`@ratelimit/background`)                     | client IP                                  | `BACKGROUND_RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 100 per 60 s) | `src/proxy.ts` for Server Action calls and browser prefetches             |
+| API (`@ratelimit/api`)                                   | `ip:<ip>`, then `user:<id>` once signed in | `API_RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 120 per 60 s)        | `/api/session` and `/api/avatars/*`, which the proxy does not cover       |
+| Auth (`@ratelimit/auth`)                                 | client IP                                  | `AUTH_RATE_LIMIT_MAX` per `AUTH_RATE_LIMIT_TTL` s (default 5 per 60 s)    | `authRoutesActionClient`: sign-in, sign-up, codes, password reset         |
+| Per user (`@ratelimit/user/<user id>`)                   | action name, within the user's own prefix  | `RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 5 per 60 s)              | `rateLimitedAuthenticatedAction`                                          |
+| One-time codes, burst (`@ratelimit/otp`)                 | e-mail address, lower-cased and trimmed    | 5 per 300 s                                                               | `limitOtpAttempts` (see [below](#one-time-codes))                         |
+| One-time codes, daily (`@ratelimit/otp-daily`)           | the same e-mail address                    | 20 per 24 h                                                               | `limitOtpAttempts`                                                        |
+| Password guesses (`@ratelimit/password`)                 | user id                                    | 5 per 900 s                                                               | re-authentication in change password and delete account                   |
+| Ticket form (`@ratelimit/ticket-submission`)             | client IP                                  | 5 per 600 s                                                               | `ticketSubmissionAction`, after the general limiter                       |
+| Ticket replies by address (`@ratelimit/ticket-reply-ip`) | client IP                                  | 30 per 600 s                                                              | `replyToTicketAction`, after the general limiter                          |
+| Ticket replies by link (`@ratelimit/ticket-reply-link`)  | `link:` and the SHA-256 of the token       | 10 per 600 s                                                              | `replyToTicketAction`, after the address limit                            |
 
 Notes on how they combine:
 
@@ -47,6 +49,11 @@ Notes on how they combine:
   queues a mail, so it also passes through the general limiter and then its own,
   stricter one. The database adds a limit on top of this: at most 3 confirmation mails to one
   address per hour, from any company.
+- **Replies are limited by address and by link.** The address limit stops one
+  source writing to many tickets, the link limit stops many sources (or a leaked
+  link) writing to one. The key is a hash, so the token never reaches Redis. The
+  middleware runs before the input is validated, so a missing or malformed token
+  is counted against the address only.
 - **Signed-in actions have no per-IP limit of their own**; the proxy's background
   bucket (per IP) and the per-user, per-action limit apply.
 - **Per-user keys** put the user in the Redis prefix and the action name in the

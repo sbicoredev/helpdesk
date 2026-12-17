@@ -1,0 +1,119 @@
+"use client";
+
+import { useForm } from "@tanstack/react-form";
+import { AlertTriangleIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import type { FormEvent } from "react";
+
+import { ButtonSpinner } from "~/components/button-spinner";
+import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
+import { Card, CardContent } from "~/components/ui/card";
+import { FieldGroup } from "~/components/ui/field";
+import { toast } from "~/components/ui/toast";
+import { ErrorMessage } from "~/constants/error-message";
+import type { TicketStatus } from "~/features/tickets/types";
+import { MESSAGE_MAX_LENGTH } from "~/features/tickets/types";
+import { mapToFormError } from "~/utils/form";
+
+import { useReplyToTicket } from "../hooks/use-reply-to-ticket";
+import { replyToTicketSchema } from "../schemas";
+import { TextField } from "./text-field";
+
+type FormState = {
+  errorMap: { onSubmit?: unknown };
+  canSubmit: boolean;
+  isSubmitting: boolean;
+};
+
+const selectSubmitError = (state: FormState) => state.errorMap.onSubmit;
+const selectSubmitState = (state: FormState) =>
+  [state.canSubmit, state.isSubmitting] as const;
+
+export const TicketReplyForm = ({
+  token,
+  status,
+}: {
+  token: string;
+  status: TicketStatus;
+}) => {
+  const { mutateAsync } = useReplyToTicket();
+  const router = useRouter();
+
+  const form = useForm({
+    defaultValues: { token, body: "" },
+    validators: { onSubmit: replyToTicketSchema },
+    onSubmit: async ({ value, formApi }) => {
+      const { validationErrors, serverError } = await mutateAsync(value);
+      if (validationErrors) {
+        formApi.setErrorMap({
+          onSubmit: {
+            form: ErrorMessage.validation.failed,
+            fields: mapToFormError(validationErrors.fieldErrors),
+          },
+        });
+      } else if (serverError) {
+        formApi.setErrorMap({ onSubmit: { form: serverError, fields: {} } });
+      } else {
+        toast.add({ type: "success", description: "Reply sent." });
+        formApi.reset();
+        router.refresh();
+      }
+    },
+  });
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    form.handleSubmit();
+  };
+
+  return (
+    <Card>
+      <CardContent>
+        <form method="post" onSubmit={handleSubmit}>
+          <FieldGroup>
+            <form.Subscribe selector={selectSubmitError}>
+              {(errors) =>
+                errors ? (
+                  <Alert className="border border-red-500/20 bg-red-500/10">
+                    <AlertTriangleIcon />
+                    <AlertTitle>Request Error</AlertTitle>
+                    <AlertDescription>{String(errors)}</AlertDescription>
+                  </Alert>
+                ) : null
+              }
+            </form.Subscribe>
+
+            <form.Field name="body">
+              {(field) => (
+                <TextField
+                  description={
+                    status === "resolved"
+                      ? "This request is marked resolved. Replying reopens it."
+                      : "Your reply goes to the team and appears above."
+                  }
+                  field={field}
+                  label="Your reply"
+                  maxLength={MESSAGE_MAX_LENGTH}
+                  multiline
+                />
+              )}
+            </form.Field>
+
+            <form.Subscribe selector={selectSubmitState}>
+              {([canSubmit, isSubmitting]) => (
+                <ButtonSpinner
+                  className="w-fit"
+                  disabled={!canSubmit}
+                  spin={isSubmitting}
+                >
+                  {isSubmitting ? "Sending…" : "Send reply"}
+                </ButtonSpinner>
+              )}
+            </form.Subscribe>
+          </FieldGroup>
+        </form>
+      </CardContent>
+    </Card>
+  );
+};

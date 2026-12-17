@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { TicketReplyForm } from "~/features/portal/components/ticket-reply-form";
 import { TicketThread } from "~/features/portal/components/ticket-thread";
 import { getTicketThread } from "~/features/portal/server/portal-service";
 
@@ -17,9 +18,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function TicketPage({ params }: Props) {
-  const thread = await getTicketThread((await params).token);
+  const { token } = await params;
+  const thread = await getTicketThread(token);
   if (!thread) {
     notFound();
   }
-  return <TicketThread thread={thread} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <TicketThread thread={thread} />
+      <TicketReplyForm status={thread.status} token={token} />
+    </div>
+  );
 }

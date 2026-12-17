@@ -2,11 +2,15 @@ import "server-only";
 
 import { cache } from "react";
 
-import type { SubmitTicketInput } from "../schemas";
+import { ActionError } from "~/server/actions/action-error";
+
+import type { ReplyToTicketInput, SubmitTicketInput } from "../schemas";
 import { hashTicketToken, isTicketToken } from "../ticket-token";
+import { LINK_CLOSED_MESSAGE, toReplyError } from "./reply-error";
 import {
   findPublicWorkspace,
   findTicketThread,
+  insertCustomerReply,
   insertTicket,
 } from "./repository";
 import { toSubmitTicketError } from "./submit-ticket-error";
@@ -19,6 +23,17 @@ export async function submitTicket(input: SubmitTicketInput) {
     await insertTicket(input);
   } catch (error) {
     throw toSubmitTicketError(error) ?? error;
+  }
+}
+
+export async function replyToTicket({ token, body }: ReplyToTicketInput) {
+  if (!isTicketToken(token)) {
+    throw new ActionError(LINK_CLOSED_MESSAGE);
+  }
+  try {
+    await insertCustomerReply(hashTicketToken(token), body);
+  } catch (error) {
+    throw toReplyError(error) ?? error;
   }
 }
 

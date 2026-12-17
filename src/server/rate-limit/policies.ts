@@ -20,6 +20,8 @@ let otp: Ratelimit | undefined;
 let otpDaily: Ratelimit | undefined;
 let passwordAttempts: Ratelimit | undefined;
 let ticketSubmissions: Ratelimit | undefined;
+let ticketRepliesByIp: Ratelimit | undefined;
+let ticketRepliesByLink: Ratelimit | undefined;
 
 // General API rate limit
 export function getGeneralRateLimit(): Ratelimit {
@@ -136,6 +138,36 @@ export function getTicketSubmissionRateLimit(): Ratelimit {
     prefix: "@ratelimit/ticket-submission",
   });
   return ticketSubmissions;
+}
+
+// Customer replies on a ticket page. Two limiters because the two abuses
+// differ: one address writing to many tickets, and many addresses (or a leaked
+// link) writing to one ticket.
+export const TICKET_REPLIES_PER_IP = { max: 30, window: "600 s" } as const;
+export const TICKET_REPLIES_PER_LINK = { max: 10, window: "600 s" } as const;
+
+export function getTicketReplyIpRateLimit(): Ratelimit {
+  ticketRepliesByIp ??= new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(
+      TICKET_REPLIES_PER_IP.max,
+      TICKET_REPLIES_PER_IP.window
+    ),
+    prefix: "@ratelimit/ticket-reply-ip",
+  });
+  return ticketRepliesByIp;
+}
+
+export function getTicketReplyLinkRateLimit(): Ratelimit {
+  ticketRepliesByLink ??= new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(
+      TICKET_REPLIES_PER_LINK.max,
+      TICKET_REPLIES_PER_LINK.window
+    ),
+    prefix: "@ratelimit/ticket-reply-link",
+  });
+  return ticketRepliesByLink;
 }
 
 // Optional: Per-user (after auth)
