@@ -22,7 +22,7 @@ fails with "permission denied" instead of returning rows.
 
 - `app`: the tables (`profiles`, `session_devices`, `notifications`,
   `organizations`, `memberships`, `invitations`, `outbound_emails`, `tickets`,
-  `messages`). See
+  `messages`, `ticket_links`, `response_targets`). See
   [Database schema](../reference/database-schema.md).
 - `private`: `SECURITY DEFINER` functions. `EXECUTE` is revoked from `PUBLIC` and
   granted per role; every function pins `search_path = ''`.
@@ -223,6 +223,32 @@ person's messages stay under the name they were written with. The foreign key
 from `assignee_id` to `profiles` is `on delete set null` as well, for a profile
 that goes without its membership.
 
+### Response targets and the clocks of a ticket
+
+`response_targets` holds what a company promises for each priority. Members read
+their own company's rows through `response_targets_select`, which fails closed
+for a dead session like the others. Nobody inserts or deletes a row: the trigger
+`organizations_add_response_targets` gives every company its four rows when the
+company is inserted, by any route, and a ticket can therefore always find the
+targets of its priority.
+
+A ticket's clocks are columns on the ticket, kept by triggers so that every route
+that files, answers, resolves or reopens a ticket gets the same result.
+`tickets_set_targets` runs before an insert and before an update of `status` or
+`priority`, and does three things in a fixed order: it starts or ends the pause
+(the resolution clock runs only while the ticket is `open`; leaving it records the
+time, coming back adds the time away to `paused_seconds`), it copies the targets
+of the new priority when there is one, and it sets both due times from `created_at`.
+Doing it in one function means a statement that changes the status and the priority
+together cannot leave a due time behind. A priority that does not exist finds no
+targets and keeps the old numbers, so the table's own check refuses it as before.
+
+The numbers are copied rather than read when needed, so a company changing its
+targets does not rewrite its existing tickets. `messages_record_first_response`
+sets `first_responded_at` on the first public message by staff; a private note and
+anything the customer writes do not count. Neither trigger can be called: their
+functions have no grants.
+
 ### How a customer opens a ticket
 
 A customer has no account, so there is no session to write a policy for.
@@ -346,6 +372,10 @@ because the link is made at that moment; revoking does not cancel mail.
 | `check_ticket_assignee()`                                | trigger only           | Refuses an assignee who is not in the ticket's company, holding their row        |
 | `touch_ticket_on_change()`                               | trigger only           | Moves a ticket up the agent list when its status, priority or assignee change    |
 | `unassign_departing_member()`                            | trigger only           | Takes a member's tickets off them when their membership ends                     |
+| `default_response_targets()`                             | definer functions only | The four default targets a new company starts with                               |
+| `add_default_response_targets()`                         | trigger only           | Gives a new company its four response targets                                    |
+| `set_ticket_targets()`                                   | trigger only           | Pauses and resumes the resolution clock, copies targets, sets the due times      |
+| `record_first_response()`                                | trigger only           | Records the first public reply by staff on its ticket                            |
 | `issue_ticket_link(uuid)`                                | nobody                 | Makes a link token; called only by `claim_due_emails`                            |
 | `run_scheduled_work()`                                   | the schedule only      | Every minute: asks `pg_net` to call the job route, if Vault holds both secrets   |
 | `handle_new_user()`, `handle_user_updated()`             | triggers only          | Keep `profiles` in step with `auth.users`                                        |

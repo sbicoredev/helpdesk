@@ -103,6 +103,7 @@ mechanism as `withRls`.
 | `019_ticket_reply_mail`    | a public reply queues one mail to the ticket's address and a note, a refused reply or the customer's own message queue none, the mail is handed out with its text and a link of its own                                                                                                                          |
 | `020_customer_replies`     | a reply needs a usable link and takes nothing else from the caller, the author is the requester and never a member, the ticket reopens, only the assignee is notified, refused replies change nothing                                                                                                            |
 | `021_ticket_link_controls` | any member of the company revokes the links of its tickets and nobody else's, a revoked or expired link is recognised by company name only, a new link needs a link that no longer works and goes only to the ticket's own address, three an hour for each ticket, the mail is handed out with a link that works |
+| `022_ticket_targets`       | every company has the four targets and reads only its own, a ticket copies the targets of its priority and keeps them when the company's change, pause and resume across pending, resolved and reopened, the first public reply, the functions the app calls                                                     |
 
 When a table, column grant or function changes, change the tests in the same
 pull request. `001` fails when a table appears in `app` that it does not list.
