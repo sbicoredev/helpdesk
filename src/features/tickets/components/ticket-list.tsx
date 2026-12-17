@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
+import { buttonVariants } from "~/components/ui/button";
 import {
   Card,
   CardContent,
@@ -11,6 +11,8 @@ import {
 } from "~/components/ui/card";
 
 import { formatTime } from "../format-time";
+import type { TicketFilters } from "../ticket-filters";
+import { hasTicketFilters, ticketListHref } from "../ticket-filters";
 import type { TicketPriority, TicketStatus } from "../types";
 import { TICKET_PRIORITY_LABELS, TICKET_STATUS_LABELS } from "../types";
 
@@ -26,42 +28,44 @@ export type TicketRow = {
   updatedAt: Date;
 };
 
-const pageHref = (page: number) =>
-  page === 1 ? "/dashboard/tickets" : `/dashboard/tickets?page=${page}`;
-
 export const TicketList = ({
   tickets,
   page,
   hasOlder,
   publicPageUrl,
+  filters,
 }: {
   tickets: TicketRow[];
   page: number;
   hasOlder: boolean;
   publicPageUrl: string;
+  filters: TicketFilters;
 }) => {
   if (tickets.length === 0) {
+    const filtered = hasTicketFilters(filters);
+    let title = "No tickets yet";
+    let description = `Requests appear here as customers send them from ${publicPageUrl}.`;
+    if (page > 1) {
+      title = "No more tickets";
+      description = "There is nothing on this page.";
+    } else if (filtered) {
+      title = "No ticket matches these filters";
+      description = "Try another status or assignee, or clear the filters.";
+    }
     return (
       <Card>
         <CardHeader>
-          <CardTitle>
-            {page === 1 ? "No tickets yet" : "No more tickets"}
-          </CardTitle>
-          <CardDescription>
-            {page === 1
-              ? `Requests appear here as customers send them from ${publicPageUrl}.`
-              : "There is nothing on this page."}
-          </CardDescription>
+          <CardTitle>{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
         </CardHeader>
-        {page > 1 ? (
+        {page > 1 || filtered ? (
           <CardContent>
-            <Button
-              nativeButton={false}
-              render={<Link href={pageHref(1)} />}
-              variant="outline"
+            <Link
+              className={buttonVariants({ variant: "outline" })}
+              href={ticketListHref(page > 1 ? filters : {})}
             >
-              Back to the latest
-            </Button>
+              {page > 1 ? "Back to the latest" : "Clear filters"}
+            </Link>
           </CardContent>
         ) : null}
       </Card>
@@ -148,24 +152,22 @@ export const TicketList = ({
             className="flex items-center justify-between"
           >
             {page > 1 ? (
-              <Button
-                nativeButton={false}
-                render={<Link href={pageHref(page - 1)} />}
-                variant="outline"
+              <Link
+                className={buttonVariants({ variant: "outline" })}
+                href={ticketListHref(filters, page - 1)}
               >
                 Newer
-              </Button>
+              </Link>
             ) : (
               <span />
             )}
             {hasOlder ? (
-              <Button
-                nativeButton={false}
-                render={<Link href={pageHref(page + 1)} />}
-                variant="outline"
+              <Link
+                className={buttonVariants({ variant: "outline" })}
+                href={ticketListHref(filters, page + 1)}
               >
                 Older
-              </Button>
+              </Link>
             ) : null}
           </nav>
         ) : null}

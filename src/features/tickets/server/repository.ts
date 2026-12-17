@@ -1,11 +1,12 @@
 import "server-only";
 
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
 
 import { profiles } from "~/features/auth/server/db-schema";
 import { memberships } from "~/features/workspaces/server/db-schema";
 import type { Tx } from "~/server/db/client";
 
+import type { TicketFilters } from "../ticket-filters";
 import { messages, tickets } from "./db-schema";
 
 /**
@@ -15,6 +16,25 @@ import { messages, tickets } from "./db-schema";
  */
 
 /**
+ * Nobody has it and it is not finished: the tickets that still wait for
+ * someone to take them. A resolved ticket without an assignee is done, not
+ * waiting. The list filter and the dashboard count both use this, so they
+ * always agree.
+ */
+const unassigned = and(
+  isNull(tickets.assigneeId),
+  ne(tickets.status, "resolved")
+);
+
+function filterConditions(filters: TicketFilters, userId: string) {
+  return [
+    filters.status ? eq(tickets.status, filters.status) : undefined,
+    filters.assignee === "me" ? eq(tickets.assigneeId, userId) : undefined,
+    filters.assignee === "unassigned" ? unassigned : undefined,
+  ];
+}
+
+/**
  * Newest activity first, which the `(organization_id, updated_at, id)` index
  * serves read backwards. `id` breaks ties so a page boundary never repeats or
  * skips a ticket that shares a timestamp.
@@ -22,7 +42,12 @@ import { messages, tickets } from "./db-schema";
 export function listTickets(
   tx: Tx,
   organizationId: string,
-  { limit, offset }: { limit: number; offset: number }
+  {
+    limit,
+    offset,
+    filters,
+    userId,
+  }: { limit: number; offset: number; filters: TicketFilters; userId: string }
 ) {
   return tx
     .select({
@@ -38,7 +63,12 @@ export function listTickets(
     })
     .from(tickets)
     .leftJoin(profiles, eq(profiles.id, tickets.assigneeId))
-    .where(eq(tickets.organizationId, organizationId))
+    .where(
+      and(
+        eq(tickets.organizationId, organizationId),
+        ...filterConditions(filters, userId)
+      )
+    )
     .orderBy(desc(tickets.updatedAt), desc(tickets.id))
     .limit(limit)
     .offset(offset);
@@ -122,4 +152,24 @@ export async function updateTicket(
     )
     .returning({ id: tickets.id });
   return rows.length > 0;
+}
+
+/** How many tickets are open, waiting for the customer, and waiting to be taken. */
+export async function countQueue(tx: Tx, organizationId: string) {
+  const [row] = await tx
+    .select({
+      open: sql<number>`count(*) filter (where ${tickets.status} = 'open')`.mapWith(
+        Number
+      ),
+      pending:
+        sql<number>`count(*) filter (where ${tickets.status} = 'pending')`.mapWith(
+          Number
+        ),
+      unassigned: sql<number>`count(*) filter (where ${unassigned})`.mapWith(
+        Number
+      ),
+    })
+    .from(tickets)
+    .where(eq(tickets.organizationId, organizationId));
+  return row ?? { open: 0, pending: 0, unassigned: 0 };
 }
