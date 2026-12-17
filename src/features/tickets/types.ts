@@ -1,6 +1,9 @@
 export const TICKET_STATUSES = ["open", "pending", "resolved"] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
+export const isTicketStatus = (value: unknown): value is TicketStatus =>
+  TICKET_STATUSES.some((status) => status === value);
+
 export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   open: "Open",
   pending: "Waiting for reply",
@@ -9,6 +12,9 @@ export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
 
 export const TICKET_PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 export type TicketPriority = (typeof TICKET_PRIORITIES)[number];
+
+export const isTicketPriority = (value: unknown): value is TicketPriority =>
+  TICKET_PRIORITIES.some((priority) => priority === value);
 
 export const TICKET_PRIORITY_LABELS: Record<TicketPriority, string> = {
   low: "Low",
@@ -43,6 +49,11 @@ export type TicketDetail = {
   requesterEmail: string;
   status: TicketStatus;
   priority: TicketPriority;
+  /** The member working on it, or null while nobody is. */
+  assigneeId: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
+
+/** A member a ticket can be given to. */
+export type Assignee = { userId: string; name: string };

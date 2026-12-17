@@ -128,9 +128,10 @@ company.
 `tickets` and `messages` have a `select` policy each, `organization_id =
 private.current_org_id()`, so every member reads all of their company's tickets
 and messages (private notes included) and a dead session reads none. Nobody
-writes them directly: customers have no account, and nothing grants `insert`,
-`update` or `delete` to `authenticated`. Messages are written by the functions
-below.
+creates or deletes them directly: customers have no account, and nothing grants
+`insert` or `delete` to `authenticated`. Messages are written by the functions
+below, and the only thing a user may change on a ticket is described in
+[Working a ticket](#working-a-ticket).
 
 Constraints hold the data to its shape whoever writes it. A ticket's subject and
 name are plain single-line text, its address is lower case and well formed, and
@@ -167,6 +168,39 @@ ticket's `updated_at` to the message's time, which is what the agent list sorts
 by. It only ever moves it forward, and it does nothing for the first message of a
 ticket, which shares the ticket's creation time. Because it is a trigger, a
 message written by any route moves its ticket.
+
+### Working a ticket
+
+Members may `update` three columns of `tickets`, `status`, `priority` and
+`assignee_id`, and nothing else: the grant is per column, so the subject, the
+requester, the number and the company stay as the customer filed them. The
+`tickets_update` policy limits the rows to the caller's company, and a dead
+session, whose company is null, changes nothing. The app saves with a plain
+`update` under `withRls`, so there is no function to call and the policy and
+the grant are the whole rule.
+
+`tickets_check_assignee` runs before an insert, or an update of `assignee_id`,
+that sets an assignee. The person must have a membership in the ticket's own
+company, otherwise the statement fails with `23514` and constraint
+`tickets_assignee_member`. It is a trigger and not a foreign key because the
+rule spans two tables and the column must be cleared, not the whole row, when
+the person leaves, which Drizzle cannot express. The check locks the membership
+row with `for key share`. Without the lock a member could be removed between the
+check and the commit, and the ticket would be left with an assignee who is no
+longer in the company. With it, the removal waits for the assignment, and its
+own trigger (below) then sees the ticket and clears it.
+
+A change of status, priority or assignee is activity: `tickets_touch_on_change`
+sets `updated_at` to now, so the ticket rises in the agent list as it does for a
+message. It fires only when one of the three values differs, so saving what a
+ticket already has is not activity.
+
+`memberships_unassign_tickets` runs after a membership is deleted and sets
+`assignee_id` to null on that person's tickets in that company. It covers both
+ways a membership ends, removing the member and deleting their account, and the
+person's messages stay under the name they were written with. The foreign key
+from `assignee_id` to `profiles` is `on delete set null` as well, for a profile
+that goes without its membership.
 
 ### How a customer opens a ticket
 
@@ -232,6 +266,9 @@ asking at all.
 | `get_ticket_thread(bytea)`                               | `app_server` only      | The public conversation behind a ticket link, or null                          |
 | `post_message(uuid, text, boolean, text)`                | authenticated          | A reply or private note as the caller, in a ticket of their company            |
 | `touch_ticket_on_message()`                              | trigger only           | Moves a ticket up the agent list when a message arrives                        |
+| `check_ticket_assignee()`                                | trigger only           | Refuses an assignee who is not in the ticket's company, holding their row      |
+| `touch_ticket_on_change()`                               | trigger only           | Moves a ticket up the agent list when its status, priority or assignee change  |
+| `unassign_departing_member()`                            | trigger only           | Takes a member's tickets off them when their membership ends                   |
 | `issue_ticket_link(uuid)`                                | nobody                 | Makes a link token; called only by `claim_due_emails`                          |
 | `run_scheduled_work()`                                   | the schedule only      | Every minute: asks `pg_net` to call the job route, if Vault holds both secrets |
 | `handle_new_user()`, `handle_user_updated()`             | triggers only          | Keep `profiles` in step with `auth.users`                                      |

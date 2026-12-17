@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, asc, desc, eq } from "drizzle-orm";
 
+import { profiles } from "~/features/auth/server/db-schema";
+import { memberships } from "~/features/workspaces/server/db-schema";
 import type { Tx } from "~/server/db/client";
 
 import { messages, tickets } from "./db-schema";
@@ -31,9 +33,11 @@ export function listTickets(
       requesterEmail: tickets.requesterEmail,
       status: tickets.status,
       priority: tickets.priority,
+      assigneeName: profiles.name,
       updatedAt: tickets.updatedAt,
     })
     .from(tickets)
+    .leftJoin(profiles, eq(profiles.id, tickets.assigneeId))
     .where(eq(tickets.organizationId, organizationId))
     .orderBy(desc(tickets.updatedAt), desc(tickets.id))
     .limit(limit)
@@ -54,6 +58,7 @@ export async function findTicket(
       requesterEmail: tickets.requesterEmail,
       status: tickets.status,
       priority: tickets.priority,
+      assigneeId: tickets.assigneeId,
       createdAt: tickets.createdAt,
       updatedAt: tickets.updatedAt,
     })
@@ -84,4 +89,37 @@ export function listMessages(tx: Tx, organizationId: string, ticketId: string) {
       )
     )
     .orderBy(asc(messages.createdAt), asc(messages.id));
+}
+
+/** Everyone in the company, the owner and admins included: they work tickets too. */
+export function listAssignees(tx: Tx, organizationId: string) {
+  return tx
+    .select({ userId: memberships.userId, name: profiles.name })
+    .from(memberships)
+    .innerJoin(profiles, eq(profiles.id, memberships.userId))
+    .where(eq(memberships.organizationId, organizationId))
+    .orderBy(asc(profiles.name), asc(memberships.userId));
+}
+
+/**
+ * Changes only what is given; an `assigneeId` of null clears it. The database
+ * grants these three columns and no others, and rejects an assignee from
+ * another company. False when no ticket of the company has this id.
+ */
+export async function updateTicket(
+  tx: Tx,
+  organizationId: string,
+  ticketId: string,
+  changes: Partial<
+    Pick<typeof tickets.$inferInsert, "status" | "priority" | "assigneeId">
+  >
+) {
+  const rows = await tx
+    .update(tickets)
+    .set(changes)
+    .where(
+      and(eq(tickets.organizationId, organizationId), eq(tickets.id, ticketId))
+    )
+    .returning({ id: tickets.id });
+  return rows.length > 0;
 }

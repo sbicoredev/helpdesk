@@ -23,7 +23,8 @@ import {
 
 /**
  * One customer request. Customers have no account, so signed-in users never
- * write this table; staff of the same company can read it.
+ * create or delete one; staff of the same company can read it and change its
+ * status, priority and assignee.
  */
 export const tickets = app.table(
   "tickets",
@@ -42,6 +43,13 @@ export const tickets = app.table(
     priority: text("priority", { enum: TICKET_PRIORITIES })
       .default("normal")
       .notNull(),
+    /**
+     * The agent working on it. Always a member of the same company: a trigger
+     * checks it, and removing a member (or deleting their account) clears it.
+     */
+    assigneeId: uuid("assignee_id").references(() => profiles.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

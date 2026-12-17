@@ -1,4 +1,5 @@
 import { LockIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Badge } from "~/components/ui/badge";
 import {
@@ -12,7 +13,6 @@ import { cn } from "~/lib/utils";
 
 import { formatTime } from "../format-time";
 import type { TicketDetail, TicketMessage } from "../types";
-import { TICKET_PRIORITY_LABELS, TICKET_STATUS_LABELS } from "../types";
 
 /**
  * A private note must never be mistaken for a reply: besides the colour it has
@@ -64,29 +64,23 @@ const MessageItem = ({ message }: { message: TicketMessage }) => {
 export const TicketConversation = ({
   ticket,
   messages,
+  controls,
 }: {
   ticket: TicketDetail;
   messages: TicketMessage[];
+  /** Where the status, priority and assignee are changed. */
+  controls: ReactNode;
 }) => (
   <Card>
     <CardHeader>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <CardTitle className="text-2xl break-words">
-          #{ticket.number} {ticket.subject}
-        </CardTitle>
-        <div className="flex flex-wrap gap-2">
-          <Badge variant="secondary">
-            {TICKET_STATUS_LABELS[ticket.status]}
-          </Badge>
-          <Badge variant="outline">
-            {TICKET_PRIORITY_LABELS[ticket.priority]} priority
-          </Badge>
-        </div>
-      </div>
+      <CardTitle className="text-2xl break-words">
+        #{ticket.number} {ticket.subject}
+      </CardTitle>
       <CardDescription className="break-words">
         From {ticket.requesterName} ({ticket.requesterEmail}), opened{" "}
         {formatTime.format(ticket.createdAt)} UTC.
       </CardDescription>
+      {controls}
     </CardHeader>
     <CardContent>
       <ol aria-label="Conversation" className="flex flex-col gap-3">

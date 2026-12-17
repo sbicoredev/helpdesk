@@ -149,21 +149,23 @@ How delivery works: [Email](../guides/email.md#mail-the-app-sends).
 
 ## `app.tickets`
 
-One customer request. Customers have no account, so nobody writes this table
-through a policy; members of the company can `select` its rows.
+One customer request. Customers have no account, so tickets are created only by
+`private.submit_ticket`. Members of the company can `select` its rows and
+`update` three columns: `status`, `priority` and `assignee_id`.
 
-| Column            | Type        | Notes                                                                                         |
-| ----------------- | ----------- | --------------------------------------------------------------------------------------------- |
-| `id`              | uuid, PK    | default `gen_random_uuid()`                                                                   |
-| `organization_id` | uuid        | not null, FK to `app.organizations.id`, cascade                                               |
-| `number`          | integer     | not null, greater than 0; unique per company (`tickets_organization_id_number_unique`)        |
-| `subject`         | text        | 1 to 150 characters, no control character or surrounding space (`tickets_subject_plain`)      |
-| `requester_name`  | text        | 1 to 100 characters, same rules (`tickets_requester_name_plain`)                              |
-| `requester_email` | text        | lower case, trimmed, 3 to 254 characters (`tickets_requester_email_format`); never verified   |
-| `status`          | text        | `open` (default), `pending` or `resolved`                                                     |
-| `priority`        | text        | `low`, `normal` (default), `high` or `urgent`                                                 |
-| `created_at`      | timestamptz | not null, default now                                                                         |
-| `updated_at`      | timestamptz | not null, default now; latest activity, which the agent list sorts by. A new message moves it |
+| Column            | Type        | Notes                                                                                                                                     |
+| ----------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | uuid, PK    | default `gen_random_uuid()`                                                                                                               |
+| `organization_id` | uuid        | not null, FK to `app.organizations.id`, cascade                                                                                           |
+| `number`          | integer     | not null, greater than 0; unique per company (`tickets_organization_id_number_unique`)                                                    |
+| `subject`         | text        | 1 to 150 characters, no control character or surrounding space (`tickets_subject_plain`)                                                  |
+| `requester_name`  | text        | 1 to 100 characters, same rules (`tickets_requester_name_plain`)                                                                          |
+| `requester_email` | text        | lower case, trimmed, 3 to 254 characters (`tickets_requester_email_format`); never verified                                               |
+| `status`          | text        | `open` (default), `pending` or `resolved`                                                                                                 |
+| `priority`        | text        | `low`, `normal` (default), `high` or `urgent`                                                                                             |
+| `assignee_id`     | uuid        | FK to `app.profiles.id`, set null on delete; a member of the ticket's company (trigger), or null                                          |
+| `created_at`      | timestamptz | not null, default now                                                                                                                     |
+| `updated_at`      | timestamptz | not null, default now; latest activity, which the agent list sorts by. A new message, or a changed status, priority or assignee, moves it |
 
 `tickets_id_organization_id_unique` exists so that messages can reference a ticket
 together with its company. Index `tickets_organization_id_updated_at_idx` on
@@ -242,6 +244,8 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261216124221_ticket_links.sql`                  | `ticket_links`, `outbound_emails.ticket_id` and the `ticket_confirmation` kind (generated)                       |
 | `20261216124224_ticket_links_security.sql`         | `issue_ticket_link`, `get_ticket_thread`, `claim_due_emails` with links, `submit_ticket` with its mail and limit |
 | `20261217044756_ticket_replies.sql`                | `post_message`, and the trigger that moves a ticket up when a message arrives                                    |
+| `20261217050931_ticket_assignee.sql`               | `tickets.assignee_id` and its foreign key (generated)                                                            |
+| `20261217050943_ticket_assignment_security.sql`    | the update grant and policy, the assignee check, activity on change, unassigning a member who leaves             |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

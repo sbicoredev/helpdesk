@@ -1,7 +1,7 @@
 -- Who may do what, read from the catalogs: roles, schema and table grants,
 -- function EXECUTE rights and RLS flags. No data is needed.
 begin;
-select plan(36);
+select plan(38);
 
 -- app_server: the role the Next.js server logs in as ---------------------------
 select is((select rolcanlogin from pg_roles where rolname = 'app_server'), true,
@@ -65,10 +65,14 @@ select is(has_table_privilege('authenticated', 'app.profiles', 'delete'), false,
 select is(has_table_privilege('authenticated', 'app.notifications', 'insert'), false,
   'authenticated cannot insert notifications');
 select is(
-  (select count(*) from unnest(array['app.organizations', 'app.memberships', 'app.invitations', 'app.tickets', 'app.messages', 'app.ticket_links']) t
+  (select count(*) from unnest(array['app.organizations', 'app.memberships', 'app.invitations', 'app.messages', 'app.ticket_links']) t
    cross join unnest(array['insert', 'update', 'delete']) p
    where has_table_privilege('authenticated', t, p)),
-  0::bigint, 'authenticated cannot write organizations, memberships, invitations, tickets, messages or ticket links directly');
+  0::bigint, 'authenticated cannot write organizations, memberships, invitations, messages or ticket links directly');
+select is(
+  (select count(*) from unnest(array['insert', 'delete']) p
+   where has_table_privilege('authenticated', 'app.tickets', p)),
+  0::bigint, 'authenticated can neither create nor delete tickets');
 select is(
   (select count(*) from unnest(array['app.organizations', 'app.memberships', 'app.invitations', 'app.tickets', 'app.messages', 'app.ticket_links']) t
    where has_table_privilege('anon', t, 'select') or has_table_privilege('service_role', t, 'select')),
@@ -101,6 +105,14 @@ select is(
      and has_column_privilege('authenticated', 'app.notifications', a.attname, 'update')),
   array['status'],
   'authenticated can update only status on notifications');
+
+select is(
+  (select array_agg(a.attname::text order by a.attname)
+   from pg_attribute a
+   where a.attrelid = 'app.tickets'::regclass and a.attnum > 0 and not a.attisdropped
+     and has_column_privilege('authenticated', 'app.tickets', a.attname, 'update')),
+  array['assignee_id', 'priority', 'status'],
+  'authenticated can update only status, priority and assignee_id on tickets');
 
 -- Functions in `private` -----------------------------------------------------
 select is(

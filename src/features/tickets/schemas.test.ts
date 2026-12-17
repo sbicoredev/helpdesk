@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { postMessageSchema } from "./schemas";
+import { postMessageSchema, updateTicketSchema } from "./schemas";
 import { MESSAGE_MAX_LENGTH } from "./types";
 
 const valid = {
@@ -61,5 +61,52 @@ describe("postMessageSchema", () => {
 
   it("refuses a ticket id that is not a UUID", () => {
     expect(parse({ ticketId: "123" }).success).toBe(false);
+  });
+});
+
+describe("updateTicketSchema", () => {
+  const { ticketId } = valid;
+  const assigneeId = "3d2f8a6c-91b4-4c7e-8a15-6e0b7d94c2f1";
+
+  it("accepts any one field alone", () => {
+    expect(
+      updateTicketSchema.safeParse({ ticketId, status: "open" }).success
+    ).toBe(true);
+    expect(
+      updateTicketSchema.safeParse({ ticketId, priority: "urgent" }).success
+    ).toBe(true);
+    expect(updateTicketSchema.safeParse({ ticketId, assigneeId }).success).toBe(
+      true
+    );
+  });
+
+  it("accepts a null assignee, which takes the ticket off whoever has it", () => {
+    const result = updateTicketSchema.safeParse({ ticketId, assigneeId: null });
+    expect(result.success).toBe(true);
+    expect(result.data?.assigneeId).toBeNull();
+  });
+
+  it("refuses a change that changes nothing", () => {
+    const result = updateTicketSchema.safeParse({ ticketId });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe("Nothing to change");
+  });
+
+  it("refuses a status or priority that does not exist", () => {
+    expect(
+      updateTicketSchema.safeParse({ ticketId, status: "closed" }).success
+    ).toBe(false);
+    expect(
+      updateTicketSchema.safeParse({ ticketId, priority: "critical" }).success
+    ).toBe(false);
+  });
+
+  it("refuses ids that are not uuids", () => {
+    expect(
+      updateTicketSchema.safeParse({ ticketId: "7", status: "open" }).success
+    ).toBe(false);
+    expect(
+      updateTicketSchema.safeParse({ ticketId, assigneeId: "someone" }).success
+    ).toBe(false);
   });
 });

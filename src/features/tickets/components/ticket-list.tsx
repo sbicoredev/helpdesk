@@ -22,6 +22,7 @@ export type TicketRow = {
   requesterEmail: string;
   status: TicketStatus;
   priority: TicketPriority;
+  assigneeName: string | null;
   updatedAt: Date;
 };
 
@@ -71,7 +72,7 @@ export const TicketList = ({
     <Card>
       <CardContent className="space-y-4">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-left text-sm">
+          <table className="w-full min-w-[48rem] text-left text-sm">
             <caption className="sr-only">
               Tickets, most recently active first
             </caption>
@@ -91,6 +92,9 @@ export const TicketList = ({
                 </th>
                 <th className="py-2 pe-3 font-medium" scope="col">
                   Priority
+                </th>
+                <th className="py-2 pe-3 font-medium" scope="col">
+                  Assignee
                 </th>
                 <th className="py-2 font-medium" scope="col">
                   Last activity (UTC)
@@ -122,6 +126,11 @@ export const TicketList = ({
                   </td>
                   <td className="py-3 pe-3">
                     {TICKET_PRIORITY_LABELS[ticket.priority]}
+                  </td>
+                  <td className="py-3 pe-3">
+                    {ticket.assigneeName ?? (
+                      <span className="text-muted-foreground">Unassigned</span>
+                    )}
                   </td>
                   <td className="py-3 whitespace-nowrap">
                     <time dateTime={ticket.updatedAt.toISOString()}>
