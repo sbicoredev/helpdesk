@@ -9,8 +9,16 @@ import {
   ticketSubmissionAction,
 } from "~/server/actions/client";
 
-import { replyToTicketSchema, submitTicketSchema } from "../schemas";
-import { replyToTicket, submitTicket } from "../server/portal-service";
+import {
+  renewTicketLinkSchema,
+  replyToTicketSchema,
+  submitTicketSchema,
+} from "../schemas";
+import {
+  renewTicketLink,
+  replyToTicket,
+  submitTicket,
+} from "../server/portal-service";
 
 export const submitTicketAction = ticketSubmissionAction
   .metadata({ actionName: "submitTicketAction" })
@@ -36,4 +44,19 @@ export const replyToTicketAction = ticketReplyAction
   .inputSchema(replyToTicketSchema)
   .action(async ({ parsedInput }) => {
     await replyToTicket(parsedInput);
+  });
+
+// Limited like the ticket form (5 per IP per 10 minutes): each accepted request
+// sends mail, so it has the same worth to an abuser.
+export const renewTicketLinkAction = ticketSubmissionAction
+  .metadata({ actionName: "renewTicketLinkAction" })
+  .inputSchema(renewTicketLinkSchema)
+  .action(async ({ parsedInput }) => {
+    if (await renewTicketLink(parsedInput)) {
+      after(() =>
+        deliverDueEmails().catch((error) =>
+          reportError(error, { scope: "email-delivery" })
+        )
+      );
+    }
   });

@@ -135,6 +135,13 @@ An agent who replies on a ticket whose customer mistyped the address writes to
 whoever owns that address; nothing here can tell, because customers never verify
 their address.
 
+**A new link** is queued when a customer whose link has expired or was revoked asks
+for one on the ticket page. The mail goes to the address the ticket has, never to
+one the visitor gives, and carries fixed text and a link made when the mail is
+handed out. A ticket gets at most three of these an hour. A mail that is still
+waiting when an agent revokes the ticket's links is not cancelled: the link it
+carries is made when it is handed out, so it works.
+
 **Right away.** The actions that create an invitation or a ticket, or send a public reply, call `deliverDueEmails()`
 in `after()`, so the mail leaves once the response has gone out, without waiting
 for the minute job.

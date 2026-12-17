@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { Container } from "~/components/container";
 import { buttonVariants } from "~/components/ui/button";
 import { MessageComposer } from "~/features/tickets/components/message-composer";
+import { RevokeTicketLinksButton } from "~/features/tickets/components/revoke-ticket-links-button";
 import { TicketConversation } from "~/features/tickets/components/ticket-conversation";
 import { TicketProperties } from "~/features/tickets/components/ticket-properties";
 import { ticketIdSchema } from "~/features/tickets/schemas";
@@ -61,6 +62,7 @@ export default async function TicketPage({ params }: Props) {
         requesterName={conversation.ticket.requesterName}
         ticketId={conversation.ticket.id}
       />
+      <RevokeTicketLinksButton ticketId={conversation.ticket.id} />
     </Container>
   );
 }

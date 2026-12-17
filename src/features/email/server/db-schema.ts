@@ -72,7 +72,7 @@ export const outboundEmails = app.table(
       .where(sql`${table.status} = 'sent'`),
     check(
       "outbound_emails_kind_check",
-      sql`${table.kind} in ('invitation', 'ticket_confirmation', 'ticket_reply')`
+      sql`${table.kind} in ('invitation', 'ticket_confirmation', 'ticket_reply', 'link_renewal')`
     ),
     check(
       "outbound_emails_ticket_check",

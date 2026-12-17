@@ -6,7 +6,11 @@ import { sql } from "drizzle-orm";
 import { ActionError } from "~/server/actions/action-error";
 import { withRls } from "~/server/db/client";
 
-import type { PostMessageInput, UpdateTicketInput } from "../schemas";
+import type {
+  PostMessageInput,
+  RevokeTicketLinksInput,
+  UpdateTicketInput,
+} from "../schemas";
 import type { TicketFilters } from "../ticket-filters";
 import { TICKETS_PAGE_SIZE } from "../types";
 import {
@@ -111,5 +115,23 @@ export async function updateTicket(
   }
   if (!found) {
     throw new ActionError("That ticket no longer exists.");
+  }
+}
+
+/**
+ * Closes every link the customer has to the ticket, whoever holds it. The
+ * database checks that the ticket is the caller's company's; the customer can
+ * ask for a new link by mail.
+ */
+export async function revokeTicketLinks(
+  claims: JwtPayload,
+  { ticketId }: RevokeTicketLinksInput
+) {
+  try {
+    await withRls(claims, (tx) =>
+      tx.execute(sql`select private.revoke_ticket_links(${ticketId}::uuid)`)
+    );
+  } catch (error) {
+    throw toTicketError(error) ?? error;
   }
 }

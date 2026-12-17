@@ -11,7 +11,7 @@ type Content = Omit<OutgoingEmail, "to">;
  * token the database made, and addresses this app owns. A reply also carries
  * what a signed-in member of the company wrote in it. Nothing a stranger typed
  * ends up in a message, so a form or an invitation cannot be turned into a way
- * to send spam.
+ * to send spam. The renewal of a link only goes to the address of the ticket.
  */
 const invitation = ({
   organizationName,
@@ -43,6 +43,22 @@ const ticketConfirmation = ({
   ].join("\n"),
 });
 
+const linkRenewal = ({
+  organizationName,
+  ticketNumber,
+  linkToken,
+}: Extract<ClaimedEmail, { kind: "link_renewal" }>): Content => ({
+  subject: `Your new link to request #${ticketNumber} at ${organizationName}`,
+  text: [
+    `Someone asked for a new link to your request (#${ticketNumber}) at ${organizationName}.`,
+    "",
+    "You can follow it and reply here. Anyone with this link can read and reply, so keep it to yourself:",
+    `${siteConfig.url}/ticket/${linkToken}`,
+    "",
+    "The link works for 30 days. If you did not ask for it, you can ignore this message.",
+  ].join("\n"),
+});
+
 const ticketReply = ({
   organizationName,
   ticketNumber,
@@ -71,6 +87,8 @@ export function renderEmail(email: ClaimedEmail): OutgoingEmail {
       return { to: email.recipient, ...ticketConfirmation(email) };
     case "ticket_reply":
       return { to: email.recipient, ...ticketReply(email) };
+    case "link_renewal":
+      return { to: email.recipient, ...linkRenewal(email) };
     default:
       return email satisfies never;
   }
