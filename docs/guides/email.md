@@ -96,7 +96,7 @@ outbox, below. Do not log addresses or message bodies.
 
 ## Mail the app sends
 
-A change that causes a mail (an invitation, a ticket) writes a row to `app.outbound_emails`
+A change that causes a mail (an invitation, a ticket, a reply) writes a row to `app.outbound_emails`
 in the same transaction, so there is never a change without its mail or a mail
 without its change. Sending happens afterwards, in `src/features/email`:
 
@@ -105,11 +105,12 @@ without its change. Sending happens afterwards, in `src/features/email`:
    [Database security](../architecture/database-security.md#mail) for the lease,
    the retry limit and the caps (50 per company, 200 per rolling 24 hours, which
    leave room in Brevo's 300 a day for sign-in mail).
-2. `renderEmail` turns each row into a message. The text is fixed; the only
-   values in it are the company name, which the database refuses to store with a
-   link in it, a ticket number, a link token the database made, and addresses the
-   app owns. Nothing a customer typed is in it, so the ticket form cannot be used
-   to put words in front of a stranger.
+2. `renderEmail` turns each row into a message. The text is fixed; the values in
+   it are the company name, which the database refuses to store with a link in
+   it, a ticket number, a link token the database made, and addresses the app
+   owns. A reply also carries the name and text a signed-in member of the company
+   wrote. Nothing a customer typed is in it, so the ticket form cannot be used to
+   put words in front of a stranger.
 3. `sendEmail` posts it: to Brevo's `POST /v3/smtp/email` (`api-key` header, plain
    `textContent`) when `BREVO_API_KEY` is set, otherwise to the local Mailpit's
    `POST /api/v1/send`. A request has 10 seconds.
@@ -125,7 +126,16 @@ carries a new link, and the earlier one stays valid until it expires (30 days).
 A fourth confirmation to the same address within an hour is refused when the
 ticket is submitted, whichever company it is for.
 
-**Right away.** The actions that create an invitation or a ticket call `deliverDueEmails()`
+**A reply** is queued by a trigger on `messages`, so any public reply written by
+staff has its mail and a private note never does. The mail goes to the address the
+ticket has, carries the reply and a link made when the mail is handed out, like
+the confirmation's. A reply is not throttled per address the way the form is:
+whoever writes it is signed in, and the per-company and daily caps still apply.
+An agent who replies on a ticket whose customer mistyped the address writes to
+whoever owns that address; nothing here can tell, because customers never verify
+their address.
+
+**Right away.** The actions that create an invitation or a ticket, or send a public reply, call `deliverDueEmails()`
 in `after()`, so the mail leaves once the response has gone out, without waiting
 for the minute job.
 

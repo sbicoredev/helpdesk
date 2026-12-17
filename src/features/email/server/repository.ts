@@ -21,15 +21,22 @@ type ClaimedBase = {
 };
 
 /**
- * A ticket confirmation arrives with the one thing the mail needs that only the
- * database knows: the link token, made when the mail was handed out.
+ * A mail about a ticket arrives with the one thing it needs that only the
+ * database knows: the link token, made when the mail was handed out. A reply
+ * also carries who wrote it and what they wrote.
  */
+type ClaimedTicketMail = ClaimedBase & {
+  ticketNumber: number;
+  linkToken: string;
+};
+
 export type ClaimedEmail =
   | (ClaimedBase & { kind: "invitation" })
-  | (ClaimedBase & {
-      kind: "ticket_confirmation";
-      ticketNumber: number;
-      linkToken: string;
+  | (ClaimedTicketMail & { kind: "ticket_confirmation" })
+  | (ClaimedTicketMail & {
+      kind: "ticket_reply";
+      authorName: string;
+      body: string;
     });
 
 const claimedRowSchema = z.object({
@@ -40,6 +47,8 @@ const claimedRowSchema = z.object({
   organization_name: z.string(),
   ticket_number: z.number().int().nullable(),
   link_token: z.string().nullable(),
+  author_name: z.string().nullable(),
+  message_body: z.string().nullable(),
 });
 
 export async function claimDueEmails(limit: number): Promise<ClaimedEmail[]> {
@@ -58,13 +67,24 @@ export async function claimDueEmails(limit: number): Promise<ClaimedEmail[]> {
       return { ...base, kind: parsed.kind };
     }
     if (parsed.ticket_number === null || parsed.link_token === null) {
-      throw new Error("A ticket confirmation was handed out without its link.");
+      throw new Error("A ticket mail was handed out without its link.");
     }
-    return {
+    const ticketMail = {
       ...base,
-      kind: parsed.kind,
       ticketNumber: parsed.ticket_number,
       linkToken: parsed.link_token,
+    };
+    if (parsed.kind === "ticket_confirmation") {
+      return { ...ticketMail, kind: parsed.kind };
+    }
+    if (parsed.author_name === null || parsed.message_body === null) {
+      throw new Error("A reply mail was handed out without its reply.");
+    }
+    return {
+      ...ticketMail,
+      kind: parsed.kind,
+      authorName: parsed.author_name,
+      body: parsed.message_body,
     };
   });
 }

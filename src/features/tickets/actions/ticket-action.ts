@@ -1,7 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 
+import { deliverDueEmails } from "~/features/email/server/deliver-due-emails";
+import { reportError } from "~/lib/error-reporter";
 import { memberAction } from "~/server/actions/client";
 
 import { postMessageSchema, updateTicketSchema } from "../schemas";
@@ -14,6 +17,15 @@ export const postMessageAction = memberAction
     await postMessage(ctx.claims, parsedInput);
     // The list and the queue counts change with the ticket.
     revalidatePath("/dashboard", "layout");
+    if (!parsedInput.isInternal) {
+      // The reply's mail is already in the outbox; this only sends it without
+      // waiting for the next run of the scheduled job.
+      after(() =>
+        deliverDueEmails().catch((error) =>
+          reportError(error, { scope: "email-delivery" })
+        )
+      );
+    }
   });
 
 export const updateTicketAction = memberAction

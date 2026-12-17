@@ -6,11 +6,12 @@ import type { OutgoingEmail } from "./transport";
 type Content = Omit<OutgoingEmail, "to">;
 
 /**
- * Fixed text. The only values put into it are the company name, which the
- * database refuses to store with a link or a line break in it, a ticket number,
- * a link token the database made, and addresses this app owns. Nothing a
- * stranger typed ends up in a message, so a form or an invitation cannot be
- * turned into a way to send spam.
+ * Fixed text. The values put into it are the company name, which the database
+ * refuses to store with a link or a line break in it, a ticket number, a link
+ * token the database made, and addresses this app owns. A reply also carries
+ * what a signed-in member of the company wrote in it. Nothing a stranger typed
+ * ends up in a message, so a form or an invitation cannot be turned into a way
+ * to send spam.
  */
 const invitation = ({
   organizationName,
@@ -42,12 +43,34 @@ const ticketConfirmation = ({
   ].join("\n"),
 });
 
+const ticketReply = ({
+  organizationName,
+  ticketNumber,
+  linkToken,
+  authorName,
+  body,
+}: Extract<ClaimedEmail, { kind: "ticket_reply" }>): Content => ({
+  subject: `${organizationName} replied to your request (#${ticketNumber})`,
+  text: [
+    `${authorName} from ${organizationName} replied to your request (#${ticketNumber}):`,
+    "",
+    body,
+    "",
+    "You can read the whole conversation here. Anyone with this link can read it, so keep it to yourself:",
+    `${siteConfig.url}/ticket/${linkToken}`,
+    "",
+    "The link works for 30 days.",
+  ].join("\n"),
+});
+
 export function renderEmail(email: ClaimedEmail): OutgoingEmail {
   switch (email.kind) {
     case "invitation":
       return { to: email.recipient, ...invitation(email) };
     case "ticket_confirmation":
       return { to: email.recipient, ...ticketConfirmation(email) };
+    case "ticket_reply":
+      return { to: email.recipient, ...ticketReply(email) };
     default:
       return email satisfies never;
   }

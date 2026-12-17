@@ -178,6 +178,18 @@ by. It only ever moves it forward, and it does nothing for the first message of 
 ticket, which shares the ticket's creation time. Because it is a trigger, a
 message written by any route moves its ticket.
 
+### The mail of a reply
+
+`messages_queue_reply_email` runs after an insert into `messages` when the author
+is staff and the message is not a private note, and queues a `ticket_reply` mail
+(`outbound_emails.message_id` names the message). It is a trigger, not code in
+`post_message`, so a reply written by any route has its mail, a reply that is
+rolled back has none, and a private note or the customer's own message can never
+queue one. The recipient is the ticket's `requester_email` when the reply is
+written; nothing in the call can name another address. `claim_due_emails` returns
+the author's name and the text with the mail and issues the link, so the text
+lives in the database until the moment it is sent.
+
 ### Working a ticket
 
 Members may `update` three columns of `tickets`, `status`, `priority` and
@@ -268,12 +280,13 @@ asking at all.
 | `record_session_device(text, text)`                      | authenticated          | Upsert device info; purges the caller's expired sessions                       |
 | `expire_current_session()`                               | authenticated          | Deletes the caller's own session if it is past the lifetime                    |
 | `create_notification(...)`                               | `app_server` only      | Server-side notification creation                                              |
-| `claim_due_emails(integer)`                              | `app_server` only      | Hands out mail that is due, under the per-company and daily caps               |
+| `claim_due_emails(integer)`                              | `app_server` only      | Hands out mail that is due, with its link and reply, under the caps            |
 | `mark_email_sent(uuid)`, `mark_email_failed(uuid, text)` | `app_server` only      | Settle a mail that was handed out                                              |
 | `get_public_workspace(text)`                             | `app_server` only      | The name of the company behind a public page address                           |
 | `submit_ticket(text, text, text, text, text)`            | `app_server` only      | Numbers and stores a customer's ticket and first message, and queues its mail  |
 | `get_ticket_thread(bytea)`                               | `app_server` only      | The public conversation behind a ticket link, or null                          |
 | `post_message(uuid, text, boolean, text)`                | authenticated          | A reply or private note as the caller, in a ticket of their company            |
+| `queue_reply_email()`                                    | trigger only           | Queues the customer's mail for a public reply by staff                         |
 | `touch_ticket_on_message()`                              | trigger only           | Moves a ticket up the agent list when a message arrives                        |
 | `check_ticket_assignee()`                                | trigger only           | Refuses an assignee who is not in the ticket's company, holding their row      |
 | `touch_ticket_on_change()`                               | trigger only           | Moves a ticket up the agent list when its status, priority or assignee change  |

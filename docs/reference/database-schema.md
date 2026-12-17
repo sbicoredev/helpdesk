@@ -129,20 +129,21 @@ it, so a change and its mail are never separated. No grants and no policies: the
 server reaches it only through `private.claim_due_emails`, `mark_email_sent` and
 `mark_email_failed`, which only `app_server` may run.
 
-| Column            | Type        | Notes                                                                                                |
-| ----------------- | ----------- | ---------------------------------------------------------------------------------------------------- |
-| `id`              | uuid, PK    | default `gen_random_uuid()`                                                                          |
-| `organization_id` | uuid        | not null, FK to `app.organizations.id`, cascade; indexed                                             |
-| `kind`            | text        | `invitation` or `ticket_confirmation` (`outbound_emails_kind_check`)                                 |
-| `invitation_id`   | uuid        | FK to `app.invitations.id`, cascade; what an `invitation` mail is about                              |
-| `ticket_id`       | uuid        | FK to `app.tickets.id`, cascade; required for `ticket_confirmation` (`outbound_emails_ticket_check`) |
-| `recipient`       | text        | 3 to 254 characters; indexed with `created_at` for the per-address limit                             |
-| `status`          | text        | `pending` (default), `sent` or `failed`                                                              |
-| `attempts`        | integer     | not null, default 0; one more each time the mail is handed out                                       |
-| `next_attempt_at` | timestamptz | not null, default now; the lease and the backoff in one: not due again before this time              |
-| `sent_at`         | timestamptz | set when the provider accepted the mail                                                              |
-| `last_error`      | text        | at most 200 characters: the provider's status and error code, never an address                       |
-| `created_at`      | timestamptz | not null, default now                                                                                |
+| Column            | Type        | Notes                                                                                                                        |
+| ----------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | uuid, PK    | default `gen_random_uuid()`                                                                                                  |
+| `organization_id` | uuid        | not null, FK to `app.organizations.id`, cascade; indexed                                                                     |
+| `kind`            | text        | `invitation`, `ticket_confirmation` or `ticket_reply` (`outbound_emails_kind_check`)                                         |
+| `invitation_id`   | uuid        | FK to `app.invitations.id`, cascade; what an `invitation` mail is about                                                      |
+| `ticket_id`       | uuid        | FK to `app.tickets.id`, cascade; required for every kind but `invitation` (`outbound_emails_ticket_check`)                   |
+| `message_id`      | uuid        | FK to `app.messages.id`, cascade; the reply a `ticket_reply` mail carries, required for it (`outbound_emails_message_check`) |
+| `recipient`       | text        | 3 to 254 characters; indexed with `created_at` for the per-address limit                                                     |
+| `status`          | text        | `pending` (default), `sent` or `failed`                                                                                      |
+| `attempts`        | integer     | not null, default 0; one more each time the mail is handed out                                                               |
+| `next_attempt_at` | timestamptz | not null, default now; the lease and the backoff in one: not due again before this time                                      |
+| `sent_at`         | timestamptz | set when the provider accepted the mail                                                                                      |
+| `last_error`      | text        | at most 200 characters: the provider's status and error code, never an address                                               |
+| `created_at`      | timestamptz | not null, default now                                                                                                        |
 
 Partial indexes on `next_attempt_at` for pending mail and on `sent_at` for sent mail.
 How delivery works: [Email](../guides/email.md#mail-the-app-sends).
@@ -246,6 +247,8 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261217044756_ticket_replies.sql`                | `post_message`, and the trigger that moves a ticket up when a message arrives                                    |
 | `20261217050931_ticket_assignee.sql`               | `tickets.assignee_id` and its foreign key (generated)                                                            |
 | `20261217050943_ticket_assignment_security.sql`    | the update grant and policy, the assignee check, activity on change, unassigning a member who leaves             |
+| `20261217064441_ticket_reply_mail.sql`             | `outbound_emails.message_id` and the `ticket_reply` kind (generated)                                             |
+| `20261217064448_ticket_reply_mail_security.sql`    | the trigger that queues a reply's mail, `claim_due_emails` with the author and text of a reply                   |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.
