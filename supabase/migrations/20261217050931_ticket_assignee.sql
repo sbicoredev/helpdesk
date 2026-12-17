@@ -1,0 +1,2 @@
+ALTER TABLE "app"."tickets" ADD COLUMN "assignee_id" uuid;--> statement-breakpoint
+ALTER TABLE "app"."tickets" ADD CONSTRAINT "tickets_assignee_id_profiles_id_fk" FOREIGN KEY ("assignee_id") REFERENCES "app"."profiles"("id") ON DELETE set null ON UPDATE no action;

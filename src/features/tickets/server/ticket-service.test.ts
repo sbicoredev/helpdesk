@@ -1,15 +1,25 @@
 import type { JwtPayload } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ActionError } from "~/server/actions/action-error";
+
 const listTickets = vi.hoisted(() => vi.fn());
 const findTicket = vi.hoisted(() => vi.fn());
 const listMessages = vi.hoisted(() => vi.fn());
-vi.mock("./repository", () => ({ findTicket, listMessages, listTickets }));
+const listAssignees = vi.hoisted(() => vi.fn());
+const saveTicket = vi.hoisted(() => vi.fn());
+vi.mock("./repository", () => ({
+  findTicket,
+  listAssignees,
+  listMessages,
+  listTickets,
+  updateTicket: saveTicket,
+}));
 vi.mock("~/server/db/client", () => ({
   withRls: (_claims: unknown, run: (tx: unknown) => unknown) => run({}),
 }));
 
-const { getTicketConversation, getTicketPage } = await import(
+const { getTicketConversation, getTicketPage, updateTicket } = await import(
   "./ticket-service"
 );
 
@@ -53,17 +63,20 @@ describe("getTicketPage", () => {
 });
 
 describe("getTicketConversation", () => {
-  it("reads the ticket and its messages for the caller's company", async () => {
+  it("reads the ticket, its messages and the people it can go to, for the caller's company", async () => {
     findTicket.mockResolvedValue({ id: "ticket" });
     listMessages.mockResolvedValue([{ id: "message" }]);
+    listAssignees.mockResolvedValue([{ userId: "member", name: "Member" }]);
 
     const conversation = await getTicketConversation(claims, "org", "ticket");
 
     expect(findTicket).toHaveBeenCalledWith({}, "org", "ticket");
     expect(listMessages).toHaveBeenCalledWith({}, "org", "ticket");
+    expect(listAssignees).toHaveBeenCalledWith({}, "org");
     expect(conversation).toEqual({
       ticket: { id: "ticket" },
       messages: [{ id: "message" }],
+      assignees: [{ userId: "member", name: "Member" }],
     });
   });
 
@@ -72,5 +85,46 @@ describe("getTicketConversation", () => {
 
     expect(await getTicketConversation(claims, "org", "ticket")).toBeNull();
     expect(listMessages).not.toHaveBeenCalled();
+    expect(listAssignees).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateTicket", () => {
+  const ticketId = "7f9c24e8-3b1a-4f1e-9d6a-2c8b5e1f0a42";
+
+  it("passes the changes on without the ticket id", async () => {
+    saveTicket.mockResolvedValue(true);
+
+    await updateTicket(claims, "org", {
+      ticketId,
+      priority: "high",
+      assigneeId: null,
+    });
+
+    expect(saveTicket).toHaveBeenCalledWith({}, "org", ticketId, {
+      priority: "high",
+      assigneeId: null,
+    });
+  });
+
+  it("says so when no ticket of the company matched", async () => {
+    saveTicket.mockResolvedValue(false);
+
+    await expect(
+      updateTicket(claims, "org", { ticketId, status: "resolved" })
+    ).rejects.toThrow(new ActionError("That ticket no longer exists."));
+  });
+
+  it("explains an assignee from another company", async () => {
+    saveTicket.mockRejectedValue(
+      Object.assign(new Error("database error"), {
+        code: "23514",
+        constraint: "tickets_assignee_member",
+      })
+    );
+
+    await expect(
+      updateTicket(claims, "org", { ticketId, assigneeId: ticketId })
+    ).rejects.toThrow("That person is not in your workspace.");
   });
 });

@@ -7,6 +7,7 @@ import { Container } from "~/components/container";
 import { Button } from "~/components/ui/button";
 import { MessageComposer } from "~/features/tickets/components/message-composer";
 import { TicketConversation } from "~/features/tickets/components/ticket-conversation";
+import { TicketProperties } from "~/features/tickets/components/ticket-properties";
 import { ticketIdSchema } from "~/features/tickets/schemas";
 import { getTicketConversation } from "~/features/tickets/server/ticket-service";
 import { requireMembership } from "~/server/auth/guards";
@@ -19,7 +20,7 @@ type Props = { params: Promise<{ ticketId: string }> };
 
 export default async function TicketPage({ params }: Props) {
   const { ticketId } = await params;
-  const { claims, membership } = await requireMembership();
+  const { user, claims, membership } = await requireMembership();
   const id = ticketIdSchema.safeParse(ticketId);
   if (!id.success) {
     notFound();
@@ -45,6 +46,16 @@ export default async function TicketPage({ params }: Props) {
         All tickets
       </Button>
       <TicketConversation
+        controls={
+          <TicketProperties
+            assigneeId={conversation.ticket.assigneeId}
+            assignees={conversation.assignees}
+            currentUserId={user.id}
+            priority={conversation.ticket.priority}
+            status={conversation.ticket.status}
+            ticketId={conversation.ticket.id}
+          />
+        }
         messages={conversation.messages}
         ticket={conversation.ticket}
       />

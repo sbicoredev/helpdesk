@@ -16,6 +16,9 @@ export function toTicketError(error: unknown): ActionError | null {
   if (pg.code === "P0002") {
     return new ActionError("That ticket no longer exists.");
   }
+  if (pg.code === "23514" && pg.constraint === "tickets_assignee_member") {
+    return new ActionError("That person is not in your workspace.");
+  }
   if (pg.code === "23514" && pg.constraint === "messages_body_length") {
     return new ActionError("Write between 1 and 5000 characters.");
   }

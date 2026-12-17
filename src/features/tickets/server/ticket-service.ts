@@ -3,11 +3,18 @@ import "server-only";
 import type { JwtPayload } from "@supabase/supabase-js";
 import { sql } from "drizzle-orm";
 
+import { ActionError } from "~/server/actions/action-error";
 import { withRls } from "~/server/db/client";
 
-import type { PostMessageInput } from "../schemas";
+import type { PostMessageInput, UpdateTicketInput } from "../schemas";
 import { TICKETS_PAGE_SIZE } from "../types";
-import { findTicket, listMessages, listTickets } from "./repository";
+import {
+  findTicket,
+  listAssignees,
+  listMessages,
+  listTickets,
+  updateTicket as saveTicket,
+} from "./repository";
 import { toTicketError } from "./ticket-error";
 
 /**
@@ -32,9 +39,9 @@ export async function getTicketPage(
 }
 
 /**
- * A ticket with its whole conversation, private notes included, or null when
- * it does not exist in the caller's company. Another company's ticket looks
- * exactly like a missing one.
+ * A ticket with its whole conversation, private notes included, and the people
+ * it can be given to; or null when it does not exist in the caller's company.
+ * Another company's ticket looks exactly like a missing one.
  */
 export function getTicketConversation(
   claims: JwtPayload,
@@ -46,8 +53,11 @@ export function getTicketConversation(
     if (!ticket) {
       return null;
     }
-    const messages = await listMessages(tx, organizationId, ticketId);
-    return { ticket, messages };
+    const [messages, assignees] = await Promise.all([
+      listMessages(tx, organizationId, ticketId),
+      listAssignees(tx, organizationId),
+    ]);
+    return { ticket, messages, assignees };
   });
 }
 
@@ -68,5 +78,27 @@ export async function postMessage(
     );
   } catch (error) {
     throw toTicketError(error) ?? error;
+  }
+}
+
+/**
+ * Changes the status, priority or assignee of a ticket of the caller's company.
+ * The database refuses an assignee from another company.
+ */
+export async function updateTicket(
+  claims: JwtPayload,
+  organizationId: string,
+  { ticketId, ...changes }: UpdateTicketInput
+) {
+  let found: boolean;
+  try {
+    found = await withRls(claims, (tx) =>
+      saveTicket(tx, organizationId, ticketId, changes)
+    );
+  } catch (error) {
+    throw toTicketError(error) ?? error;
+  }
+  if (!found) {
+    throw new ActionError("That ticket no longer exists.");
   }
 }

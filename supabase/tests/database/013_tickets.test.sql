@@ -1,5 +1,7 @@
 -- Tickets and messages: staff read their own company's and nobody else's, no
--- user can write them, and the table constraints hold the data to its shape.
+-- user can create, edit or delete them here (018 covers the three columns of a
+-- ticket that staff may change), and the table constraints hold the data to its
+-- shape.
 begin;
 select plan(48);
 
@@ -99,12 +101,12 @@ select tap.as_anon();
 select throws_ok($$ select * from app.tickets $$, '42501', null, 'anon cannot read tickets');
 select throws_ok($$ select * from app.messages $$, '42501', null, 'anon cannot read messages');
 
--- Nobody writes ---------------------------------------------------------------
+-- Nobody writes what customers filed -------------------------------------------
 select tap.as_user('a0000000-0000-0000-0000-00000000000a', 'a1000000-0000-0000-0000-000000000001');
 select is(tap.violates($$ insert into app.tickets (organization_id, number, subject, requester_name, requester_email)
   values ('a0a00000-0000-0000-0000-000000000001', 3, 'Mine', 'Me', 'me@example.test') $$), '42501',
   'even the owner cannot insert a ticket');
-select is(tap.violates($$ update app.tickets set status = 'resolved' $$), '42501', '... update one');
+select is(tap.violates($$ update app.tickets set subject = 'Edited' $$), '42501', '... edit what the customer filed');
 select is(tap.violates($$ delete from app.tickets $$), '42501', '... or delete one');
 select is(tap.violates($$ insert into app.messages (ticket_id, organization_id, author_type, author_id, author_name, body)
   values ('a7000000-0000-0000-0000-000000000001', 'a0a00000-0000-0000-0000-000000000001', 'agent', 'a0000000-0000-0000-0000-00000000000a', 'Alice', 'Hi') $$), '42501',

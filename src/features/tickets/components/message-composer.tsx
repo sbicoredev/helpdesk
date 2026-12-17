@@ -32,6 +32,7 @@ import type { ComposerMode } from "../schemas";
 import { composeMessageSchema } from "../schemas";
 import type { TicketStatus } from "../types";
 import {
+  isTicketStatus,
   MESSAGE_MAX_LENGTH,
   TICKET_STATUS_LABELS,
   TICKET_STATUSES,
@@ -39,9 +40,6 @@ import {
 
 const isMode = (value: unknown): value is ComposerMode =>
   value === "reply" || value === "note";
-
-const isStatus = (value: unknown): value is TicketStatus =>
-  TICKET_STATUSES.some((status) => status === value);
 
 export const MessageComposer = ({
   ticketId,
@@ -194,7 +192,7 @@ export const MessageComposer = ({
                                 value: status,
                               }))}
                               onValueChange={(value) => {
-                                if (isStatus(value)) {
+                                if (isTicketStatus(value)) {
                                   field.handleChange(value);
                                 }
                               }}

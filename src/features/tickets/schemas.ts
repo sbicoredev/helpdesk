@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { MESSAGE_MAX_LENGTH, TICKET_STATUSES } from "./types";
+import {
+  MESSAGE_MAX_LENGTH,
+  TICKET_PRIORITIES,
+  TICKET_STATUSES,
+} from "./types";
 
 const NUL = "\0";
 
@@ -38,3 +42,23 @@ export const postMessageSchema = z
     path: ["status"],
   });
 export type PostMessageInput = z.infer<typeof postMessageSchema>;
+
+/**
+ * Any of the three, alone or together. An `assigneeId` of null takes the ticket
+ * off whoever has it; leaving it out keeps the assignee.
+ */
+export const updateTicketSchema = z
+  .object({
+    ticketId: ticketIdSchema,
+    status: z.enum(TICKET_STATUSES).optional(),
+    priority: z.enum(TICKET_PRIORITIES).optional(),
+    assigneeId: z.uuid().nullable().optional(),
+  })
+  .refine(
+    ({ status, priority, assigneeId }) =>
+      status !== undefined ||
+      priority !== undefined ||
+      assigneeId !== undefined,
+    "Nothing to change"
+  );
+export type UpdateTicketInput = z.infer<typeof updateTicketSchema>;

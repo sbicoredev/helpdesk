@@ -11,7 +11,13 @@ import {
   workspaceSlugOf,
 } from "./helpers/database";
 import { getLatestMessageFor } from "./helpers/mailpit";
-import { createUser, open, signIn, uniqueEmail } from "./helpers/users";
+import {
+  createTeammate,
+  createUser,
+  open,
+  signIn,
+  uniqueEmail,
+} from "./helpers/users";
 
 async function sendRequest(
   page: Page,
@@ -427,4 +433,86 @@ test("a reply can leave the ticket resolved", async ({ page }) => {
     [ticketId]
   );
   expect(row?.status).toBe("resolved");
+});
+
+test("an agent assigns a ticket, changes its status and priority, and takes it off again", async ({
+  page,
+}) => {
+  const owner = await createUser("assigner");
+  const slug = await workspaceSlugOf(owner);
+  await createTeammate(owner, "agent", "colleague");
+  const ticketId = await createTicket(slug, { subject: "Broken scanner" });
+
+  await signIn(page, owner);
+  await open(page, "/dashboard/tickets");
+  const listRow = page.getByRole("row", { name: /Broken scanner/u });
+  await expect(listRow).toContainText("Unassigned");
+
+  await listRow.getByRole("link", { name: "Broken scanner" }).click();
+  await expect(page.locator("#ticket-assignee")).toContainText("Unassigned");
+
+  await page.locator("#ticket-assignee").click();
+  await expect(
+    page.getByRole("option", { name: "E2E assigner (you)" })
+  ).toBeVisible();
+  await page.getByRole("option", { name: "E2E colleague" }).click();
+  await expect(page.getByText("Ticket assigned.")).toBeVisible();
+
+  await page.locator("#ticket-status").click();
+  await page.getByRole("option", { name: "Resolved" }).click();
+  await expect(page.getByText("Status updated.")).toBeVisible();
+
+  await page.locator("#ticket-priority").click();
+  await page.getByRole("option", { name: "Urgent" }).click();
+  await expect(page.getByText("Priority updated.")).toBeVisible();
+
+  const read = () =>
+    queryDb<{ status: string; priority: string; assignee: string | null }>(
+      `select t.status, t.priority, p.name as assignee
+       from app.tickets t left join app.profiles p on p.id = t.assignee_id
+       where t.id = $1`,
+      [ticketId]
+    );
+  expect(await read()).toEqual([
+    { status: "resolved", priority: "urgent", assignee: "E2E colleague" },
+  ]);
+
+  await open(page, "/dashboard/tickets");
+  await expect(
+    page.getByRole("row", { name: /Broken scanner/u })
+  ).toContainText("E2E colleague");
+
+  await open(page, `/dashboard/tickets/${ticketId}`);
+  await expect(page.locator("#ticket-assignee")).toContainText("E2E colleague");
+  await page.locator("#ticket-assignee").click();
+  await page.getByRole("option", { name: "Unassigned" }).click();
+  await expect(page.getByText("Ticket unassigned.")).toBeVisible();
+  expect(await read()).toEqual([
+    { status: "resolved", priority: "urgent", assignee: null },
+  ]);
+});
+
+test("removing a colleague takes their tickets off them", async ({ page }) => {
+  const owner = await createUser("remover");
+  const slug = await workspaceSlugOf(owner);
+  const colleague = await createTeammate(owner, "agent", "leaver");
+  const ticketId = await createTicket(slug, { subject: "Stuck login" });
+  await queryDb(
+    `update app.tickets set assignee_id = (select id from app.profiles where email = $2)
+     where id = $1`,
+    [ticketId, colleague]
+  );
+
+  await signIn(page, owner);
+  await open(page, "/dashboard/team");
+  await page.getByRole("button", { name: "Actions for E2E leaver" }).click();
+  await page.getByRole("menuitem", { name: "Remove from workspace" }).click();
+  await page.getByRole("button", { name: "Remove member" }).click();
+  await expect(page.getByText("E2E leaver was removed.")).toBeVisible();
+
+  const [row] = await queryDb<{ assignee_id: string | null }>(
+    "select assignee_id from app.tickets where id = $1",
+    [ticketId]
+  );
+  expect(row?.assignee_id).toBeNull();
 });
