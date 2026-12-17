@@ -21,6 +21,7 @@ app.invitations 1 ──< app.outbound_emails   (the mail about an invitation)
 app.tickets 1 ──< app.outbound_emails       (the confirmation of a ticket)
 app.tickets 1 ──< app.ticket_links
 app.organizations 1 ──< app.tickets 1 ──< app.messages
+app.organizations 1 ──< app.response_targets   (one row for each priority)
 ```
 
 Supabase owns `auth.users`, `auth.sessions`, `auth.identities` and
@@ -168,9 +169,39 @@ One customer request. Customers have no account, so tickets are created only by
 | `created_at`      | timestamptz | not null, default now                                                                                                                     |
 | `updated_at`      | timestamptz | not null, default now; latest activity, which the agent list sorts by. A new message, or a changed status, priority or assignee, moves it |
 
+The columns below are the ticket's clocks. Nobody writes them directly: the
+trigger `tickets_set_targets` (before insert and before an update of `status` or
+`priority`) and `messages_record_first_response` keep them in step. See
+[Response targets](#appresponse_targets) for how the targets are set.
+
+| Column                              | Type        | Notes                                                                                                                                                      |
+| ----------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `first_response_target_seconds`     | integer     | not null, greater than 0; the first-reply target of the company for this priority, copied on insert and when the priority changes                          |
+| `resolution_target_seconds`         | integer     | not null, greater than 0; the same for the resolution target                                                                                               |
+| `first_response_due_at`             | timestamptz | not null; `created_at` plus the first-reply target. The first-reply clock never pauses                                                                     |
+| `first_responded_at`                | timestamptz | the time of the first public reply by staff; null until there is one                                                                                       |
+| `resolution_due_at`                 | timestamptz | not null; `created_at` plus the resolution target plus `paused_seconds`                                                                                    |
+| `resolved_at`                       | timestamptz | set when the status becomes `resolved`, cleared when it leaves it                                                                                          |
+| `paused_since`                      | timestamptz | when the ticket last left `open`; null exactly while it is open (`tickets_pause_matches_status`). `pending` and `resolved` both pause the resolution clock |
+| `paused_seconds`                    | integer     | not null, default 0; time spent away from `open` in earlier pauses. Added when the ticket opens again                                                      |
+| `first_response_breach_notified_at` | timestamptz | set once, when staff were told the first-reply target ran out                                                                                              |
+| `resolution_breach_notified_at`     | timestamptz | set once, when staff were told the resolution target ran out                                                                                               |
+
+Because the due times are always `created_at` plus the copied target plus the
+waiting time, changing the company's targets does not move a ticket that already
+exists; changing the ticket's priority copies the numbers for the new priority
+and counts them from the time it was filed. A ticket whose first public reply
+came after `first_response_due_at`, or whose `paused_since` (while it is paused)
+or the current time (while it runs) is after `resolution_due_at`, has missed that
+target. A ticket that is resolved without a reply counts as answered when it was
+resolved.
+
 `tickets_id_organization_id_unique` exists so that messages can reference a ticket
 together with its company. Index `tickets_organization_id_updated_at_idx` on
 `(organization_id, updated_at, id)` serves the list, read backwards.
+Two partial indexes serve the scheduled job that looks for clocks still running
+past their due time: `tickets_first_response_due_idx` (unanswered tickets not yet
+announced) and `tickets_resolution_due_idx` (open tickets not yet announced).
 
 ## `app.messages`
 
@@ -191,6 +222,28 @@ company can `select`, nobody writes through a policy. Staff add messages with
 | `created_at`      | timestamptz | not null, default now                                                                                |
 
 Index `messages_ticket_id_created_at_idx` on `(ticket_id, created_at, id)`.
+
+## `app.response_targets`
+
+What a company promises for each priority, in minutes counted round the clock.
+Every company has exactly four rows, one for each priority, from the moment it
+exists: the trigger `organizations_add_response_targets` adds them with the
+defaults below, and nobody adds or removes rows. Members of the company can
+`select` their own rows.
+
+| Column                   | Type     | Notes                                                                                                                     |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `organization_id`        | uuid, PK | FK to `app.organizations.id`, cascade; with `priority` the primary key                                                    |
+| `priority`               | text, PK | `low`, `normal`, `high` or `urgent`                                                                                       |
+| `first_response_minutes` | integer  | 1 to 43200 (30 days) (`response_targets_first_response_range`)                                                            |
+| `resolution_minutes`     | integer  | 1 to 43200 (`response_targets_resolution_range`); not before the first reply (`response_targets_first_before_resolution`) |
+
+| Priority | First reply | Resolution |
+| -------- | ----------- | ---------- |
+| urgent   | 60 minutes  | 8 hours    |
+| high     | 4 hours     | 24 hours   |
+| normal   | 8 hours     | 72 hours   |
+| low      | 24 hours    | 7 days     |
 
 ## `app.ticket_links`
 
@@ -252,6 +305,8 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261217064836_customer_replies.sql`              | `post_customer_reply`, granted to `app_server`                                                                   |
 | `20261217070448_link_renewal_mail.sql`             | the `link_renewal` kind (generated)                                                                              |
 | `20261217070451_ticket_link_controls.sql`          | `revoke_ticket_links`, `get_unusable_link` and `renew_ticket_link`                                               |
+| `20261217082124_response_targets.sql`              | `response_targets` and the clock columns of `tickets` (generated, adjusted so old tickets can be filled in)      |
+| `20261217082214_response_targets_security.sql`     | default targets for each company, the clock and first-reply triggers, the backfill, RLS and read policy          |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

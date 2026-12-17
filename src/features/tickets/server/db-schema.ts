@@ -57,6 +57,47 @@ export const tickets = app.table(
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    /**
+     * What the company promised for this ticket's priority, copied when the
+     * ticket is filed and again when its priority changes. Editing the
+     * company's targets later does not rewrite tickets that already exist.
+     */
+    firstResponseTargetSeconds: integer(
+      "first_response_target_seconds"
+    ).notNull(),
+    resolutionTargetSeconds: integer("resolution_target_seconds").notNull(),
+    /** `created_at` plus the first-reply target. The clock never pauses. */
+    firstResponseDueAt: timestamp("first_response_due_at", {
+      withTimezone: true,
+    }).notNull(),
+    /** The first public reply by staff. Null until there is one. */
+    firstRespondedAt: timestamp("first_responded_at", { withTimezone: true }),
+    /**
+     * `created_at` plus the resolution target plus `paused_seconds`. While
+     * the ticket is paused it is the due time as of `paused_since`: the
+     * pause is added when the ticket opens again.
+     */
+    resolutionDueAt: timestamp("resolution_due_at", {
+      withTimezone: true,
+    }).notNull(),
+    /** Set while the ticket is resolved, cleared when it is reopened. */
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    /**
+     * When the ticket last left `open` (waiting for the customer, or
+     * resolved); null while it is open. The resolution clock only runs
+     * while the ticket is open.
+     */
+    pausedSince: timestamp("paused_since", { withTimezone: true }),
+    /** Time already spent waiting on the customer in earlier pauses. */
+    pausedSeconds: integer("paused_seconds").default(0).notNull(),
+    /** Set once when the scheduled job tells staff the target ran out. */
+    firstResponseBreachNotifiedAt: timestamp(
+      "first_response_breach_notified_at",
+      { withTimezone: true }
+    ),
+    resolutionBreachNotifiedAt: timestamp("resolution_breach_notified_at", {
+      withTimezone: true,
+    }),
   },
   (table) => [
     unique("tickets_organization_id_number_unique").on(
@@ -75,7 +116,28 @@ export const tickets = app.table(
       table.updatedAt,
       table.id
     ),
+    // The scheduled job looks for clocks that are still running past their due
+    // time; a ticket leaves each index when it is answered, paused or announced.
+    index("tickets_first_response_due_idx")
+      .on(table.firstResponseDueAt)
+      .where(
+        sql`${table.firstResponseBreachNotifiedAt} is null and ${table.firstRespondedAt} is null and ${table.resolvedAt} is null`
+      ),
+    index("tickets_resolution_due_idx")
+      .on(table.resolutionDueAt)
+      .where(
+        sql`${table.resolutionBreachNotifiedAt} is null and ${table.status} = 'open'`
+      ),
     check("tickets_number_check", sql`${table.number} > 0`),
+    check(
+      "tickets_targets_positive",
+      sql`${table.firstResponseTargetSeconds} > 0 and ${table.resolutionTargetSeconds} > 0`
+    ),
+    check("tickets_paused_seconds_check", sql`${table.pausedSeconds} >= 0`),
+    check(
+      "tickets_pause_matches_status",
+      sql`(${table.status} = 'open') = (${table.pausedSince} is null)`
+    ),
     check(
       "tickets_subject_plain",
       sql`char_length(${table.subject}) between 1 and 150 and ${table.subject} = btrim(${table.subject}) and ${table.subject} !~ '[[:cntrl:]]'`

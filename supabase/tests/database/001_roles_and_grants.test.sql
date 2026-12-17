@@ -44,7 +44,7 @@ select is(
   (select array_agg(c.relname::text order by c.relname) from pg_class c
    join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'app' and c.relkind = 'r'),
-  array['invitations', 'memberships', 'messages', 'notifications', 'organizations', 'outbound_emails', 'profiles', 'session_devices', 'ticket_links', 'tickets'],
+  array['invitations', 'memberships', 'messages', 'notifications', 'organizations', 'outbound_emails', 'profiles', 'response_targets', 'session_devices', 'ticket_links', 'tickets'],
   'schema app holds exactly the expected tables (new tables need grants and policies on purpose)');
 select is(has_schema_privilege('anon', 'app', 'USAGE'), false,
   'anon has no USAGE on schema app');
