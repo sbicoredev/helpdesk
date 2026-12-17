@@ -101,6 +101,7 @@ mechanism as `withRls`.
 | `017_ticket_replies`    | who may post and into which tickets, the author is always the caller, a reply sets the status and a note does not, refused messages change nothing, notes never reach the customer, latest activity                                 |
 | `018_ticket_assignment` | the update grant covers three columns only, the policy keeps changes inside the company, an assignee must be a member of the same company, a change is activity and a no-op is not, a member who leaves or is deleted is unassigned |
 | `019_ticket_reply_mail` | a public reply queues one mail to the ticket's address and a note, a refused reply or the customer's own message queue none, the mail is handed out with its text and a link of its own                                             |
+| `020_customer_replies`  | a reply needs a usable link and takes nothing else from the caller, the author is the requester and never a member, the ticket reopens, only the assignee is notified, refused replies change nothing                               |
 
 When a table, column grant or function changes, change the tests in the same
 pull request. `001` fails when a table appears in `app` that it does not list.

@@ -4,10 +4,13 @@ import { after } from "next/server";
 
 import { deliverDueEmails } from "~/features/email/server/deliver-due-emails";
 import { reportError } from "~/lib/error-reporter";
-import { ticketSubmissionAction } from "~/server/actions/client";
+import {
+  ticketReplyAction,
+  ticketSubmissionAction,
+} from "~/server/actions/client";
 
-import { submitTicketSchema } from "../schemas";
-import { submitTicket } from "../server/portal-service";
+import { replyToTicketSchema, submitTicketSchema } from "../schemas";
+import { replyToTicket, submitTicket } from "../server/portal-service";
 
 export const submitTicketAction = ticketSubmissionAction
   .metadata({ actionName: "submitTicketAction" })
@@ -26,4 +29,11 @@ export const submitTicketAction = ticketSubmissionAction
         reportError(error, { scope: "email-delivery" })
       )
     );
+  });
+
+export const replyToTicketAction = ticketReplyAction
+  .metadata({ actionName: "replyToTicketAction" })
+  .inputSchema(replyToTicketSchema)
+  .action(async ({ parsedInput }) => {
+    await replyToTicket(parsedInput);
   });

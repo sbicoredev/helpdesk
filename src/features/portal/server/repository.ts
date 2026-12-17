@@ -73,3 +73,16 @@ export async function findTicketThread(tokenHash: string) {
   const thread = rows[0]?.thread;
   return thread ? threadSchema.parse(thread) : null;
 }
+
+/**
+ * Adds the customer's message to the ticket behind the link. The ticket, the
+ * company and the author are the link's; the database refuses a link that is
+ * unknown, expired or revoked.
+ */
+export async function insertCustomerReply(tokenHash: string, body: string) {
+  await asServer((db) =>
+    db.execute(
+      sql`select private.post_customer_reply(decode(${tokenHash}, 'hex'), ${body})`
+    )
+  );
+}

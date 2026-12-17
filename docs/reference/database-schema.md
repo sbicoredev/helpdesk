@@ -249,6 +249,7 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261217050943_ticket_assignment_security.sql`    | the update grant and policy, the assignee check, activity on change, unassigning a member who leaves             |
 | `20261217064441_ticket_reply_mail.sql`             | `outbound_emails.message_id` and the `ticket_reply` kind (generated)                                             |
 | `20261217064448_ticket_reply_mail_security.sql`    | the trigger that queues a reply's mail, `claim_due_emails` with the author and text of a reply                   |
+| `20261217064836_customer_replies.sql`              | `post_customer_reply`, granted to `app_server`                                                                   |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

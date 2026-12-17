@@ -176,6 +176,13 @@
       "when": 1797489888773,
       "tag": "20261217064448_ticket_reply_mail_security",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797490116727,
+      "tag": "20261217064836_customer_replies",
+      "breakpoints": true
     }
   ]
 }
