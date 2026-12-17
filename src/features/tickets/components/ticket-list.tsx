@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from "~/components/ui/card";
 
+import { formatTime } from "../format-time";
 import type { TicketPriority, TicketStatus } from "../types";
 import { TICKET_PRIORITY_LABELS, TICKET_STATUS_LABELS } from "../types";
 
@@ -23,13 +24,6 @@ export type TicketRow = {
   priority: TicketPriority;
   updatedAt: Date;
 };
-
-// Fixed to UTC and labelled so: the server does not know the reader's time zone.
-const formatTime = new Intl.DateTimeFormat("en", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
 
 const pageHref = (page: number) =>
   page === 1 ? "/dashboard/tickets" : `/dashboard/tickets?page=${page}`;
@@ -108,7 +102,12 @@ export const TicketList = ({
                 <tr key={ticket.id}>
                   <td className="py-3 pe-3 tabular-nums">#{ticket.number}</td>
                   <td className="max-w-xs py-3 pe-3 font-medium break-words">
-                    {ticket.subject}
+                    <Link
+                      className="underline-offset-4 hover:underline"
+                      href={`/dashboard/tickets/${ticket.id}`}
+                    >
+                      {ticket.subject}
+                    </Link>
                   </td>
                   <td className="py-3 pe-3">
                     <div>{ticket.requesterName}</div>

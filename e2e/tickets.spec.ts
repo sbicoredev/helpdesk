@@ -1,7 +1,11 @@
+import { randomUUID } from "node:crypto";
+
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import {
+  addStaffMessage,
+  createTicket,
   createWorkspaceRow,
   queryDb,
   workspaceSlugOf,
@@ -267,4 +271,62 @@ test("the list is paged, newest activity first", async ({ page }) => {
 
   await open(page, "/dashboard/tickets?page=nonsense");
   await expect(page.getByRole("row", { name: /Ticket 30/u })).toBeVisible();
+});
+
+test("an agent opens a ticket from the list and reads the whole conversation", async ({
+  page,
+}) => {
+  const agent = await createUser("reader");
+  const slug = await workspaceSlugOf(agent);
+  const ticketId = await createTicket(slug, {
+    subject: "Printer on fire",
+    message: "It is smoking.",
+  });
+  await addStaffMessage(ticketId, { authorName: "Alice", body: "Unplug it." });
+  await addStaffMessage(ticketId, {
+    authorName: "Alice",
+    body: "Private: check the warranty",
+    isInternal: true,
+  });
+
+  await signIn(page, agent);
+  await open(page, "/dashboard/tickets");
+  await page.getByRole("link", { name: "Printer on fire" }).click();
+  await expect(page).toHaveURL(`/dashboard/tickets/${ticketId}`);
+
+  await expect(page.getByText("#1 Printer on fire")).toBeVisible();
+  const messages = page.getByRole("list", { name: "Conversation" });
+  await expect(messages.getByRole("listitem")).toHaveCount(3);
+  await expect(messages.getByRole("listitem").nth(0)).toContainText(
+    "It is smoking."
+  );
+  await expect(messages.getByRole("listitem").nth(1)).toContainText(
+    "Unplug it."
+  );
+
+  const note = messages.getByRole("listitem").filter({
+    hasText: "Private: check the warranty",
+  });
+  await expect(note).toContainText("Private note");
+  await expect(note).toContainText("Only your team can see this");
+  await expect(
+    messages.getByRole("listitem").filter({ hasText: "Unplug it." })
+  ).not.toContainText("Private note");
+});
+
+test("another company's ticket and an id that is not one show the 404 page", async ({
+  page,
+}) => {
+  const agent = await createUser("snoop");
+  const other = await createWorkspaceRow("elsewhere");
+  const foreignId = await createTicket(other.slug, {
+    subject: "Belongs to another company",
+  });
+
+  await signIn(page, agent);
+  for (const id of [foreignId, randomUUID(), "not-an-id"]) {
+    await open(page, `/dashboard/tickets/${id}`);
+    await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+    await expect(page.getByText("Belongs to another company")).toHaveCount(0);
+  }
 });

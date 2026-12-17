@@ -1,0 +1,52 @@
+import { ArrowLeftIcon } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { Container } from "~/components/container";
+import { Button } from "~/components/ui/button";
+import { TicketConversation } from "~/features/tickets/components/ticket-conversation";
+import { ticketIdSchema } from "~/features/tickets/schemas";
+import { getTicketConversation } from "~/features/tickets/server/ticket-service";
+import { requireMembership } from "~/server/auth/guards";
+
+export const metadata: Metadata = {
+  title: "Ticket",
+};
+
+type Props = { params: Promise<{ ticketId: string }> };
+
+export default async function TicketPage({ params }: Props) {
+  const { ticketId } = await params;
+  const { claims, membership } = await requireMembership();
+  const id = ticketIdSchema.safeParse(ticketId);
+  if (!id.success) {
+    notFound();
+  }
+  const conversation = await getTicketConversation(
+    claims,
+    membership.organizationId,
+    id.data
+  );
+  if (!conversation) {
+    notFound();
+  }
+
+  return (
+    <Container className="space-y-4" variant="narrow">
+      <Button
+        nativeButton={false}
+        render={<Link href="/dashboard/tickets" />}
+        size="sm"
+        variant="ghost"
+      >
+        <ArrowLeftIcon data-icon="inline-start" />
+        All tickets
+      </Button>
+      <TicketConversation
+        messages={conversation.messages}
+        ticket={conversation.ticket}
+      />
+    </Container>
+  );
+}
