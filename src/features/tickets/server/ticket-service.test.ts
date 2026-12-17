@@ -8,7 +8,9 @@ const findTicket = vi.hoisted(() => vi.fn());
 const listMessages = vi.hoisted(() => vi.fn());
 const listAssignees = vi.hoisted(() => vi.fn());
 const saveTicket = vi.hoisted(() => vi.fn());
+const countQueue = vi.hoisted(() => vi.fn());
 vi.mock("./repository", () => ({
+  countQueue,
   findTicket,
   listAssignees,
   listMessages,
@@ -19,9 +21,8 @@ vi.mock("~/server/db/client", () => ({
   withRls: (_claims: unknown, run: (tx: unknown) => unknown) => run({}),
 }));
 
-const { getTicketConversation, getTicketPage, updateTicket } = await import(
-  "./ticket-service"
-);
+const { getQueueCounts, getTicketConversation, getTicketPage, updateTicket } =
+  await import("./ticket-service");
 
 const claims = { sub: "user-id" } as JwtPayload;
 const rows = (n: number) =>
@@ -35,18 +36,33 @@ describe("getTicketPage", () => {
   it("asks for one row more than a page and starts after the earlier pages", async () => {
     listTickets.mockResolvedValue([]);
 
-    await getTicketPage(claims, "org", 3);
+    await getTicketPage(claims, "org", 3, {});
 
     expect(listTickets).toHaveBeenCalledWith({}, "org", {
       limit: 26,
       offset: 50,
+      filters: {},
+      userId: "user-id",
+    });
+  });
+
+  it('passes the filters on, with the signed-in user for "mine"', async () => {
+    listTickets.mockResolvedValue([]);
+
+    await getTicketPage(claims, "org", 1, { status: "open", assignee: "me" });
+
+    expect(listTickets).toHaveBeenCalledWith({}, "org", {
+      limit: 26,
+      offset: 0,
+      filters: { status: "open", assignee: "me" },
+      userId: "user-id",
     });
   });
 
   it("says there is an older page when the extra row comes back, and does not show it", async () => {
     listTickets.mockResolvedValue(rows(26));
 
-    const page = await getTicketPage(claims, "org", 1);
+    const page = await getTicketPage(claims, "org", 1, {});
 
     expect(page.tickets).toHaveLength(25);
     expect(page.hasOlder).toBe(true);
@@ -55,10 +71,23 @@ describe("getTicketPage", () => {
   it("is the last page when the extra row is missing", async () => {
     listTickets.mockResolvedValue(rows(25));
 
-    const page = await getTicketPage(claims, "org", 2);
+    const page = await getTicketPage(claims, "org", 2, {});
 
     expect(page.tickets).toHaveLength(25);
     expect(page.hasOlder).toBe(false);
+  });
+});
+
+describe("getQueueCounts", () => {
+  it("reads the counts of the caller's company", async () => {
+    countQueue.mockResolvedValue({ open: 4, pending: 2, unassigned: 3 });
+
+    expect(await getQueueCounts(claims, "org")).toEqual({
+      open: 4,
+      pending: 2,
+      unassigned: 3,
+    });
+    expect(countQueue).toHaveBeenCalledWith({}, "org");
   });
 });
 

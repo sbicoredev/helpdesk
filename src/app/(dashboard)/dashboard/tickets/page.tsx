@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 
 import { Container } from "~/components/container";
+import { TicketFilterBar } from "~/features/tickets/components/ticket-filter-bar";
 import { TicketList } from "~/features/tickets/components/ticket-list";
 import { parsePageNumber } from "~/features/tickets/page-number";
 import { getTicketPage } from "~/features/tickets/server/ticket-service";
+import { parseTicketFilters } from "~/features/tickets/ticket-filters";
 import { publicPageUrl } from "~/features/workspaces/public-page-url";
 import { requireMembership } from "~/server/auth/guards";
 
@@ -11,15 +13,21 @@ export const metadata: Metadata = {
   title: "Tickets",
 };
 
-type Props = { searchParams: Promise<{ page?: string | string[] }> };
+type Param = string | string[] | undefined;
+type Props = {
+  searchParams: Promise<{ page?: Param; status?: Param; assignee?: Param }>;
+};
 
 export default async function TicketsPage({ searchParams }: Props) {
-  const page = parsePageNumber((await searchParams).page);
+  const params = await searchParams;
+  const page = parsePageNumber(params.page);
+  const filters = parseTicketFilters(params);
   const { claims, membership } = await requireMembership();
   const { tickets, hasOlder } = await getTicketPage(
     claims,
     membership.organizationId,
-    page
+    page,
+    filters
   );
 
   return (
@@ -31,7 +39,9 @@ export default async function TicketsPage({ searchParams }: Props) {
           recently active first.
         </p>
       </div>
+      <TicketFilterBar filters={filters} />
       <TicketList
+        filters={filters}
         hasOlder={hasOlder}
         page={page}
         publicPageUrl={publicPageUrl(membership.organizationSlug)}

@@ -145,6 +145,15 @@ company; its own `organization_id` filter is a second guard. It orders by
 `updated_at desc, id desc`, which the `(organization_id, updated_at, id)` index
 serves read backwards with no sort (checked in `016_ticket_list`).
 
+The list can be narrowed by status and by assignee ("mine" is the caller's id,
+which comes from the session and never from the address). "Unassigned" is one
+definition in the repository, `assignee_id is null and status <> 'resolved'`: a
+resolved ticket nobody has is finished, not waiting for someone. The list filter
+and the dashboard count use that same predicate, so the number on the dashboard
+is always the number of rows behind its link. The counts come from one
+`count(*) filter (...)` query under `withRls`, so they too cover only the
+caller's company.
+
 ### How staff write into a conversation
 
 `post_message(ticket, body, internal, status)` is granted to `authenticated` and

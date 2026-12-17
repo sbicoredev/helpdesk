@@ -516,3 +516,138 @@ test("removing a colleague takes their tickets off them", async ({ page }) => {
   );
   expect(row?.assignee_id).toBeNull();
 });
+
+test("the list filters by status and assignee, and the dashboard counts match", async ({
+  page,
+}) => {
+  const owner = await createUser("filterer");
+  const slug = await workspaceSlugOf(owner);
+  const colleague = await createTeammate(owner, "agent", "other-agent");
+  const other = await createWorkspaceRow("filter-other");
+  await createTicket(other.slug, { subject: "Belongs to another company" });
+
+  const subjects = [
+    "Mine and open",
+    "Theirs and open",
+    "Free and open",
+    "Free and pending",
+    "Free and resolved",
+    "Mine and pending",
+  ];
+  const ids: Record<string, string> = {};
+  for (const subject of subjects) {
+    ids[subject] = await createTicket(slug, { subject });
+  }
+  const assign = (subject: string, email: string) =>
+    queryDb(
+      `update app.tickets set assignee_id = (select id from app.profiles where email = $2)
+       where id = $1`,
+      [ids[subject], email]
+    );
+  const setStatus = (subject: string, status: string) =>
+    queryDb("update app.tickets set status = $2 where id = $1", [
+      ids[subject],
+      status,
+    ]);
+  await assign("Mine and open", owner);
+  await assign("Mine and pending", owner);
+  await assign("Theirs and open", colleague);
+  await setStatus("Free and pending", "pending");
+  await setStatus("Mine and pending", "pending");
+  await setStatus("Free and resolved", "resolved");
+
+  const showing = async (...shown: string[]) => {
+    for (const subject of subjects) {
+      await expect(
+        page.getByRole("link", { name: subject, exact: true })
+      ).toHaveCount(shown.includes(subject) ? 1 : 0);
+    }
+    await expect(page.getByText("Belongs to another company")).toHaveCount(0);
+  };
+  const filters = page.getByRole("navigation", { name: "Filter tickets" });
+
+  await signIn(page, owner);
+
+  await open(page, "/dashboard");
+  const queue = page.getByRole("list", { name: "Ticket queue" });
+  await expect(queue.getByRole("link", { name: /^Open/u })).toHaveText(
+    /Open\s*3/u
+  );
+  await expect(
+    queue.getByRole("link", { name: /^Waiting for reply/u })
+  ).toHaveText(/Waiting for reply\s*2/u);
+  // A resolved ticket nobody has is done, so it is not waiting to be taken.
+  await expect(queue.getByRole("link", { name: /^Unassigned/u })).toHaveText(
+    /Unassigned\s*2/u
+  );
+
+  await queue.getByRole("link", { name: /^Open/u }).click();
+  await expect(page).toHaveURL("/dashboard/tickets?status=open");
+  await expect(
+    filters.getByRole("link", { name: "Open", exact: true })
+  ).toHaveAttribute("aria-current", "true");
+  await showing("Mine and open", "Theirs and open", "Free and open");
+
+  await filters.getByRole("link", { name: "Mine", exact: true }).click();
+  await expect(page).toHaveURL("/dashboard/tickets?status=open&assignee=me");
+  await showing("Mine and open");
+
+  await filters.getByRole("link", { name: "Unassigned", exact: true }).click();
+  await expect(page).toHaveURL(
+    "/dashboard/tickets?status=open&assignee=unassigned"
+  );
+  await showing("Free and open");
+
+  await filters.getByRole("link", { name: "Resolved", exact: true }).click();
+  await expect(page.getByText("No ticket matches these filters")).toBeVisible();
+  await showing();
+
+  await filters.getByRole("link", { name: "Any status", exact: true }).click();
+  await expect(page).toHaveURL("/dashboard/tickets?assignee=unassigned");
+  await showing("Free and open", "Free and pending");
+
+  await filters.getByRole("link", { name: "Resolved", exact: true }).click();
+  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL("/dashboard/tickets");
+  await showing(...subjects);
+
+  await open(page, "/dashboard");
+  await queue.getByRole("link", { name: /^Unassigned/u }).click();
+  await expect(page).toHaveURL("/dashboard/tickets?assignee=unassigned");
+  await showing("Free and open", "Free and pending");
+
+  await open(page, "/dashboard/tickets?status=bogus&assignee=everyone");
+  await showing(...subjects);
+});
+
+test("paging keeps the filters", async ({ page }) => {
+  const agent = await createUser("filter-pager");
+  const slug = await workspaceSlugOf(agent);
+  await queryDb(
+    `insert into app.tickets (organization_id, number, subject, requester_name, requester_email, status, updated_at)
+     select o.id, i, 'Ticket ' || i, 'Pat', 'pat' || i || '@example.test',
+            case when i <= 28 then 'pending' else 'open' end,
+            now() - make_interval(mins => 100 - i)
+     from app.organizations o, generate_series(1, 30) i where o.slug = $1`,
+    [slug]
+  );
+
+  await signIn(page, agent);
+  await open(page, "/dashboard/tickets?status=pending");
+  await expect(page.getByRole("row", { name: /Ticket 28\b/u })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Ticket 29\b/u })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Older" })).toHaveAttribute(
+    "href",
+    "/dashboard/tickets?status=pending&page=2"
+  );
+
+  await page.getByRole("link", { name: "Older" }).click();
+  await expect(page).toHaveURL("/dashboard/tickets?status=pending&page=2");
+  await expect(page.getByRole("row", { name: /Ticket 3\b/u })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Ticket 1\b/u })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Ticket 30\b/u })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Newer" })).toHaveAttribute(
+    "href",
+    "/dashboard/tickets?status=pending"
+  );
+});

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Container } from "~/components/container";
-import { Button } from "~/components/ui/button";
+import { buttonVariants } from "~/components/ui/button";
 import { MessageComposer } from "~/features/tickets/components/message-composer";
 import { TicketConversation } from "~/features/tickets/components/ticket-conversation";
 import { TicketProperties } from "~/features/tickets/components/ticket-properties";
@@ -36,15 +36,13 @@ export default async function TicketPage({ params }: Props) {
 
   return (
     <Container className="space-y-4" variant="narrow">
-      <Button
-        nativeButton={false}
-        render={<Link href="/dashboard/tickets" />}
-        size="sm"
-        variant="ghost"
+      <Link
+        className={buttonVariants({ size: "sm", variant: "ghost" })}
+        href="/dashboard/tickets"
       >
         <ArrowLeftIcon data-icon="inline-start" />
         All tickets
-      </Button>
+      </Link>
       <TicketConversation
         controls={
           <TicketProperties

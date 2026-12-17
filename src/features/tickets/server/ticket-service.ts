@@ -7,8 +7,10 @@ import { ActionError } from "~/server/actions/action-error";
 import { withRls } from "~/server/db/client";
 
 import type { PostMessageInput, UpdateTicketInput } from "../schemas";
+import type { TicketFilters } from "../ticket-filters";
 import { TICKETS_PAGE_SIZE } from "../types";
 import {
+  countQueue,
   findTicket,
   listAssignees,
   listMessages,
@@ -18,24 +20,33 @@ import {
 import { toTicketError } from "./ticket-error";
 
 /**
- * One page of the company's tickets. It reads one row more than it shows: that
+ * One page of the company's tickets, narrowed by the filters; "mine" is the
+ * signed-in user's. It reads one row more than it shows: that
  * row only says there is an older page, so no count of the whole table is needed.
  */
 export async function getTicketPage(
   claims: JwtPayload,
   organizationId: string,
-  page: number
+  page: number,
+  filters: TicketFilters
 ) {
   const rows = await withRls(claims, (tx) =>
     listTickets(tx, organizationId, {
       limit: TICKETS_PAGE_SIZE + 1,
       offset: (page - 1) * TICKETS_PAGE_SIZE,
+      filters,
+      userId: claims.sub,
     })
   );
   return {
     tickets: rows.slice(0, TICKETS_PAGE_SIZE),
     hasOlder: rows.length > TICKETS_PAGE_SIZE,
   };
+}
+
+/** The numbers on the dashboard: each is also what its filtered list shows. */
+export function getQueueCounts(claims: JwtPayload, organizationId: string) {
+  return withRls(claims, (tx) => countQueue(tx, organizationId));
 }
 
 /**
