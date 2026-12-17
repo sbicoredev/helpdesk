@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MESSAGE_MAX_LENGTH } from "~/features/tickets/types";
 import { emailValidator } from "~/lib/validators/common";
 
 const CONTROL_PATTERN = /\p{Cc}/u;
@@ -8,7 +9,6 @@ const NUL = "\0";
 export const NAME_MAX_LENGTH = 100;
 export const EMAIL_MAX_LENGTH = 254;
 export const SUBJECT_MAX_LENGTH = 150;
-export const MESSAGE_MAX_LENGTH = 5000;
 
 // These mirror the constraints on app.tickets and app.messages, which are what
 // actually hold: a request that skips this form still cannot store more.

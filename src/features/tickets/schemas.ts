@@ -1,3 +1,40 @@
 import { z } from "zod";
 
+import { MESSAGE_MAX_LENGTH, TICKET_STATUSES } from "./types";
+
+const NUL = "\0";
+
 export const ticketIdSchema = z.uuid();
+
+// These mirror messages_body_length, which is what actually holds.
+export const messageBodySchema = z
+  .string()
+  .trim()
+  .min(1, "Write something first")
+  .max(MESSAGE_MAX_LENGTH, `Use at most ${MESSAGE_MAX_LENGTH} characters`)
+  .refine((body) => !body.includes(NUL), "Leave out null characters");
+
+/** What the composer checks before it sends anything: its own three fields. */
+export const composeMessageSchema = z.object({
+  mode: z.enum(["reply", "note"]),
+  body: messageBodySchema,
+  status: z.enum(TICKET_STATUSES),
+});
+export type ComposerMode = z.infer<typeof composeMessageSchema>["mode"];
+
+/**
+ * A reply goes to the customer and may set the status the ticket is left in. A
+ * private note does not touch the status, so naming one is a mistake.
+ */
+export const postMessageSchema = z
+  .object({
+    ticketId: ticketIdSchema,
+    body: messageBodySchema,
+    isInternal: z.boolean(),
+    status: z.enum(TICKET_STATUSES).optional(),
+  })
+  .refine((message) => !(message.isInternal && message.status), {
+    message: "A private note does not change the status",
+    path: ["status"],
+  });
+export type PostMessageInput = z.infer<typeof postMessageSchema>;
