@@ -410,6 +410,17 @@ test("an agent replies, picks the status, and the customer sees the reply but no
   await expect(
     customerPage.getByText("Private: check the warranty")
   ).toHaveCount(0);
+
+  // The reply also arrives by mail, with a link of its own; the note does not.
+  const replyMail = await getLatestMessageFor(
+    customerEmail,
+    "replied to your request"
+  );
+  expect(replyMail.Text).toContain("Please unplug it.");
+  expect(replyMail.Text).not.toContain("Private: check the warranty");
+  const replyLink = replyMail.Text.match(/https?:\/\/\S+\/ticket\/\S+/u)?.[0];
+  expect(replyLink).toBeTruthy();
+  expect(replyLink).not.toBe(`${new URL(replyLink as string).origin}${link}`);
   await customer.close();
 });
 

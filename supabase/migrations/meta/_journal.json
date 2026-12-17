@@ -162,6 +162,20 @@
       "when": 1797484183735,
       "tag": "20261217050943_ticket_assignment_security",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797489881229,
+      "tag": "20261217064441_ticket_reply_mail",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797489888773,
+      "tag": "20261217064448_ticket_reply_mail_security",
+      "breakpoints": true
     }
   ]
 }

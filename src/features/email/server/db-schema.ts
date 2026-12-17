@@ -9,7 +9,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { app } from "~/features/auth/server/db-schema";
-import { tickets } from "~/features/tickets/server/db-schema";
+import { messages, tickets } from "~/features/tickets/server/db-schema";
 import {
   invitations,
   organizations,
@@ -35,8 +35,12 @@ export const outboundEmails = app.table(
     invitationId: uuid("invitation_id").references(() => invitations.id, {
       onDelete: "cascade",
     }),
-    /** What a `ticket_confirmation` mail is about. */
+    /** What a ticket mail is about. */
     ticketId: uuid("ticket_id").references(() => tickets.id, {
+      onDelete: "cascade",
+    }),
+    /** The reply a `ticket_reply` mail carries. */
+    messageId: uuid("message_id").references(() => messages.id, {
       onDelete: "cascade",
     }),
     recipient: text("recipient").notNull(),
@@ -58,6 +62,7 @@ export const outboundEmails = app.table(
     index("outbound_emails_organization_id_idx").on(table.organizationId),
     index("outbound_emails_invitation_id_idx").on(table.invitationId),
     index("outbound_emails_ticket_id_idx").on(table.ticketId),
+    index("outbound_emails_message_id_idx").on(table.messageId),
     index("outbound_emails_recipient_idx").on(table.recipient, table.createdAt),
     index("outbound_emails_due_idx")
       .on(table.nextAttemptAt)
@@ -67,11 +72,15 @@ export const outboundEmails = app.table(
       .where(sql`${table.status} = 'sent'`),
     check(
       "outbound_emails_kind_check",
-      sql`${table.kind} in ('invitation', 'ticket_confirmation')`
+      sql`${table.kind} in ('invitation', 'ticket_confirmation', 'ticket_reply')`
     ),
     check(
       "outbound_emails_ticket_check",
-      sql`${table.kind} <> 'ticket_confirmation' or ${table.ticketId} is not null`
+      sql`${table.kind} = 'invitation' or ${table.ticketId} is not null`
+    ),
+    check(
+      "outbound_emails_message_check",
+      sql`${table.kind} <> 'ticket_reply' or ${table.messageId} is not null`
     ),
     check(
       "outbound_emails_status_check",

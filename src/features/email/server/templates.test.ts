@@ -63,4 +63,46 @@ describe("renderEmail", () => {
       expect(renderEmail(confirmation).text).not.toMatch(MARKUP);
     });
   });
+
+  describe("ticket reply", () => {
+    const reply = {
+      id: "5e2f8b61-6a0d-4f0e-9a52-1c7d3b8e4f20",
+      kind: "ticket_reply" as const,
+      recipient: "pat@example.test",
+      attempts: 1,
+      organizationName: "Acme Support",
+      ticketNumber: 42,
+      linkToken: "Ab3_-Zq9Ab3_-Zq9Ab3_-Zq9Ab3_-Zq9Ab3_-Zq9Ab3",
+      authorName: "Bob",
+      body: "Please unplug it.\n\nThen wait a minute.",
+    };
+
+    it("names the company and the ticket number", () => {
+      const rendered = renderEmail(reply);
+      expect(rendered.to).toBe("pat@example.test");
+      expect(rendered.subject).toBe(
+        "Acme Support replied to your request (#42)"
+      );
+    });
+
+    it("carries the author and the whole reply, line breaks included", () => {
+      const { text } = renderEmail(reply);
+      expect(text).toContain("Bob from Acme Support replied");
+      expect(text).toContain("Please unplug it.\n\nThen wait a minute.");
+    });
+
+    it("links to the private ticket page with the token and nothing else", () => {
+      const { text } = renderEmail(reply);
+      expect(text).toContain(`http://localhost:3000/ticket/${reply.linkToken}`);
+      expect(text.match(/https?:\/\/\S+/gu)).toHaveLength(1);
+    });
+
+    it("keeps the subject free of what the reply says", () => {
+      expect(renderEmail(reply).subject).not.toContain("unplug");
+    });
+
+    it("is plain text with no markup added", () => {
+      expect(renderEmail(reply).text).not.toMatch(MARKUP);
+    });
+  });
 });
