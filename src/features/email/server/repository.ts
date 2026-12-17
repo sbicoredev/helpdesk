@@ -33,6 +33,7 @@ type ClaimedTicketMail = ClaimedBase & {
 export type ClaimedEmail =
   | (ClaimedBase & { kind: "invitation" })
   | (ClaimedTicketMail & { kind: "ticket_confirmation" })
+  | (ClaimedTicketMail & { kind: "link_renewal" })
   | (ClaimedTicketMail & {
       kind: "ticket_reply";
       authorName: string;
@@ -74,7 +75,10 @@ export async function claimDueEmails(limit: number): Promise<ClaimedEmail[]> {
       ticketNumber: parsed.ticket_number,
       linkToken: parsed.link_token,
     };
-    if (parsed.kind === "ticket_confirmation") {
+    if (
+      parsed.kind === "ticket_confirmation" ||
+      parsed.kind === "link_renewal"
+    ) {
       return { ...ticketMail, kind: parsed.kind };
     }
     if (parsed.author_name === null || parsed.message_body === null) {

@@ -252,7 +252,8 @@ The link is the customer's credential. The token is 32 bytes from `pgcrypto`,
 written as 43 URL-safe characters. `ticket_links` stores only its SHA-256, so a
 copy of the database cannot be used to open a ticket, and the table has row level
 security with no policy and no grant, even for `app_server`. A link lasts 30 days
-and can be revoked (`revoked_at`); nothing revokes one yet.
+and can be revoked (`revoked_at`), which a member does for a whole ticket at
+once (see [Revoking and renewing links](#revoking-and-renewing-links)).
 
 Only `claim_due_emails` can make a link (`issue_ticket_link` has no grant), so the
 server cannot mint links for tickets of its own choosing. The token is made at the
@@ -287,6 +288,34 @@ The server limits replies per IP address and per link (see
 [Rate limiting](rate-limiting.md)), because the database cannot tell a customer
 from someone who found the link.
 
+### Revoking and renewing links
+
+`revoke_ticket_links(ticket)` is called by a signed-in member, whatever their
+role, because it only closes doors. Like `post_message` it checks the caller
+itself: `42501` for someone without a company or with a dead session, `P0002` for
+a ticket that is unknown or belongs to another company. It sets `revoked_at` on
+every link of the ticket that is not revoked yet; a link revoked earlier keeps
+its time, and expired links are revoked too.
+
+A visitor with a link that has expired or was revoked would otherwise be stuck
+on a 404. `get_unusable_link(hash)` tells the page that the link did exist, by
+returning the company's name and nothing else (no subject, number or address); a
+link that works, or that nobody made, gives null and the page is a 404.
+`renew_ticket_link(hash)` then queues a `link_renewal` mail. It works only for a
+link that no longer works and takes nothing else: the mail goes to the address
+the ticket already has, so the visitor cannot choose where it goes. A link that
+works, or an unknown one, raises `P0002`, which the server answers like a success
+so that asking cannot tell them apart. It refuses a fourth renewal for one ticket
+within an hour (`54000`, constraint `ticket_link_renewal_limit`), checked before
+anything is stored and under an advisory lock on the ticket so two requests at
+once cannot both pass.
+
+Two consequences are deliberate. A revoked link can be renewed: revoking closes
+the links that exist, it does not cut the customer off, and the new link goes
+only to the ticket's own address. And a reply or renewal mail that is still
+waiting when the links are revoked gets a fresh link when it is handed out,
+because the link is made at that moment; revoking does not cancel mail.
+
 ## The private functions
 
 | Function                                                 | Callable by            | Purpose                                                                          |
@@ -308,6 +337,9 @@ from someone who found the link.
 | `submit_ticket(text, text, text, text, text)`            | `app_server` only      | Numbers and stores a customer's ticket and first message, and queues its mail    |
 | `get_ticket_thread(bytea)`                               | `app_server` only      | The public conversation behind a ticket link, or null                            |
 | `post_customer_reply(bytea, text)`                       | `app_server` only      | A customer's reply through a ticket link; reopens the ticket, tells the assignee |
+| `get_unusable_link(bytea)`                               | `app_server` only      | The company's name for a link that expired or was revoked, else null             |
+| `renew_ticket_link(bytea)`                               | `app_server` only      | Queues a new link to the ticket's own address for a link that no longer works    |
+| `revoke_ticket_links(uuid)`                              | authenticated          | Revokes every link of a ticket of the caller's company                           |
 | `post_message(uuid, text, boolean, text)`                | authenticated          | A reply or private note as the caller, in a ticket of their company              |
 | `queue_reply_email()`                                    | trigger only           | Queues the customer's mail for a public reply by staff                           |
 | `touch_ticket_on_message()`                              | trigger only           | Moves a ticket up the agent list when a message arrives                          |

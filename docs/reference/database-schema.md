@@ -133,7 +133,7 @@ server reaches it only through `private.claim_due_emails`, `mark_email_sent` and
 | ----------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `id`              | uuid, PK    | default `gen_random_uuid()`                                                                                                  |
 | `organization_id` | uuid        | not null, FK to `app.organizations.id`, cascade; indexed                                                                     |
-| `kind`            | text        | `invitation`, `ticket_confirmation` or `ticket_reply` (`outbound_emails_kind_check`)                                         |
+| `kind`            | text        | `invitation`, `ticket_confirmation`, `ticket_reply` or `link_renewal` (`outbound_emails_kind_check`)                         |
 | `invitation_id`   | uuid        | FK to `app.invitations.id`, cascade; what an `invitation` mail is about                                                      |
 | `ticket_id`       | uuid        | FK to `app.tickets.id`, cascade; required for every kind but `invitation` (`outbound_emails_ticket_check`)                   |
 | `message_id`      | uuid        | FK to `app.messages.id`, cascade; the reply a `ticket_reply` mail carries, required for it (`outbound_emails_message_check`) |
@@ -250,6 +250,8 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261217064441_ticket_reply_mail.sql`             | `outbound_emails.message_id` and the `ticket_reply` kind (generated)                                             |
 | `20261217064448_ticket_reply_mail_security.sql`    | the trigger that queues a reply's mail, `claim_due_emails` with the author and text of a reply                   |
 | `20261217064836_customer_replies.sql`              | `post_customer_reply`, granted to `app_server`                                                                   |
+| `20261217070448_link_renewal_mail.sql`             | the `link_renewal` kind (generated)                                                                              |
+| `20261217070451_ticket_link_controls.sql`          | `revoke_ticket_links`, `get_unusable_link` and `renew_ticket_link`                                               |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

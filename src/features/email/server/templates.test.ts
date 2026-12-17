@@ -117,4 +117,40 @@ describe("renderEmail", () => {
       expect(renderEmail(reply).text).not.toMatch(MARKUP);
     });
   });
+
+  describe("link renewal", () => {
+    const renewal = {
+      id: "7c1d9e34-2b5a-4d7e-8c13-0f6a9b2d4e51",
+      kind: "link_renewal" as const,
+      recipient: "pat@example.test",
+      attempts: 1,
+      organizationName: "Acme Support",
+      ticketNumber: 42,
+      linkToken: "Ab3_-Zq9Ab3_-Zq9Ab3_-Zq9Ab3_-Zq9Ab3_-Zq9Ab3",
+    };
+
+    it("names the company and the ticket number", () => {
+      const rendered = renderEmail(renewal);
+      expect(rendered.to).toBe("pat@example.test");
+      expect(rendered.subject).toBe(
+        "Your new link to request #42 at Acme Support"
+      );
+    });
+
+    it("links to the private ticket page with the token and nothing else", () => {
+      const { text } = renderEmail(renewal);
+      expect(text).toContain(
+        `http://localhost:3000/ticket/${renewal.linkToken}`
+      );
+      expect(text.match(/https?:\/\/\S+/gu)).toHaveLength(1);
+    });
+
+    it("says what to do if the customer did not ask", () => {
+      expect(renderEmail(renewal).text).toContain("If you did not ask for it");
+    });
+
+    it("is plain text with no markup", () => {
+      expect(renderEmail(renewal).text).not.toMatch(MARKUP);
+    });
+  });
 });

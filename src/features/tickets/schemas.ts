@@ -10,6 +10,9 @@ const NUL = "\0";
 
 export const ticketIdSchema = z.uuid();
 
+export const revokeTicketLinksSchema = z.object({ ticketId: ticketIdSchema });
+export type RevokeTicketLinksInput = z.infer<typeof revokeTicketLinksSchema>;
+
 // These mirror messages_body_length, which is what actually holds.
 export const messageBodySchema = z
   .string()

@@ -62,3 +62,7 @@ export const replyToTicketSchema = z.object({
   body: messageBodySchema,
 });
 export type ReplyToTicketInput = z.infer<typeof replyToTicketSchema>;
+
+/** Asking for a new link: the old one is all that is needed, and all that is taken. */
+export const renewTicketLinkSchema = z.object({ token: z.string().max(100) });
+export type RenewTicketLinkInput = z.infer<typeof renewTicketLinkSchema>;

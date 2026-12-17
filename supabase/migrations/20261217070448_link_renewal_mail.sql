@@ -1,0 +1,2 @@
+ALTER TABLE "app"."outbound_emails" DROP CONSTRAINT "outbound_emails_kind_check";--> statement-breakpoint
+ALTER TABLE "app"."outbound_emails" ADD CONSTRAINT "outbound_emails_kind_check" CHECK ("app"."outbound_emails"."kind" in ('invitation', 'ticket_confirmation', 'ticket_reply', 'link_renewal'));

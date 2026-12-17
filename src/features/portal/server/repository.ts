@@ -86,3 +86,31 @@ export async function insertCustomerReply(tokenHash: string, body: string) {
     )
   );
 }
+
+/**
+ * The company behind a link that did exist but has expired or was revoked, or
+ * null for a link that works or that nobody made. It reveals the company name
+ * and nothing else about the ticket.
+ */
+export async function findUnusableLinkCompany(tokenHash: string) {
+  const { rows } = await asServer((db) =>
+    db.execute(
+      sql`select private.get_unusable_link(decode(${tokenHash}, 'hex')) as company`
+    )
+  );
+  const company = rows[0]?.company;
+  return typeof company === "string" ? company : null;
+}
+
+/**
+ * Queues a mail with a new link to the address the ticket already has. The
+ * database refuses a link that still works or is unknown, and a fourth request
+ * in an hour.
+ */
+export async function insertLinkRenewal(tokenHash: string) {
+  await asServer((db) =>
+    db.execute(
+      sql`select private.renew_ticket_link(decode(${tokenHash}, 'hex'))`
+    )
+  );
+}

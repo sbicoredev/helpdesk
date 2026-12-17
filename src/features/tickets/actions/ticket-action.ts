@@ -7,8 +7,16 @@ import { deliverDueEmails } from "~/features/email/server/deliver-due-emails";
 import { reportError } from "~/lib/error-reporter";
 import { memberAction } from "~/server/actions/client";
 
-import { postMessageSchema, updateTicketSchema } from "../schemas";
-import { postMessage, updateTicket } from "../server/ticket-service";
+import {
+  postMessageSchema,
+  revokeTicketLinksSchema,
+  updateTicketSchema,
+} from "../schemas";
+import {
+  postMessage,
+  revokeTicketLinks,
+  updateTicket,
+} from "../server/ticket-service";
 
 export const postMessageAction = memberAction
   .metadata({ actionName: "postMessageAction" })
@@ -34,4 +42,11 @@ export const updateTicketAction = memberAction
   .action(async ({ parsedInput, ctx }) => {
     await updateTicket(ctx.claims, ctx.organizationId, parsedInput);
     revalidatePath("/dashboard", "layout");
+  });
+
+export const revokeTicketLinksAction = memberAction
+  .metadata({ actionName: "revokeTicketLinksAction" })
+  .inputSchema(revokeTicketLinksSchema)
+  .action(async ({ parsedInput, ctx }) => {
+    await revokeTicketLinks(ctx.claims, parsedInput);
   });

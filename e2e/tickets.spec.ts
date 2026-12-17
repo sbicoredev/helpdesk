@@ -124,8 +124,12 @@ test("the emailed link opens the thread without the company's private notes", as
 });
 
 /** Files a request through the public form and returns the path of its mailed link. */
-async function requestThroughForm(page: Page, slug: string, subject: string) {
-  const email = uniqueEmail("customer");
+async function requestThroughForm(
+  page: Page,
+  slug: string,
+  subject: string,
+  email = uniqueEmail("customer")
+) {
   await open(page, `/support/${slug}`);
   await sendRequest(page, {
     name: "Pat Customer",
@@ -257,7 +261,9 @@ test("a reply sent after the link was revoked is refused and stores nothing", as
   expect(count?.n).toBe("0");
 });
 
-test("a link that is unknown or has run out is a 404", async ({ page }) => {
+test("an unknown link is a 404 and one that has run out offers a new link", async ({
+  page,
+}) => {
   const unknown = await page.goto(`/ticket/${"A".repeat(43)}`);
   expect(unknown?.status()).toBe(404);
   const malformed = await page.goto("/ticket/not-a-token");
@@ -285,7 +291,63 @@ test("a link that is unknown or has run out is a 404", async ({ page }) => {
     [slug]
   );
   const expired = await page.goto(path);
-  expect(expired?.status()).toBe(404);
+  expect(expired?.status()).toBe(200);
+  await expect(page.getByText("This link no longer works")).toBeVisible();
+  await expect(page.getByText("Late", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+});
+
+test("an agent revokes the customer's links and the customer gets a new one by mail", async ({
+  page,
+  browser,
+}) => {
+  const agent = await createUser("revoker");
+  const slug = await workspaceSlugOf(agent);
+  const customerEmail = uniqueEmail("customer");
+
+  const customer = await browser.newContext();
+  const customerPage = await customer.newPage();
+  const link = await requestThroughForm(
+    customerPage,
+    slug,
+    "Printer on fire",
+    customerEmail
+  );
+  await open(customerPage, link);
+  await expect(customerPage.getByText("#1 Printer on fire")).toBeVisible();
+
+  await signIn(page, agent);
+  await open(page, "/dashboard/tickets");
+  await page.getByRole("link", { name: "Printer on fire" }).click();
+  await page.getByRole("button", { name: "Revoke customer links" }).click();
+  await page.getByRole("button", { name: "Revoke links", exact: true }).click();
+  await expect(page.getByText("Customer links revoked.")).toBeVisible();
+
+  await open(customerPage, link);
+  await expect(
+    customerPage.getByText("This link no longer works")
+  ).toBeVisible();
+  await expect(customerPage.getByText("Printer on fire")).toHaveCount(0);
+  await customerPage
+    .getByRole("button", { name: "Email me a new link" })
+    .click();
+  await expect(
+    customerPage.getByText("If this request exists, a new link was sent")
+  ).toBeVisible();
+
+  const renewal = await getLatestMessageFor(customerEmail, "Your new link");
+  const newLink = new URL(
+    renewal.Text.match(/https?:\/\/\S+\/ticket\/\S+/u)?.[0] as string
+  ).pathname;
+  expect(newLink).not.toBe(link);
+
+  await open(customerPage, newLink);
+  await expect(customerPage.getByText("#1 Printer on fire")).toBeVisible();
+  await open(customerPage, link);
+  await expect(
+    customerPage.getByText("This link no longer works")
+  ).toBeVisible();
+  await customer.close();
 });
 
 test("an address nobody has is a 404", async ({ page }) => {
