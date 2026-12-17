@@ -2,12 +2,16 @@ import type { JwtPayload } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const listTickets = vi.hoisted(() => vi.fn());
-vi.mock("./repository", () => ({ listTickets }));
+const findTicket = vi.hoisted(() => vi.fn());
+const listMessages = vi.hoisted(() => vi.fn());
+vi.mock("./repository", () => ({ findTicket, listMessages, listTickets }));
 vi.mock("~/server/db/client", () => ({
   withRls: (_claims: unknown, run: (tx: unknown) => unknown) => run({}),
 }));
 
-const { getTicketPage } = await import("./ticket-service");
+const { getTicketConversation, getTicketPage } = await import(
+  "./ticket-service"
+);
 
 const claims = { sub: "user-id" } as JwtPayload;
 const rows = (n: number) =>
@@ -45,5 +49,28 @@ describe("getTicketPage", () => {
 
     expect(page.tickets).toHaveLength(25);
     expect(page.hasOlder).toBe(false);
+  });
+});
+
+describe("getTicketConversation", () => {
+  it("reads the ticket and its messages for the caller's company", async () => {
+    findTicket.mockResolvedValue({ id: "ticket" });
+    listMessages.mockResolvedValue([{ id: "message" }]);
+
+    const conversation = await getTicketConversation(claims, "org", "ticket");
+
+    expect(findTicket).toHaveBeenCalledWith({}, "org", "ticket");
+    expect(listMessages).toHaveBeenCalledWith({}, "org", "ticket");
+    expect(conversation).toEqual({
+      ticket: { id: "ticket" },
+      messages: [{ id: "message" }],
+    });
+  });
+
+  it("is null, and reads no messages, when the ticket is not there", async () => {
+    findTicket.mockResolvedValue(null);
+
+    expect(await getTicketConversation(claims, "org", "ticket")).toBeNull();
+    expect(listMessages).not.toHaveBeenCalled();
   });
 });

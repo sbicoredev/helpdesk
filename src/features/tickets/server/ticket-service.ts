@@ -5,7 +5,7 @@ import type { JwtPayload } from "@supabase/supabase-js";
 import { withRls } from "~/server/db/client";
 
 import { TICKETS_PAGE_SIZE } from "../types";
-import { listTickets } from "./repository";
+import { findTicket, listMessages, listTickets } from "./repository";
 
 /**
  * One page of the company's tickets. It reads one row more than it shows: that
@@ -26,4 +26,24 @@ export async function getTicketPage(
     tickets: rows.slice(0, TICKETS_PAGE_SIZE),
     hasOlder: rows.length > TICKETS_PAGE_SIZE,
   };
+}
+
+/**
+ * A ticket with its whole conversation, private notes included, or null when
+ * it does not exist in the caller's company. Another company's ticket looks
+ * exactly like a missing one.
+ */
+export function getTicketConversation(
+  claims: JwtPayload,
+  organizationId: string,
+  ticketId: string
+) {
+  return withRls(claims, async (tx) => {
+    const ticket = await findTicket(tx, organizationId, ticketId);
+    if (!ticket) {
+      return null;
+    }
+    const messages = await listMessages(tx, organizationId, ticketId);
+    return { ticket, messages };
+  });
 }

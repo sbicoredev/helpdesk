@@ -45,3 +45,47 @@ export async function workspaceSlugOf(email: string) {
   }
   return row.slug;
 }
+
+/** Files a ticket the way the public form does, and returns its id. */
+export async function createTicket(
+  slug: string,
+  { subject, message = "First message." }: { subject: string; message?: string }
+) {
+  await queryDb("select private.submit_ticket($1, $2, $3, $4, $5)", [
+    slug,
+    "Pat Customer",
+    `pat-${randomUUID().slice(0, 8)}@example.test`,
+    subject,
+    message,
+  ]);
+  const [row] = await queryDb<{ id: string }>(
+    `select t.id from app.tickets t
+     join app.organizations o on o.id = t.organization_id
+     where o.slug = $1 order by t.number desc limit 1`,
+    [slug]
+  );
+  if (!row) {
+    throw new Error(`No ticket was stored for ${slug}.`);
+  }
+  return row.id;
+}
+
+/** Adds a message written by staff without going through the app. */
+export function addStaffMessage(
+  ticketId: string,
+  {
+    authorName,
+    body,
+    isInternal = false,
+  }: {
+    authorName: string;
+    body: string;
+    isInternal?: boolean;
+  }
+) {
+  return queryDb(
+    `insert into app.messages (ticket_id, organization_id, author_type, author_name, body, is_internal)
+     select t.id, t.organization_id, 'agent', $2, $3, $4 from app.tickets t where t.id = $1`,
+    [ticketId, authorName, body, isInternal]
+  );
+}

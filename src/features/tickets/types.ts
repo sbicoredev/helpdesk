@@ -21,3 +21,25 @@ export const TICKETS_PAGE_SIZE = 25;
 
 export const MESSAGE_AUTHOR_TYPES = ["customer", "agent"] as const;
 export type MessageAuthorType = (typeof MESSAGE_AUTHOR_TYPES)[number];
+
+export type TicketMessage = {
+  id: string;
+  authorType: MessageAuthorType;
+  authorName: string;
+  body: string;
+  /** A private note: only the company's staff ever see it. */
+  isInternal: boolean;
+  createdAt: Date;
+};
+
+export type TicketDetail = {
+  id: string;
+  number: number;
+  subject: string;
+  requesterName: string;
+  requesterEmail: string;
+  status: TicketStatus;
+  priority: TicketPriority;
+  createdAt: Date;
+  updatedAt: Date;
+};
