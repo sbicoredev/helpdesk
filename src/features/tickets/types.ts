@@ -19,6 +19,9 @@ export const TICKET_PRIORITY_LABELS: Record<TicketPriority, string> = {
 
 export const TICKETS_PAGE_SIZE = 25;
 
+/** The limit of `messages_body_length`, for customers and staff alike. */
+export const MESSAGE_MAX_LENGTH = 5000;
+
 export const MESSAGE_AUTHOR_TYPES = ["customer", "agent"] as const;
 export type MessageAuthorType = (typeof MESSAGE_AUTHOR_TYPES)[number];
 

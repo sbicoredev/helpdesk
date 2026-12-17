@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 
 import { Container } from "~/components/container";
 import { Button } from "~/components/ui/button";
+import { MessageComposer } from "~/features/tickets/components/message-composer";
 import { TicketConversation } from "~/features/tickets/components/ticket-conversation";
 import { ticketIdSchema } from "~/features/tickets/schemas";
 import { getTicketConversation } from "~/features/tickets/server/ticket-service";
@@ -46,6 +47,10 @@ export default async function TicketPage({ params }: Props) {
       <TicketConversation
         messages={conversation.messages}
         ticket={conversation.ticket}
+      />
+      <MessageComposer
+        requesterName={conversation.ticket.requesterName}
+        ticketId={conversation.ticket.id}
       />
     </Container>
   );

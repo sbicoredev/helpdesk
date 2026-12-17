@@ -16,12 +16,12 @@ import {
 } from "~/components/ui/card";
 import { FieldGroup } from "~/components/ui/field";
 import { ErrorMessage } from "~/constants/error-message";
+import { MESSAGE_MAX_LENGTH } from "~/features/tickets/types";
 import { mapToFormError } from "~/utils/form";
 
 import { useSubmitTicket } from "../hooks/use-submit-ticket";
 import {
   EMAIL_MAX_LENGTH,
-  MESSAGE_MAX_LENGTH,
   NAME_MAX_LENGTH,
   SUBJECT_MAX_LENGTH,
   submitTicketSchema,

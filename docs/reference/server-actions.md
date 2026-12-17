@@ -85,6 +85,12 @@ repeat them.
 | -------------------- | ----------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `submitTicketAction` | ticket form | `submitTicketSchema` | Calls `private.submit_ticket(...)`, which numbers the ticket and stores it with the first message. When the hidden `website` field is filled it stores nothing and answers as if it worked. Queues the confirmation mail and sends it after the response. Answers "This support page does not exist" for an unknown address and asks the person to wait when the address has had three confirmations in an hour |
 
+## Tickets (`src/features/tickets/actions/ticket-action.ts`)
+
+| Action              | Client | Input               | Behaviour                                                                                                                                                                                                                                                                                                                                               |
+| ------------------- | ------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postMessageAction` | member | `postMessageSchema` | Calls `private.post_message(...)`: a reply to the customer, or a private note when `isInternal` is true. A reply leaves the ticket in `status`, or waiting for the customer when none is given; a note takes no status. The author is always the caller. Answers "That ticket no longer exists" for a ticket that is gone or belongs to another company |
+
 ## Schemas
 
 | Schema                      | Fields                                                                                                                                                                                              |
@@ -109,6 +115,7 @@ repeat them.
 | `invitationIdSchema`        | `invitationId` (UUID)                                                                                                                                                                               |
 | `changeMemberRoleSchema`    | `userId` (UUID), `role` (`admin` or `agent`)                                                                                                                                                        |
 | `removeMemberSchema`        | `userId` (UUID)                                                                                                                                                                                     |
+| `postMessageSchema`         | `ticketId` (UUID), `body` (trimmed, 1 to 5000 characters, no null character), `isInternal`, `status?` (`open`, `pending` or `resolved`; not allowed with `isInternal`)                              |
 | `submitTicketSchema`        | `slug` (3 to 40 characters), `name` (trimmed, 1 to 100), `email` (trimmed, lower-cased, at most 254), `subject` (1 to 150), `message` (trimmed, 1 to 5000), `website` (the trap field, at most 200) |
 
 Password rules wherever a password is chosen or checked at sign-in

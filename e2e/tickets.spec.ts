@@ -330,3 +330,101 @@ test("another company's ticket and an id that is not one show the 404 page", asy
     await expect(page.getByText("Belongs to another company")).toHaveCount(0);
   }
 });
+
+test("an agent replies, picks the status, and the customer sees the reply but not a private note", async ({
+  page,
+  browser,
+}) => {
+  const agent = await createUser("replier");
+  const slug = await workspaceSlugOf(agent);
+  const customerEmail = uniqueEmail("customer");
+
+  const customer = await browser.newContext();
+  const customerPage = await customer.newPage();
+  await open(customerPage, `/support/${slug}`);
+  await sendRequest(customerPage, {
+    name: "Pat Customer",
+    email: customerEmail,
+    subject: "Printer on fire",
+    message: "It is smoking.",
+  });
+  await expect(customerPage.getByText("Request received")).toBeVisible();
+  const mail = await getLatestMessageFor(
+    customerEmail,
+    "received your request"
+  );
+  const link = new URL(
+    mail.Text.match(/https?:\/\/\S+\/ticket\/\S+/u)?.[0] as string
+  ).pathname;
+
+  await signIn(page, agent);
+  await open(page, "/dashboard/tickets");
+  await page.getByRole("link", { name: "Printer on fire" }).click();
+
+  await page.locator('textarea[name="body"]').fill("Please unplug it.");
+  await page.getByRole("button", { name: "Send reply" }).click();
+  const conversation = page.getByRole("list", { name: "Conversation" });
+  await expect(conversation).toContainText("Please unplug it.");
+  await expect(page.locator('textarea[name="body"]')).toHaveValue("");
+
+  await page.getByRole("button", { name: "Private note", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Add private note" })
+  ).toBeVisible();
+  await page
+    .locator('textarea[name="body"]')
+    .fill("Private: check the warranty");
+  await page.getByRole("button", { name: "Add private note" }).click();
+  const note = conversation.getByRole("listitem").filter({
+    hasText: "Private: check the warranty",
+  });
+  await expect(note).toContainText("Private note");
+  // The composer goes back to a reply after a note.
+  await expect(page.getByRole("button", { name: "Send reply" })).toBeVisible();
+
+  const [row] = await queryDb<{
+    status: string;
+    author_name: string;
+    is_internal: boolean;
+  }>(
+    `select t.status, m.author_name, m.is_internal
+     from app.tickets t join app.messages m on m.ticket_id = t.id
+     where t.id = (select ticket_id from app.messages where body = $1)
+       and m.body = $1`,
+    ["Please unplug it."]
+  );
+  expect(row).toEqual({
+    status: "pending",
+    author_name: "E2E replier",
+    is_internal: false,
+  });
+
+  await open(customerPage, link);
+  await expect(customerPage.getByText("Please unplug it.")).toBeVisible();
+  await expect(
+    customerPage.getByText("Private: check the warranty")
+  ).toHaveCount(0);
+  await customer.close();
+});
+
+test("a reply can leave the ticket resolved", async ({ page }) => {
+  const agent = await createUser("resolver");
+  const slug = await workspaceSlugOf(agent);
+  const ticketId = await createTicket(slug, { subject: "Wrong total" });
+
+  await signIn(page, agent);
+  await open(page, `/dashboard/tickets/${ticketId}`);
+  await page.locator('textarea[name="body"]').fill("Fixed, sorry about that.");
+  await page.locator("#status").click();
+  await page.getByRole("option", { name: "Resolved" }).click();
+  await page.getByRole("button", { name: "Send reply" }).click();
+  await expect(page.getByRole("list", { name: "Conversation" })).toContainText(
+    "Fixed, sorry about that."
+  );
+
+  const [row] = await queryDb<{ status: string }>(
+    "select status from app.tickets where id = $1",
+    [ticketId]
+  );
+  expect(row?.status).toBe("resolved");
+});

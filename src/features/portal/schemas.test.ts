@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  MESSAGE_MAX_LENGTH,
-  SUBJECT_MAX_LENGTH,
-  submitTicketSchema,
-} from "./schemas";
+import { MESSAGE_MAX_LENGTH } from "~/features/tickets/types";
+
+import { SUBJECT_MAX_LENGTH, submitTicketSchema } from "./schemas";
 
 const valid = {
   slug: "acme",

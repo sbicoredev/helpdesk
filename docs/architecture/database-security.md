@@ -128,8 +128,9 @@ company.
 `tickets` and `messages` have a `select` policy each, `organization_id =
 private.current_org_id()`, so every member reads all of their company's tickets
 and messages (private notes included) and a dead session reads none. Nobody
-writes them: customers have no account, and nothing grants `insert`, `update` or
-`delete` to `authenticated`.
+writes them directly: customers have no account, and nothing grants `insert`,
+`update` or `delete` to `authenticated`. Messages are written by the functions
+below.
 
 Constraints hold the data to its shape whoever writes it. A ticket's subject and
 name are plain single-line text, its address is lower case and well formed, and
@@ -142,6 +143,30 @@ The agent list runs as the signed-in user, so the policy is what keeps it to one
 company; its own `organization_id` filter is a second guard. It orders by
 `updated_at desc, id desc`, which the `(organization_id, updated_at, id)` index
 serves read backwards with no sort (checked in `016_ticket_list`).
+
+### How staff write into a conversation
+
+`post_message(ticket, body, internal, status)` is granted to `authenticated` and
+is the only way a signed-in user adds a message. It has no parameter for the
+author or the company: the author is the caller (`author_id` is their account,
+`author_name` their profile name, or the first part of their address when the
+name is empty) and the company is the ticket's, which must be the caller's own.
+A ticket of another company, an unknown one, and one in a company the caller has
+left all answer `P0002`; someone with no company or a dead session gets `42501`.
+So an agent cannot write as a colleague or as the customer, and the direct
+`insert` on `messages` stays refused.
+
+A reply sets the ticket's status (`pending`, waiting for the customer, when none
+is named). A private note leaves it alone, and naming a status for a note is an
+error (`22023`). The message and the status change are one transaction, so a
+message refused by the table constraints (empty, only white space, over 5000
+characters) or a status that does not exist changes nothing.
+
+`touch_ticket_on_message()` runs after every insert into `messages` and moves the
+ticket's `updated_at` to the message's time, which is what the agent list sorts
+by. It only ever moves it forward, and it does nothing for the first message of a
+ticket, which shares the ticket's creation time. Because it is a trigger, a
+message written by any route moves its ticket.
 
 ### How a customer opens a ticket
 
@@ -205,6 +230,8 @@ asking at all.
 | `get_public_workspace(text)`                             | `app_server` only      | The name of the company behind a public page address                           |
 | `submit_ticket(text, text, text, text, text)`            | `app_server` only      | Numbers and stores a customer's ticket and first message, and queues its mail  |
 | `get_ticket_thread(bytea)`                               | `app_server` only      | The public conversation behind a ticket link, or null                          |
+| `post_message(uuid, text, boolean, text)`                | authenticated          | A reply or private note as the caller, in a ticket of their company            |
+| `touch_ticket_on_message()`                              | trigger only           | Moves a ticket up the agent list when a message arrives                        |
 | `issue_ticket_link(uuid)`                                | nobody                 | Makes a link token; called only by `claim_due_emails`                          |
 | `run_scheduled_work()`                                   | the schedule only      | Every minute: asks `pg_net` to call the job route, if Vault holds both secrets |
 | `handle_new_user()`, `handle_user_updated()`             | triggers only          | Keep `profiles` in step with `auth.users`                                      |
