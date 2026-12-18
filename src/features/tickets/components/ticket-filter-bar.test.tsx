@@ -51,10 +51,51 @@ describe("TicketFilterBar", () => {
     expect(hrefOf("Anyone")).toBe("/dashboard/tickets?status=open");
   });
 
-  it("is one labelled navigation with a group for each filter", () => {
+  it("offers the target filter and the order, with the plain list current", () => {
+    render(<TicketFilterBar filters={{}} />);
+
+    expect(screen.getByRole("link", { name: "Any" })).toHaveAttribute(
+      "aria-current",
+      "true"
+    );
+    expect(
+      screen.getByRole("link", { name: "Latest activity" })
+    ).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("link", { name: "Overdue" })).not.toHaveAttribute(
+      "aria-current"
+    );
+    expect(hrefOf("Overdue")).toBe("/dashboard/tickets?targets=overdue");
+    expect(hrefOf("Due soonest")).toBe("/dashboard/tickets?sort=due");
+  });
+
+  it("marks the chosen target filter and order, and keeps every other choice", () => {
+    render(
+      <TicketFilterBar
+        filters={{ status: "open", targets: "overdue", sort: "due" }}
+      />
+    );
+
+    expect(screen.getByRole("link", { name: "Overdue" })).toHaveAttribute(
+      "aria-current",
+      "true"
+    );
+    expect(screen.getByRole("link", { name: "Due soonest" })).toHaveAttribute(
+      "aria-current",
+      "true"
+    );
+    expect(hrefOf("Any")).toBe("/dashboard/tickets?status=open&sort=due");
+    expect(hrefOf("Latest activity")).toBe(
+      "/dashboard/tickets?status=open&targets=overdue"
+    );
+    expect(hrefOf("Resolved")).toBe(
+      "/dashboard/tickets?status=resolved&targets=overdue&sort=due"
+    );
+  });
+
+  it("is one labelled navigation with a group for each choice", () => {
     render(<TicketFilterBar filters={{}} />);
 
     const nav = screen.getByRole("navigation", { name: "Filter tickets" });
-    expect(within(nav).getAllByRole("group")).toHaveLength(2);
+    expect(within(nav).getAllByRole("group")).toHaveLength(4);
   });
 });

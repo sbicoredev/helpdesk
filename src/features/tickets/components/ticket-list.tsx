@@ -11,10 +11,12 @@ import {
 } from "~/components/ui/card";
 
 import { formatTime } from "../format-time";
+import type { TargetState } from "../target-state";
 import type { TicketFilters } from "../ticket-filters";
 import { hasTicketFilters, ticketListHref } from "../ticket-filters";
 import type { TicketPriority, TicketStatus } from "../types";
 import { TICKET_PRIORITY_LABELS, TICKET_STATUS_LABELS } from "../types";
+import { TargetStatus } from "./target-status";
 
 export type TicketRow = {
   id: string;
@@ -26,6 +28,8 @@ export type TicketRow = {
   priority: TicketPriority;
   assigneeName: string | null;
   updatedAt: Date;
+  firstReply: TargetState;
+  resolution: TargetState;
 };
 
 export const TicketList = ({
@@ -50,7 +54,7 @@ export const TicketList = ({
       description = "There is nothing on this page.";
     } else if (filtered) {
       title = "No ticket matches these filters";
-      description = "Try another status or assignee, or clear the filters.";
+      description = "Try other filters, or clear them.";
     }
     return (
       <Card>
@@ -76,9 +80,11 @@ export const TicketList = ({
     <Card>
       <CardContent className="space-y-4">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[48rem] text-left text-sm">
+          <table className="w-full min-w-[60rem] text-left text-sm">
             <caption className="sr-only">
-              Tickets, most recently active first
+              {filters.sort === "due"
+                ? "Tickets, due soonest first"
+                : "Tickets, most recently active first"}
             </caption>
             <thead className="text-muted-foreground">
               <tr className="border-b">
@@ -96,6 +102,9 @@ export const TicketList = ({
                 </th>
                 <th className="py-2 pe-3 font-medium" scope="col">
                   Priority
+                </th>
+                <th className="py-2 pe-3 font-medium" scope="col">
+                  Targets
                 </th>
                 <th className="py-2 pe-3 font-medium" scope="col">
                   Assignee
@@ -130,6 +139,16 @@ export const TicketList = ({
                   </td>
                   <td className="py-3 pe-3">
                     {TICKET_PRIORITY_LABELS[ticket.priority]}
+                  </td>
+                  <td className="space-y-1 py-3 pe-3">
+                    <TargetStatus
+                      label="First reply"
+                      state={ticket.firstReply}
+                    />
+                    <TargetStatus
+                      label="Resolution"
+                      state={ticket.resolution}
+                    />
                   </td>
                   <td className="py-3 pe-3">
                     {ticket.assigneeName ?? (

@@ -15,7 +15,13 @@ export const metadata: Metadata = {
 
 type Param = string | string[] | undefined;
 type Props = {
-  searchParams: Promise<{ page?: Param; status?: Param; assignee?: Param }>;
+  searchParams: Promise<{
+    page?: Param;
+    status?: Param;
+    assignee?: Param;
+    targets?: Param;
+    sort?: Param;
+  }>;
 };
 
 export default async function TicketsPage({ searchParams }: Props) {
@@ -35,8 +41,11 @@ export default async function TicketsPage({ searchParams }: Props) {
       <div className="space-y-1">
         <h2 className="text-2xl font-bold tracking-tight">Tickets</h2>
         <p className="text-muted-foreground">
-          What customers have sent to {membership.organizationName}, most
-          recently active first.
+          What customers have sent to {membership.organizationName},{" "}
+          {filters.sort === "due"
+            ? "due soonest first"
+            : "most recently active first"}
+          .
         </p>
       </div>
       <TicketFilterBar filters={filters} />

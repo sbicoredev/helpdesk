@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lte, ne, or, sql } from "drizzle-orm";
 
 import { profiles } from "~/features/auth/server/db-schema";
 import { memberships } from "~/features/workspaces/server/db-schema";
@@ -26,8 +26,37 @@ const unassigned = and(
   ne(tickets.status, "resolved")
 );
 
+/**
+ * A clock that is still running past its due time: nobody has answered a ticket
+ * whose first reply is due, or an open ticket's resolution is due. A ticket that
+ * waits for the customer or is resolved has stopped its resolution clock, and
+ * one that was answered or resolved has nothing left to answer, so neither is
+ * overdue even if it missed a target earlier. The scheduled job announces
+ * exactly these tickets, so the list and the notifications agree.
+ */
+const overdue = or(
+  and(
+    isNull(tickets.firstRespondedAt),
+    isNull(tickets.resolvedAt),
+    lte(tickets.firstResponseDueAt, sql`now()`)
+  ),
+  and(eq(tickets.status, "open"), lte(tickets.resolutionDueAt, sql`now()`))
+);
+
+/**
+ * When the next running clock is due: the earlier of the two that still run,
+ * and nothing for a ticket with none. Past times sort first, so the most
+ * overdue ticket leads.
+ */
+const nextDueAt = sql`least(
+  case when ${tickets.firstRespondedAt} is null and ${tickets.resolvedAt} is null
+    then ${tickets.firstResponseDueAt} end,
+  case when ${tickets.status} = 'open' then ${tickets.resolutionDueAt} end
+)`;
+
 function filterConditions(filters: TicketFilters, userId: string) {
   return [
+    filters.targets === "overdue" ? overdue : undefined,
     filters.status ? eq(tickets.status, filters.status) : undefined,
     filters.assignee === "me" ? eq(tickets.assigneeId, userId) : undefined,
     filters.assignee === "unassigned" ? unassigned : undefined,
@@ -36,8 +65,9 @@ function filterConditions(filters: TicketFilters, userId: string) {
 
 /**
  * Newest activity first, which the `(organization_id, updated_at, id)` index
- * serves read backwards. `id` breaks ties so a page boundary never repeats or
- * skips a ticket that shares a timestamp.
+ * serves read backwards, or, when asked, the ticket due soonest first and the
+ * rest by activity. `id` breaks ties so a page boundary never repeats or skips
+ * a ticket that shares a timestamp.
  */
 export function listTickets(
   tx: Tx,
@@ -60,6 +90,11 @@ export function listTickets(
       priority: tickets.priority,
       assigneeName: profiles.name,
       updatedAt: tickets.updatedAt,
+      firstResponseDueAt: tickets.firstResponseDueAt,
+      firstRespondedAt: tickets.firstRespondedAt,
+      resolutionDueAt: tickets.resolutionDueAt,
+      resolvedAt: tickets.resolvedAt,
+      pausedSince: tickets.pausedSince,
     })
     .from(tickets)
     .leftJoin(profiles, eq(profiles.id, tickets.assigneeId))
@@ -69,7 +104,11 @@ export function listTickets(
         ...filterConditions(filters, userId)
       )
     )
-    .orderBy(desc(tickets.updatedAt), desc(tickets.id))
+    .orderBy(
+      ...(filters.sort === "due" ? [sql`${nextDueAt} asc nulls last`] : []),
+      desc(tickets.updatedAt),
+      desc(tickets.id)
+    )
     .limit(limit)
     .offset(offset);
 }
@@ -91,6 +130,11 @@ export async function findTicket(
       assigneeId: tickets.assigneeId,
       createdAt: tickets.createdAt,
       updatedAt: tickets.updatedAt,
+      firstResponseDueAt: tickets.firstResponseDueAt,
+      firstRespondedAt: tickets.firstRespondedAt,
+      resolutionDueAt: tickets.resolutionDueAt,
+      resolvedAt: tickets.resolvedAt,
+      pausedSince: tickets.pausedSince,
     })
     .from(tickets)
     .where(

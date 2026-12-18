@@ -25,8 +25,30 @@ const { getQueueCounts, getTicketConversation, getTicketPage, updateTicket } =
   await import("./ticket-service");
 
 const claims = { sub: "user-id" } as JwtPayload;
+/** What the repository returns for a ticket, filed an hour ago. */
+const clocks = () => {
+  const filed = Date.now() - 3_600_000;
+  return {
+    status: "open" as const,
+    firstResponseDueAt: new Date(filed + 8 * 3_600_000),
+    firstRespondedAt: null,
+    resolutionDueAt: new Date(filed + 72 * 3_600_000),
+    resolvedAt: null,
+    pausedSince: null,
+  };
+};
 const rows = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({ number: i }));
+  Array.from({ length: n }, (_, i) => ({
+    id: `ticket-${i}`,
+    number: i,
+    subject: "Subject",
+    requesterName: "Pat",
+    requesterEmail: "pat@example.test",
+    priority: "normal" as const,
+    assigneeName: null,
+    updatedAt: new Date(),
+    ...clocks(),
+  }));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -68,6 +90,23 @@ describe("getTicketPage", () => {
     expect(page.hasOlder).toBe(true);
   });
 
+  it("shows where both targets of each ticket stand, and none of the raw columns", async () => {
+    listTickets.mockResolvedValue(rows(1));
+
+    const [ticket] = (await getTicketPage(claims, "org", 1, {})).tickets;
+
+    expect(ticket?.firstReply).toEqual({
+      kind: "remaining",
+      seconds: expect.closeTo(7 * 3600, -1),
+    });
+    expect(ticket?.resolution).toEqual({
+      kind: "remaining",
+      seconds: expect.closeTo(71 * 3600, -1),
+    });
+    expect(ticket).not.toHaveProperty("firstResponseDueAt");
+    expect(ticket).not.toHaveProperty("pausedSince");
+  });
+
   it("is the last page when the extra row is missing", async () => {
     listTickets.mockResolvedValue(rows(25));
 
@@ -93,7 +132,20 @@ describe("getQueueCounts", () => {
 
 describe("getTicketConversation", () => {
   it("reads the ticket, its messages and the people it can go to, for the caller's company", async () => {
-    findTicket.mockResolvedValue({ id: "ticket" });
+    findTicket.mockResolvedValue({
+      id: "ticket",
+      number: 4,
+      subject: "Subject",
+      requesterName: "Pat",
+      requesterEmail: "pat@example.test",
+      priority: "normal",
+      assigneeId: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...clocks(),
+      status: "pending",
+      pausedSince: new Date(Date.now() - 1000),
+    });
     listMessages.mockResolvedValue([{ id: "message" }]);
     listAssignees.mockResolvedValue([{ userId: "member", name: "Member" }]);
 
@@ -102,11 +154,18 @@ describe("getTicketConversation", () => {
     expect(findTicket).toHaveBeenCalledWith({}, "org", "ticket");
     expect(listMessages).toHaveBeenCalledWith({}, "org", "ticket");
     expect(listAssignees).toHaveBeenCalledWith({}, "org");
-    expect(conversation).toEqual({
-      ticket: { id: "ticket" },
-      messages: [{ id: "message" }],
-      assignees: [{ userId: "member", name: "Member" }],
+    expect(conversation?.messages).toEqual([{ id: "message" }]);
+    expect(conversation?.assignees).toEqual([
+      { userId: "member", name: "Member" },
+    ]);
+    expect(conversation?.ticket).toMatchObject({
+      id: "ticket",
+      number: 4,
+      status: "pending",
+      firstReply: { kind: "remaining" },
+      resolution: { kind: "paused" },
     });
+    expect(conversation?.ticket).not.toHaveProperty("resolutionDueAt");
   });
 
   it("is null, and reads no messages, when the ticket is not there", async () => {

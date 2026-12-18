@@ -1,3 +1,5 @@
+import type { TargetState } from "./target-state";
+
 export const TICKET_STATUSES = ["open", "pending", "resolved"] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
@@ -53,6 +55,8 @@ export type TicketDetail = {
   assigneeId: string | null;
   createdAt: Date;
   updatedAt: Date;
+  firstReply: TargetState;
+  resolution: TargetState;
 };
 
 /** A member a ticket can be given to. */
