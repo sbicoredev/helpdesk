@@ -11,6 +11,7 @@ import type {
   RevokeTicketLinksInput,
   UpdateTicketInput,
 } from "../schemas";
+import { firstReplyState, resolutionState } from "../target-state";
 import type { TicketFilters } from "../ticket-filters";
 import { TICKETS_PAGE_SIZE } from "../types";
 import {
@@ -22,6 +23,17 @@ import {
   updateTicket as saveTicket,
 } from "./repository";
 import { toTicketError } from "./ticket-error";
+
+/** Where both targets of a ticket stand at this moment. */
+function targetStates(
+  clocks: Parameters<typeof firstReplyState>[0],
+  now: Date
+) {
+  return {
+    firstReply: firstReplyState(clocks, now),
+    resolution: resolutionState(clocks, now),
+  };
+}
 
 /**
  * One page of the company's tickets, narrowed by the filters; "mine" is the
@@ -42,8 +54,20 @@ export async function getTicketPage(
       userId: claims.sub,
     })
   );
+  const now = new Date();
   return {
-    tickets: rows.slice(0, TICKETS_PAGE_SIZE),
+    tickets: rows.slice(0, TICKETS_PAGE_SIZE).map((row) => ({
+      id: row.id,
+      number: row.number,
+      subject: row.subject,
+      requesterName: row.requesterName,
+      requesterEmail: row.requesterEmail,
+      status: row.status,
+      priority: row.priority,
+      assigneeName: row.assigneeName,
+      updatedAt: row.updatedAt,
+      ...targetStates(row, now),
+    })),
     hasOlder: rows.length > TICKETS_PAGE_SIZE,
   };
 }
@@ -72,7 +96,23 @@ export function getTicketConversation(
       listMessages(tx, organizationId, ticketId),
       listAssignees(tx, organizationId),
     ]);
-    return { ticket, messages, assignees };
+    return {
+      ticket: {
+        id: ticket.id,
+        number: ticket.number,
+        subject: ticket.subject,
+        requesterName: ticket.requesterName,
+        requesterEmail: ticket.requesterEmail,
+        status: ticket.status,
+        priority: ticket.priority,
+        assigneeId: ticket.assigneeId,
+        createdAt: ticket.createdAt,
+        updatedAt: ticket.updatedAt,
+        ...targetStates(ticket, new Date()),
+      },
+      messages,
+      assignees,
+    };
   });
 }
 

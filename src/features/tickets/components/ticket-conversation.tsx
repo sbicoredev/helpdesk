@@ -13,6 +13,7 @@ import { cn } from "~/lib/utils";
 
 import { formatTime } from "../format-time";
 import type { TicketDetail, TicketMessage } from "../types";
+import { TargetStatus } from "./target-status";
 
 /**
  * A private note must never be mistaken for a reply: besides the colour it has
@@ -80,6 +81,10 @@ export const TicketConversation = ({
         From {ticket.requesterName} ({ticket.requesterEmail}), opened{" "}
         {formatTime.format(ticket.createdAt)} UTC.
       </CardDescription>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <TargetStatus label="First reply" state={ticket.firstReply} />
+        <TargetStatus label="Resolution" state={ticket.resolution} />
+      </div>
       {controls}
     </CardHeader>
     <CardContent>

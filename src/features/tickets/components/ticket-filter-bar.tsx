@@ -20,6 +20,16 @@ const ASSIGNEE_OPTIONS = [
   { label: "Unassigned", assignee: "unassigned" },
 ] as const;
 
+const TARGET_OPTIONS = [
+  { label: "Any", targets: undefined },
+  { label: "Overdue", targets: "overdue" },
+] as const;
+
+const SORT_OPTIONS = [
+  { label: "Latest activity", sort: undefined },
+  { label: "Due soonest", sort: "due" },
+] as const;
+
 const Group = ({
   label,
   children,
@@ -39,7 +49,8 @@ const Group = ({
 
 /**
  * Plain links, so a filtered list has an address that can be bookmarked and
- * shared. Changing a filter goes back to the first page and keeps the other.
+ * shared. Changing a filter or the order goes back to the first page and keeps
+ * the others.
  */
 export const TicketFilterBar = ({ filters }: { filters: TicketFilters }) => (
   <nav aria-label="Filter tickets" className="flex flex-wrap gap-x-6 gap-y-2">
@@ -72,6 +83,42 @@ export const TicketFilterBar = ({ filters }: { filters: TicketFilters }) => (
               variant: current ? "secondary" : "outline",
             })}
             href={ticketListHref({ ...filters, assignee })}
+            key={label}
+          >
+            {label}
+          </Link>
+        );
+      })}
+    </Group>
+    <Group label="Targets">
+      {TARGET_OPTIONS.map(({ label, targets }) => {
+        const current = filters.targets === targets;
+        return (
+          <Link
+            aria-current={current ? "true" : undefined}
+            className={buttonVariants({
+              size: "sm",
+              variant: current ? "secondary" : "outline",
+            })}
+            href={ticketListHref({ ...filters, targets })}
+            key={label}
+          >
+            {label}
+          </Link>
+        );
+      })}
+    </Group>
+    <Group label="Sort by">
+      {SORT_OPTIONS.map(({ label, sort }) => {
+        const current = filters.sort === sort;
+        return (
+          <Link
+            aria-current={current ? "true" : undefined}
+            className={buttonVariants({
+              size: "sm",
+              variant: current ? "secondary" : "outline",
+            })}
+            href={ticketListHref({ ...filters, sort })}
             key={label}
           >
             {label}

@@ -17,6 +17,16 @@ describe("parseTicketFilters", () => {
     ).toEqual({ status: "open", assignee: "unassigned" });
   });
 
+  it("reads the target filter and the order", () => {
+    expect(parseTicketFilters({ targets: "overdue" })).toEqual({
+      targets: "overdue",
+    });
+    expect(parseTicketFilters({ sort: "due" })).toEqual({ sort: "due" });
+    expect(
+      parseTicketFilters({ status: "open", targets: "overdue", sort: "due" })
+    ).toEqual({ status: "open", targets: "overdue", sort: "due" });
+  });
+
   it("has no filters when none are given", () => {
     expect(parseTicketFilters({})).toEqual({});
   });
@@ -29,6 +39,11 @@ describe("parseTicketFilters", () => {
     ["an unknown assignee", { assignee: "everyone" }],
     ["an assignee id", { assignee: "3d2f8a6c-91b4-4c7e-8a15-6e0b7d94c2f1" }],
     ["a repeated assignee", { assignee: ["me", "unassigned"] }],
+    ["an unknown target filter", { targets: "soon" }],
+    ["a target filter in the wrong case", { targets: "Overdue" }],
+    ["a repeated target filter", { targets: ["overdue", "overdue"] }],
+    ["an unknown order", { sort: "oldest" }],
+    ["a repeated order", { sort: ["due", "due"] }],
   ])("ignores %s", (_name, params) => {
     expect(parseTicketFilters(params)).toEqual({});
   });
@@ -44,6 +59,21 @@ describe("ticketListHref", () => {
   it("is the plain list without filters or a page", () => {
     expect(ticketListHref({})).toBe("/dashboard/tickets");
     expect(ticketListHref({}, 1)).toBe("/dashboard/tickets");
+  });
+
+  it("keeps the target filter and the order, in a fixed order", () => {
+    expect(ticketListHref({ targets: "overdue" })).toBe(
+      "/dashboard/tickets?targets=overdue"
+    );
+    expect(ticketListHref({ sort: "due" })).toBe("/dashboard/tickets?sort=due");
+    expect(
+      ticketListHref(
+        { sort: "due", targets: "overdue", assignee: "me", status: "open" },
+        2
+      )
+    ).toBe(
+      "/dashboard/tickets?status=open&assignee=me&targets=overdue&sort=due&page=2"
+    );
   });
 
   it("keeps the filters and the page", () => {
@@ -62,5 +92,10 @@ describe("hasTicketFilters", () => {
     expect(hasTicketFilters({})).toBe(false);
     expect(hasTicketFilters({ assignee: "unassigned" })).toBe(true);
     expect(hasTicketFilters({ status: "resolved" })).toBe(true);
+    expect(hasTicketFilters({ targets: "overdue" })).toBe(true);
+  });
+
+  it("does not count the order as a filter", () => {
+    expect(hasTicketFilters({ sort: "due" })).toBe(false);
   });
 });

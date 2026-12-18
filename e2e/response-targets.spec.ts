@@ -82,3 +82,44 @@ test("admins can edit the targets and agents do not see them", async ({
   await expect(page.getByText("Company name")).toBeVisible();
   await expect(page.getByText("Response targets")).toHaveCount(0);
 });
+
+test("the list shows where each target stands and filters and sorts by overdue", async ({
+  page,
+}) => {
+  const owner = await createUser("targets-overdue");
+  const slug = await workspaceSlugOf(owner);
+  await createTicket(slug, { subject: "Fresh one" });
+  await createTicket(slug, { subject: "Late one" });
+  await queryDb(
+    `update app.tickets set first_response_due_at = now() - interval '2 hours'
+     where subject = 'Late one'`
+  );
+  await createTicket(slug, { subject: "Newest one" });
+
+  await signIn(page, owner);
+  await open(page, "/dashboard/tickets");
+  const late = page.getByRole("row", { name: /Late one/u });
+  await expect(late).toContainText("Missed by 2 h");
+  await expect(late).toContainText("left");
+  await expect(page.getByRole("row", { name: /Fresh one/u })).not.toContainText(
+    "Missed"
+  );
+
+  await page.getByRole("link", { name: "Overdue" }).click();
+  await expect(page).toHaveURL("/dashboard/tickets?targets=overdue");
+  await expect(page.getByRole("row", { name: /Late one/u })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Fresh one/u })).toHaveCount(0);
+  await expect(page.getByRole("row", { name: /Newest one/u })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Any", exact: true }).first().click();
+  await page.getByRole("link", { name: "Due soonest" }).click();
+  await expect(page).toHaveURL("/dashboard/tickets?sort=due");
+  const subjects = page.getByRole("row").filter({ hasText: "one" });
+  await expect(subjects.first()).toContainText("Late one");
+
+  await page
+    .getByRole("row", { name: /Late one/u })
+    .getByRole("link")
+    .click();
+  await expect(page.getByText("Missed by 2 h").first()).toBeVisible();
+});
