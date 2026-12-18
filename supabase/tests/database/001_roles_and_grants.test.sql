@@ -1,7 +1,7 @@
 -- Who may do what, read from the catalogs: roles, schema and table grants,
 -- function EXECUTE rights and RLS flags. No data is needed.
 begin;
-select plan(38);
+select plan(39);
 
 -- app_server: the role the Next.js server logs in as ---------------------------
 select is((select rolcanlogin from pg_roles where rolname = 'app_server'), true,
@@ -113,6 +113,14 @@ select is(
      and has_column_privilege('authenticated', 'app.tickets', a.attname, 'update')),
   array['assignee_id', 'priority', 'status'],
   'authenticated can update only status, priority and assignee_id on tickets');
+
+select is(
+  (select array_agg(a.attname::text order by a.attname)
+   from pg_attribute a
+   where a.attrelid = 'app.response_targets'::regclass and a.attnum > 0 and not a.attisdropped
+     and has_column_privilege('authenticated', 'app.response_targets', a.attname, 'update')),
+  array['first_response_minutes', 'resolution_minutes'],
+  'authenticated can update only the two minute columns of response_targets');
 
 -- Functions in `private` -----------------------------------------------------
 select is(

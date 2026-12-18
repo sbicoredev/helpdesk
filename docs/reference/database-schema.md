@@ -229,7 +229,8 @@ What a company promises for each priority, in minutes counted round the clock.
 Every company has exactly four rows, one for each priority, from the moment it
 exists: the trigger `organizations_add_response_targets` adds them with the
 defaults below, and nobody adds or removes rows. Members of the company can
-`select` their own rows.
+`select` their own rows, and its owner and admins can `update` the two minute
+columns.
 
 | Column                   | Type     | Notes                                                                                                                     |
 | ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -307,6 +308,7 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261217070451_ticket_link_controls.sql`          | `revoke_ticket_links`, `get_unusable_link` and `renew_ticket_link`                                               |
 | `20261217082124_response_targets.sql`              | `response_targets` and the clock columns of `tickets` (generated, adjusted so old tickets can be filled in)      |
 | `20261217082214_response_targets_security.sql`     | default targets for each company, the clock and first-reply triggers, the backfill, RLS and read policy          |
+| `20261217084720_response_targets_editing.sql`      | the update grant on the two minute columns and the policy for the owner and admins                               |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.
