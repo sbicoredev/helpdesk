@@ -5,12 +5,12 @@ checks are a second layer, not the only one.
 
 ## Roles
 
-| Role            | Used by                                           | Can do                                                                                                                                                                                                                                                |
-| --------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app_server`    | The Next.js server (login role in `DATABASE_URL`) | Nothing on its own: `NOINHERIT`, no `BYPASSRLS`, no table privileges. May `set role authenticated`, and run `private.create_notification`, the three functions that hand out and settle mail and the three that let a customer open and read a ticket |
-| `authenticated` | `app_server` inside a transaction                 | What the grants and policies below allow, for the user in the JWT claims                                                                                                                                                                              |
-| `anon`          | Supabase Data API                                 | Nothing in schemas `app` or `private`                                                                                                                                                                                                                 |
-| `postgres`      | Migrations and the scripts that use `DIRECT_URL`  | Owner; never used by the running app                                                                                                                                                                                                                  |
+| Role            | Used by                                           | Can do                                                                                                                                                                                                                                                                                                |
+| --------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app_server`    | The Next.js server (login role in `DATABASE_URL`) | Nothing on its own: `NOINHERIT`, no `BYPASSRLS`, no table privileges. May `set role authenticated`, and run `private.create_notification`, the three functions that hand out and settle mail, the one that announces missed response targets and the three that let a customer open and read a ticket |
+| `authenticated` | `app_server` inside a transaction                 | What the grants and policies below allow, for the user in the JWT claims                                                                                                                                                                                                                              |
+| `anon`          | Supabase Data API                                 | Nothing in schemas `app` or `private`                                                                                                                                                                                                                                                                 |
+| `postgres`      | Migrations and the scripts that use `DIRECT_URL`  | Owner; never used by the running app                                                                                                                                                                                                                                                                  |
 
 `withRls(claims, run)` opens a transaction, then runs
 `set_config('request.jwt.claims', <claims>, true)` and
@@ -260,6 +260,23 @@ sets `first_responded_at` on the first public message by staff; a private note a
 anything the customer writes do not count. Neither trigger can be called: their
 functions have no grants.
 
+`notify_missed_targets()` is granted to `app_server` only and is what the
+scheduled job runs. It looks for the clocks that are still running past their due
+time, which are the tickets the agent list calls overdue: an unanswered ticket
+whose first reply is due, and an open ticket whose resolution is due. It marks
+each ticket (`first_response_breach_notified_at`, `resolution_breach_notified_at`)
+in the very `update` that finds it, and notifies from the rows that `update`
+returns, so a second run, or one at the same moment, finds nothing and a target
+is announced once however often the job runs. The marking is not activity: it
+does not move the ticket in the list. The assignee is told; a ticket nobody has
+goes to the company's owner and admins. Changing a ticket's priority later can
+make a target that was never announced overdue, and that one is announced, but
+nothing is announced twice. A ticket answered or resolved late before the job
+reaches it is not announced, since there is nothing left to act on, and one that
+waits for the customer has stopped its resolution clock. The notification names
+the ticket by number and subject and links to it; it carries nothing the customer
+wrote.
+
 ### How a customer opens a ticket
 
 A customer has no account, so there is no session to write a policy for.
@@ -355,42 +372,43 @@ because the link is made at that moment; revoking does not cancel mail.
 
 ## The private functions
 
-| Function                                                 | Callable by            | Purpose                                                                          |
-| -------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------- |
-| `current_session_is_active()`                            | authenticated          | The gate used by every policy                                                    |
-| `current_org_id()`, `current_org_role()`                 | authenticated          | The caller's company and role; null without an active session                    |
-| `create_workspace(text, text)`, `delete_workspace()`     | authenticated          | Create a company as its owner; delete it (owner only)                            |
-| `protect_workspace_owner()`                              | trigger only           | Refuses to delete an owner's membership while the company exists                 |
-| `invite_member(text, text)`, `revoke_invitation(uuid)`   | authenticated          | Invite by email and take an invitation back; the role rules are inside           |
-| `pending_invitations()`, `accept_invitation(uuid)`       | authenticated          | The caller's own invitations, and joining the company of one of them             |
-| `change_member_role(uuid, text)`, `remove_member(uuid)`  | authenticated          | Change a member's role and remove a member; the role rules are inside            |
-| `list_my_sessions()`, `revoke_my_session(uuid)`          | authenticated          | The caller's own sessions                                                        |
-| `record_session_device(text, text)`                      | authenticated          | Upsert device info; purges the caller's expired sessions                         |
-| `expire_current_session()`                               | authenticated          | Deletes the caller's own session if it is past the lifetime                      |
-| `create_notification(...)`                               | `app_server` only      | Server-side notification creation                                                |
-| `claim_due_emails(integer)`                              | `app_server` only      | Hands out mail that is due, with its link and reply, under the caps              |
-| `mark_email_sent(uuid)`, `mark_email_failed(uuid, text)` | `app_server` only      | Settle a mail that was handed out                                                |
-| `get_public_workspace(text)`                             | `app_server` only      | The name of the company behind a public page address                             |
-| `submit_ticket(text, text, text, text, text)`            | `app_server` only      | Numbers and stores a customer's ticket and first message, and queues its mail    |
-| `get_ticket_thread(bytea)`                               | `app_server` only      | The public conversation behind a ticket link, or null                            |
-| `post_customer_reply(bytea, text)`                       | `app_server` only      | A customer's reply through a ticket link; reopens the ticket, tells the assignee |
-| `get_unusable_link(bytea)`                               | `app_server` only      | The company's name for a link that expired or was revoked, else null             |
-| `renew_ticket_link(bytea)`                               | `app_server` only      | Queues a new link to the ticket's own address for a link that no longer works    |
-| `revoke_ticket_links(uuid)`                              | authenticated          | Revokes every link of a ticket of the caller's company                           |
-| `post_message(uuid, text, boolean, text)`                | authenticated          | A reply or private note as the caller, in a ticket of their company              |
-| `queue_reply_email()`                                    | trigger only           | Queues the customer's mail for a public reply by staff                           |
-| `touch_ticket_on_message()`                              | trigger only           | Moves a ticket up the agent list when a message arrives                          |
-| `check_ticket_assignee()`                                | trigger only           | Refuses an assignee who is not in the ticket's company, holding their row        |
-| `touch_ticket_on_change()`                               | trigger only           | Moves a ticket up the agent list when its status, priority or assignee change    |
-| `unassign_departing_member()`                            | trigger only           | Takes a member's tickets off them when their membership ends                     |
-| `default_response_targets()`                             | definer functions only | The four default targets a new company starts with                               |
-| `add_default_response_targets()`                         | trigger only           | Gives a new company its four response targets                                    |
-| `set_ticket_targets()`                                   | trigger only           | Pauses and resumes the resolution clock, copies targets, sets the due times      |
-| `record_first_response()`                                | trigger only           | Records the first public reply by staff on its ticket                            |
-| `issue_ticket_link(uuid)`                                | nobody                 | Makes a link token; called only by `claim_due_emails`                            |
-| `run_scheduled_work()`                                   | the schedule only      | Every minute: asks `pg_net` to call the job route, if Vault holds both secrets   |
-| `handle_new_user()`, `handle_user_updated()`             | triggers only          | Keep `profiles` in step with `auth.users`                                        |
-| `session_max_age()`                                      | definer functions only | The lifetime limit                                                               |
+| Function                                                 | Callable by            | Purpose                                                                            |
+| -------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------- |
+| `current_session_is_active()`                            | authenticated          | The gate used by every policy                                                      |
+| `current_org_id()`, `current_org_role()`                 | authenticated          | The caller's company and role; null without an active session                      |
+| `create_workspace(text, text)`, `delete_workspace()`     | authenticated          | Create a company as its owner; delete it (owner only)                              |
+| `protect_workspace_owner()`                              | trigger only           | Refuses to delete an owner's membership while the company exists                   |
+| `invite_member(text, text)`, `revoke_invitation(uuid)`   | authenticated          | Invite by email and take an invitation back; the role rules are inside             |
+| `pending_invitations()`, `accept_invitation(uuid)`       | authenticated          | The caller's own invitations, and joining the company of one of them               |
+| `change_member_role(uuid, text)`, `remove_member(uuid)`  | authenticated          | Change a member's role and remove a member; the role rules are inside              |
+| `list_my_sessions()`, `revoke_my_session(uuid)`          | authenticated          | The caller's own sessions                                                          |
+| `record_session_device(text, text)`                      | authenticated          | Upsert device info; purges the caller's expired sessions                           |
+| `expire_current_session()`                               | authenticated          | Deletes the caller's own session if it is past the lifetime                        |
+| `create_notification(...)`                               | `app_server` only      | Server-side notification creation                                                  |
+| `claim_due_emails(integer)`                              | `app_server` only      | Hands out mail that is due, with its link and reply, under the caps                |
+| `mark_email_sent(uuid)`, `mark_email_failed(uuid, text)` | `app_server` only      | Settle a mail that was handed out                                                  |
+| `get_public_workspace(text)`                             | `app_server` only      | The name of the company behind a public page address                               |
+| `submit_ticket(text, text, text, text, text)`            | `app_server` only      | Numbers and stores a customer's ticket and first message, and queues its mail      |
+| `get_ticket_thread(bytea)`                               | `app_server` only      | The public conversation behind a ticket link, or null                              |
+| `post_customer_reply(bytea, text)`                       | `app_server` only      | A customer's reply through a ticket link; reopens the ticket, tells the assignee   |
+| `get_unusable_link(bytea)`                               | `app_server` only      | The company's name for a link that expired or was revoked, else null               |
+| `renew_ticket_link(bytea)`                               | `app_server` only      | Queues a new link to the ticket's own address for a link that no longer works      |
+| `revoke_ticket_links(uuid)`                              | authenticated          | Revokes every link of a ticket of the caller's company                             |
+| `post_message(uuid, text, boolean, text)`                | authenticated          | A reply or private note as the caller, in a ticket of their company                |
+| `queue_reply_email()`                                    | trigger only           | Queues the customer's mail for a public reply by staff                             |
+| `touch_ticket_on_message()`                              | trigger only           | Moves a ticket up the agent list when a message arrives                            |
+| `check_ticket_assignee()`                                | trigger only           | Refuses an assignee who is not in the ticket's company, holding their row          |
+| `touch_ticket_on_change()`                               | trigger only           | Moves a ticket up the agent list when its status, priority or assignee change      |
+| `unassign_departing_member()`                            | trigger only           | Takes a member's tickets off them when their membership ends                       |
+| `default_response_targets()`                             | definer functions only | The four default targets a new company starts with                                 |
+| `add_default_response_targets()`                         | trigger only           | Gives a new company its four response targets                                      |
+| `set_ticket_targets()`                                   | trigger only           | Pauses and resumes the resolution clock, copies targets, sets the due times        |
+| `record_first_response()`                                | trigger only           | Records the first public reply by staff on its ticket                              |
+| `notify_missed_targets()`                                | `app_server` only      | Announces targets that ran out, once each, to the assignee or the owner and admins |
+| `issue_ticket_link(uuid)`                                | nobody                 | Makes a link token; called only by `claim_due_emails`                              |
+| `run_scheduled_work()`                                   | the schedule only      | Every minute: asks `pg_net` to call the job route, if Vault holds both secrets     |
+| `handle_new_user()`, `handle_user_updated()`             | triggers only          | Keep `profiles` in step with `auth.users`                                          |
+| `session_max_age()`                                      | definer functions only | The lifetime limit                                                                 |
 
 ## Mail
 
@@ -422,7 +440,9 @@ do nothing. The function is `SECURITY DEFINER` with `search_path = ''` like the
 others, because it has to read `vault.decrypted_secrets`.
 
 It never touches the outbox itself: the app does that when the request arrives,
-through the three mail functions above. If the app is down the request fails and
+through the three mail functions above. The same request makes the app run
+`notify_missed_targets()` (see
+[Response targets](#response-targets-and-the-clocks-of-a-ticket)). If the app is down the request fails and
 the next minute tries again. The schedule is named `scheduled-work`; scheduling
 under an existing name replaces the job.
 

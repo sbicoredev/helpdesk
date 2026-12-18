@@ -184,7 +184,7 @@ trigger `tickets_set_targets` (before insert and before an update of `status` or
 | `resolved_at`                       | timestamptz | set when the status becomes `resolved`, cleared when it leaves it                                                                                          |
 | `paused_since`                      | timestamptz | when the ticket last left `open`; null exactly while it is open (`tickets_pause_matches_status`). `pending` and `resolved` both pause the resolution clock |
 | `paused_seconds`                    | integer     | not null, default 0; time spent away from `open` in earlier pauses. Added when the ticket opens again                                                      |
-| `first_response_breach_notified_at` | timestamptz | set once, when staff were told the first-reply target ran out                                                                                              |
+| `first_response_breach_notified_at` | timestamptz | set once, by `notify_missed_targets`, when staff were told the first-reply target ran out                                                                  |
 | `resolution_breach_notified_at`     | timestamptz | set once, when staff were told the resolution target ran out                                                                                               |
 
 Because the due times are always `created_at` plus the copied target plus the
@@ -309,6 +309,7 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261217082124_response_targets.sql`              | `response_targets` and the clock columns of `tickets` (generated, adjusted so old tickets can be filled in)      |
 | `20261217082214_response_targets_security.sql`     | default targets for each company, the clock and first-reply triggers, the backfill, RLS and read policy          |
 | `20261217084720_response_targets_editing.sql`      | the update grant on the two minute columns and the policy for the owner and admins                               |
+| `20261218024003_missed_target_notices.sql`         | `notify_missed_targets`, granted to `app_server`                                                                 |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.
