@@ -123,3 +123,40 @@ test("the list shows where each target stands and filters and sorts by overdue",
     .click();
   await expect(page.getByText("Missed by 2 h").first()).toBeVisible();
 });
+
+test("the scheduled job tells staff about a missed target once", async ({
+  page,
+  request,
+}) => {
+  const secret = process.env.JOB_SECRET;
+  expect(secret, "JOB_SECRET must be in .env for the e2e run").toBeTruthy();
+  const owner = await createUser("targets-notice");
+  const slug = await workspaceSlugOf(owner);
+  await createTicket(slug, { subject: "Gone quiet" });
+  await queryDb(
+    `update app.tickets set first_response_due_at = now() - interval '1 minute'
+     where subject = 'Gone quiet'`
+  );
+  const run = () =>
+    request.post("/api/jobs/scheduled", {
+      headers: { authorization: `Bearer ${secret}` },
+    });
+  const notices = async () =>
+    (
+      await queryDb<{ count: number }>(
+        `select count(*)::int as count from app.notifications n
+         join app.profiles p on p.id = n.user_id
+         where p.email = $1 and n.title like 'First reply overdue%'`,
+        [owner]
+      )
+    )[0]?.count;
+
+  expect((await run()).status()).toBe(200);
+  expect(await notices()).toBe(1);
+  expect((await run()).status()).toBe(200);
+  expect(await notices()).toBe(1);
+
+  await signIn(page, owner);
+  await open(page, "/dashboard/notifications");
+  await expect(page.getByText("First reply overdue on #1")).toBeVisible();
+});

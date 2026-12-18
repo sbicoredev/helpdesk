@@ -157,7 +157,9 @@ has the two Vault secrets; locally, trigger it yourself:
 curl -X POST -H "Authorization: Bearer $JOB_SECRET" http://localhost:3000/api/jobs/scheduled
 ```
 
-It answers with the counts: `{"emails":{"claimed":1,"sent":1,"failed":0}}`.
+It answers with the counts: `{"emails":{"claimed":1,"sent":1,"failed":0},"targets":{"notified":0}}`.
+The `targets` part is not mail: the same job announces missed response targets
+to staff as in-app notifications.
 
 **At least once.** If the server dies after Brevo accepted a message and before
 it was marked sent, the lease runs out and the message is sent again. A

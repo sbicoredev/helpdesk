@@ -35,4 +35,5 @@ test("the job route runs with the right secret", async ({ request }) => {
       failed: expect.any(Number),
     })
   );
+  expect(body.targets).toEqual({ notified: expect.any(Number) });
 });

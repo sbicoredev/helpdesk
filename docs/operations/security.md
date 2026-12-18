@@ -107,9 +107,10 @@ Stated plainly, so you can decide what to add:
 ## The scheduled job
 
 Once a minute the database calls `POST /api/jobs/scheduled` (see
-[Deployment](deployment.md#scheduled-work)). The route does one thing: it
-delivers outgoing mail that is due, under the per-company and daily caps. It
-takes no input, reads nothing for the caller and returns only counts.
+[Deployment](deployment.md#scheduled-work)). The route does two things: it
+delivers outgoing mail that is due, under the per-company and daily caps, and it
+announces response targets that have run out to the staff of the ticket's
+company. It takes no input, reads nothing for the caller and returns only counts.
 
 ### The job secret passes through a queue that database roles can read
 

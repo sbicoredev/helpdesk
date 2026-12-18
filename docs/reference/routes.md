@@ -48,13 +48,13 @@ Sign-in and OAuth redirects honour a requested target only when it passes
 
 ## Route handlers
 
-| Method and path                     | Purpose                                                                  | Limits                            |
-| ----------------------------------- | ------------------------------------------------------------------------ | --------------------------------- |
-| `GET /api/health`                   | Liveness and readiness probe                                             | none, by design                   |
-| `GET /api/session`                  | The signed-in user (or `null`) for the header and nav (`useSessionUser`) | API limiter, per IP then per user |
-| `GET /api/avatars/<uid>/<id>.<ext>` | Serves a private avatar if Storage RLS lets the caller read it           | API limiter, per IP then per user |
-| `GET /auth/callback`                | OAuth return leg: exchanges the code for a session cookie                | proxy page limit                  |
-| `POST /api/jobs/scheduled`          | Delivers mail that is due; called every minute by the database           | the job secret; no rate limit     |
+| Method and path                     | Purpose                                                                                     | Limits                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------- |
+| `GET /api/health`                   | Liveness and readiness probe                                                                | none, by design                   |
+| `GET /api/session`                  | The signed-in user (or `null`) for the header and nav (`useSessionUser`)                    | API limiter, per IP then per user |
+| `GET /api/avatars/<uid>/<id>.<ext>` | Serves a private avatar if Storage RLS lets the caller read it                              | API limiter, per IP then per user |
+| `GET /auth/callback`                | OAuth return leg: exchanges the code for a session cookie                                   | proxy page limit                  |
+| `POST /api/jobs/scheduled`          | Delivers mail that is due and announces missed targets; called every minute by the database | the job secret; no rate limit     |
 
 ### `GET /api/health`
 
@@ -94,11 +94,17 @@ Called by `pg_cron` through `pg_net` every minute (see
 [Deployment](../operations/deployment.md#scheduled-work)). The only credential
 is `Authorization: Bearer <JOB_SECRET>`; there is no session.
 
-| Answer | When                                                                            |
-| ------ | ------------------------------------------------------------------------------- |
-| 401    | the header is missing or wrong, or `JOB_SECRET` is not set. No body             |
-| 200    | the work ran: `{ "emails": { "claimed": 3, "sent": 3, "failed": 0 } }`          |
-| 500    | delivery itself threw (reported through `reportError`). `{ "error": "failed" }` |
+| Answer | When                                                                                                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------------- |
+| 401    | the header is missing or wrong, or `JOB_SECRET` is not set. No body                                                  |
+| 200    | both jobs ran: `{ "emails": { "claimed": 3, "sent": 3, "failed": 0 }, "targets": { "notified": 2 } }`                |
+| 500    | one of them threw (each failure is reported through `reportError`). `{ "error": "failed" }`. The other job still ran |
+
+The two jobs are independent: mail delivery (see [Email](../guides/email.md)) and
+`private.notify_missed_targets()`, which tells staff about tickets whose first
+reply or resolution has run out (see
+[Database security](../architecture/database-security.md#response-targets-and-the-clocks-of-a-ticket)).
+`notified` is the number of notifications made, so it is 0 on most runs.
 
 Other methods return 405. Responses carry `Cache-Control: no-store`. The secret
 is compared as two SHA-256 digests with `timingSafeEqual`
