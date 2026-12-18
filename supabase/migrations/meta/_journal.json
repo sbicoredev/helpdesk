@@ -211,6 +211,13 @@
       "when": 1797495734612,
       "tag": "20261217082214_response_targets_security",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797497240214,
+      "tag": "20261217084720_response_targets_editing",
+      "breakpoints": true
     }
   ]
 }

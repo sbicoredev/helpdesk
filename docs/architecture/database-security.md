@@ -232,6 +232,17 @@ for a dead session like the others. Nobody inserts or deletes a row: the trigger
 company is inserted, by any route, and a ticket can therefore always find the
 targets of its priority.
 
+The owner and the admins may `update` two columns, `first_response_minutes` and
+`resolution_minutes`, and nothing else: the priority and the company of a row
+stay as created. `response_targets_update` limits the rows to the caller's company
+and to the roles `owner` and `admin`, and its check repeats that, so for an
+agent, a member of another company or a dead session the statement matches no row
+and changes nothing, without an error. The app therefore treats "no row changed"
+as refusal and writes all four rows in one transaction. The table's checks hold
+the numbers to a range of one minute to 30 days and keep a first reply from being
+due after the resolution, whoever writes them. Editing a target does not move any
+ticket that already exists, because tickets copy the numbers.
+
 A ticket's clocks are columns on the ticket, kept by triggers so that every route
 that files, answers, resolves or reopens a ticket gets the same result.
 `tickets_set_targets` runs before an insert and before an update of `status` or
