@@ -22,6 +22,7 @@ app.tickets 1 ──< app.outbound_emails       (the confirmation of a ticket)
 app.tickets 1 ──< app.ticket_links
 app.organizations 1 ──< app.tickets 1 ──< app.messages
 app.organizations 1 ──< app.response_targets   (one row for each priority)
+app.tickets 1 ──< app.ticket_viewers >── 1 app.profiles   (who has a ticket open)
 ```
 
 Supabase owns `auth.users`, `auth.sessions`, `auth.identities` and
@@ -246,6 +247,28 @@ columns.
 | normal   | 8 hours     | 72 hours   |
 | low      | 24 hours    | 7 days     |
 
+## `app.ticket_viewers`
+
+Who has a ticket open right now. Each signed-in member writes their own row from
+the presence route about every ten seconds while the ticket is open and visible,
+and the scheduled job deletes rows nobody has refreshed for a minute. A row only
+says that someone looked recently; nothing depends on it. Members of the company
+can `select` its rows, `insert` a row for themselves and `update` their own.
+Nobody deletes through the API: the job does. A trigger stamps `last_seen_at`
+with the database's clock on every insert and update, so a caller cannot choose
+it.
+
+| Column            | Type        | Notes                                                                                                                  |
+| ----------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `ticket_id`       | uuid, PK    | with `user_id` the primary key; with `organization_id` a foreign key to `app.tickets (id, organization_id)`, cascade   |
+| `organization_id` | uuid        | not null; repeated from the ticket so policies need no join, and held equal to the ticket's company by the foreign key |
+| `user_id`         | uuid, PK    | FK to `app.profiles.id`, cascade                                                                                       |
+| `is_replying`     | boolean     | not null, default `false`: the member has started writing a reply to the customer. The only column a member may update |
+| `last_seen_at`    | timestamptz | not null, default now; set to the time of the statement by the trigger `ticket_viewers_stamp` on every write           |
+
+The primary key serves the read (one ticket's viewers). There is no other index:
+the table holds a row for each member and ticket looked at in the last minute.
+
 ## `app.ticket_links`
 
 The private link in a ticket mail. No grants and no policies: the server reaches
@@ -278,38 +301,40 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 
 ## Migrations
 
-| File                                               | Adds                                                                                                             |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `20261212081617_tables.sql`                        | schema `app`; `profiles`, `session_devices`, `notifications`, `notification_preferences` (generated)             |
-| `20261212081619_security.sql`                      | `app_server`, `private` functions, triggers, grants, RLS, avatar bucket and storage policies                     |
-| `20261212090000_session_expiry.sql`                | `private.session_max_age()` (7 days), `expire_current_session()`, updated session functions                      |
-| `20261214094216_drop_notification_preferences.sql` | drops `notification_preferences`, which nothing read                                                             |
-| `20261215081557_workspace_tables.sql`              | `organizations` and `memberships` (generated)                                                                    |
-| `20261215081603_workspace_security.sql`            | company functions, owner protection trigger, grants, RLS, and company-wide profile and avatar reads              |
-| `20261215094332_outbound_emails.sql`               | `outbound_emails` (generated)                                                                                    |
-| `20261215094349_email_outbox_security.sql`         | RLS on the outbox, `claim_due_emails`, `mark_email_sent`, `mark_email_failed`, grants to `app_server`            |
-| `20261216024959_scheduled_work.sql`                | extensions `pg_net` and `pg_cron`, `private.run_scheduled_work()`, the `scheduled-work` schedule                 |
-| `20261216031148_team_invitations.sql`              | `invitations`, `outbound_emails.invitation_id` and the indexes on them (generated)                               |
-| `20261216054023_team_invitations_security.sql`     | RLS and the policy on `invitations`, the four invitation functions, `claim_due_emails` skips closed invitations  |
-| `20261216061208_team_member_management.sql`        | `change_member_role` and `remove_member`                                                                         |
-| `20261216072954_tickets_tables.sql`                | `tickets` and `messages` (generated)                                                                             |
-| `20261216072955_tickets_security.sql`              | RLS, read grants and the company policies on `tickets` and `messages`                                            |
-| `20261216074427_ticket_counter.sql`                | `organizations.next_ticket_number` (generated)                                                                   |
-| `20261216074430_ticket_intake.sql`                 | `get_public_workspace` and `submit_ticket`, granted to `app_server`                                              |
-| `20261216124221_ticket_links.sql`                  | `ticket_links`, `outbound_emails.ticket_id` and the `ticket_confirmation` kind (generated)                       |
-| `20261216124224_ticket_links_security.sql`         | `issue_ticket_link`, `get_ticket_thread`, `claim_due_emails` with links, `submit_ticket` with its mail and limit |
-| `20261217044756_ticket_replies.sql`                | `post_message`, and the trigger that moves a ticket up when a message arrives                                    |
-| `20261217050931_ticket_assignee.sql`               | `tickets.assignee_id` and its foreign key (generated)                                                            |
-| `20261217050943_ticket_assignment_security.sql`    | the update grant and policy, the assignee check, activity on change, unassigning a member who leaves             |
-| `20261217064441_ticket_reply_mail.sql`             | `outbound_emails.message_id` and the `ticket_reply` kind (generated)                                             |
-| `20261217064448_ticket_reply_mail_security.sql`    | the trigger that queues a reply's mail, `claim_due_emails` with the author and text of a reply                   |
-| `20261217064836_customer_replies.sql`              | `post_customer_reply`, granted to `app_server`                                                                   |
-| `20261217070448_link_renewal_mail.sql`             | the `link_renewal` kind (generated)                                                                              |
-| `20261217070451_ticket_link_controls.sql`          | `revoke_ticket_links`, `get_unusable_link` and `renew_ticket_link`                                               |
-| `20261217082124_response_targets.sql`              | `response_targets` and the clock columns of `tickets` (generated, adjusted so old tickets can be filled in)      |
-| `20261217082214_response_targets_security.sql`     | default targets for each company, the clock and first-reply triggers, the backfill, RLS and read policy          |
-| `20261217084720_response_targets_editing.sql`      | the update grant on the two minute columns and the policy for the owner and admins                               |
-| `20261218024003_missed_target_notices.sql`         | `notify_missed_targets`, granted to `app_server`                                                                 |
+| File                                               | Adds                                                                                                                   |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `20261212081617_tables.sql`                        | schema `app`; `profiles`, `session_devices`, `notifications`, `notification_preferences` (generated)                   |
+| `20261212081619_security.sql`                      | `app_server`, `private` functions, triggers, grants, RLS, avatar bucket and storage policies                           |
+| `20261212090000_session_expiry.sql`                | `private.session_max_age()` (7 days), `expire_current_session()`, updated session functions                            |
+| `20261214094216_drop_notification_preferences.sql` | drops `notification_preferences`, which nothing read                                                                   |
+| `20261215081557_workspace_tables.sql`              | `organizations` and `memberships` (generated)                                                                          |
+| `20261215081603_workspace_security.sql`            | company functions, owner protection trigger, grants, RLS, and company-wide profile and avatar reads                    |
+| `20261215094332_outbound_emails.sql`               | `outbound_emails` (generated)                                                                                          |
+| `20261215094349_email_outbox_security.sql`         | RLS on the outbox, `claim_due_emails`, `mark_email_sent`, `mark_email_failed`, grants to `app_server`                  |
+| `20261216024959_scheduled_work.sql`                | extensions `pg_net` and `pg_cron`, `private.run_scheduled_work()`, the `scheduled-work` schedule                       |
+| `20261216031148_team_invitations.sql`              | `invitations`, `outbound_emails.invitation_id` and the indexes on them (generated)                                     |
+| `20261216054023_team_invitations_security.sql`     | RLS and the policy on `invitations`, the four invitation functions, `claim_due_emails` skips closed invitations        |
+| `20261216061208_team_member_management.sql`        | `change_member_role` and `remove_member`                                                                               |
+| `20261216072954_tickets_tables.sql`                | `tickets` and `messages` (generated)                                                                                   |
+| `20261216072955_tickets_security.sql`              | RLS, read grants and the company policies on `tickets` and `messages`                                                  |
+| `20261216074427_ticket_counter.sql`                | `organizations.next_ticket_number` (generated)                                                                         |
+| `20261216074430_ticket_intake.sql`                 | `get_public_workspace` and `submit_ticket`, granted to `app_server`                                                    |
+| `20261216124221_ticket_links.sql`                  | `ticket_links`, `outbound_emails.ticket_id` and the `ticket_confirmation` kind (generated)                             |
+| `20261216124224_ticket_links_security.sql`         | `issue_ticket_link`, `get_ticket_thread`, `claim_due_emails` with links, `submit_ticket` with its mail and limit       |
+| `20261217044756_ticket_replies.sql`                | `post_message`, and the trigger that moves a ticket up when a message arrives                                          |
+| `20261217050931_ticket_assignee.sql`               | `tickets.assignee_id` and its foreign key (generated)                                                                  |
+| `20261217050943_ticket_assignment_security.sql`    | the update grant and policy, the assignee check, activity on change, unassigning a member who leaves                   |
+| `20261217064441_ticket_reply_mail.sql`             | `outbound_emails.message_id` and the `ticket_reply` kind (generated)                                                   |
+| `20261217064448_ticket_reply_mail_security.sql`    | the trigger that queues a reply's mail, `claim_due_emails` with the author and text of a reply                         |
+| `20261217064836_customer_replies.sql`              | `post_customer_reply`, granted to `app_server`                                                                         |
+| `20261217070448_link_renewal_mail.sql`             | the `link_renewal` kind (generated)                                                                                    |
+| `20261217070451_ticket_link_controls.sql`          | `revoke_ticket_links`, `get_unusable_link` and `renew_ticket_link`                                                     |
+| `20261217082124_response_targets.sql`              | `response_targets` and the clock columns of `tickets` (generated, adjusted so old tickets can be filled in)            |
+| `20261217082214_response_targets_security.sql`     | default targets for each company, the clock and first-reply triggers, the backfill, RLS and read policy                |
+| `20261217084720_response_targets_editing.sql`      | the update grant on the two minute columns and the policy for the owner and admins                                     |
+| `20261218024003_missed_target_notices.sql`         | `notify_missed_targets`, granted to `app_server`                                                                       |
+| `20261219161258_ticket_viewers.sql`                | `ticket_viewers` (generated)                                                                                           |
+| `20261219161303_ticket_viewers_security.sql`       | the grants, policies and clock trigger on `ticket_viewers`, and `delete_stale_ticket_viewers`, granted to `app_server` |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

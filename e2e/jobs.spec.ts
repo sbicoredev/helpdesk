@@ -36,4 +36,5 @@ test("the job route runs with the right secret", async ({ request }) => {
     })
   );
   expect(body.targets).toEqual({ notified: expect.any(Number) });
+  expect(body.viewers).toEqual({ removed: expect.any(Number) });
 });

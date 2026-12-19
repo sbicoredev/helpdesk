@@ -26,6 +26,7 @@ reading `RATE_LIMIT_*` while a module loads would crash page-data collection.
 | Ticket form (`@ratelimit/ticket-submission`)             | client IP                                  | 5 per 600 s                                                               | `ticketSubmissionAction` and `renewTicketLinkAction`, after the general limiter |
 | Ticket replies by address (`@ratelimit/ticket-reply-ip`) | client IP                                  | 30 per 600 s                                                              | `replyToTicketAction`, after the general limiter                                |
 | Ticket replies by link (`@ratelimit/ticket-reply-link`)  | `link:` and the SHA-256 of the token       | 10 per 600 s                                                              | `replyToTicketAction`, after the address limit                                  |
+| Presence (`@ratelimit/presence`)                         | user id                                    | 60 per 60 s                                                               | `POST /api/tickets/<id>/presence`, once per call, after the session is read     |
 
 Notes on how they combine:
 
@@ -57,6 +58,13 @@ Notes on how they combine:
 - **Asking for a new ticket link shares the ticket form's limiter**, on purpose:
   every accepted request sends mail, so it is worth as much to an abuser. The
   database adds its own limit of three new links an hour for each ticket.
+- **Presence is limited once per call, by member.** An open, visible ticket calls
+  every 10 seconds (six calls a minute), so 60 a minute leaves room for several
+  tabs. The route is outside the proxy, so it limits itself, after the origin
+  and the session are checked and before the database is touched. There is no
+  per-IP check first: a request without a valid session costs no Redis command,
+  and one with a session is limited by whose it is. A tab that is told 429 or
+  503 simply tries again at its next poll.
 - **Signed-in actions have no per-IP limit of their own**; the proxy's background
   bucket (per IP) and the per-user, per-action limit apply.
 - **Per-user keys** put the user in the Redis prefix and the action name in the
