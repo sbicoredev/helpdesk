@@ -52,6 +52,27 @@ stopping a reply reports at once instead of at the next tick, and
   colleagues, instead of leaving an empty region that reads as "nobody".
 - **Advice only.** Nothing disables the composer or the send button.
 
+## Keeping the conversation current
+
+The same poll answers when the ticket last changed, so the page needs no second
+request to know it is out of date. `TicketPresence` is given the ticket's
+`updated_at` as of the render that produced the page. When a poll reports a
+**later** time, someone else added a message or changed the ticket and the page
+calls `router.refresh()`, which re-renders the Server Components with fresh data
+and keeps client state, so a half-written reply stays in the composer.
+
+The comparison is "later than", not "different from". After this member's own
+action the page is already ahead of the last poll, and an equality check would
+refresh for nothing. Private notes and replies both move `tickets.updated_at` (a
+trigger on `messages`), so a colleague's note refreshes the thread too.
+
+The ticket list is a Server Component, so it refreshes the same way: a small
+client component (`TicketListRefresh`) calls `router.refresh()` every 30 seconds
+while the tab is visible. The filters and the page number are in the URL, so
+they survive it. This costs page requests, which the proxy counts against the
+page limit ([Rate limiting](rate-limiting.md)), and no Redis commands beyond
+that.
+
 ## Why polling, and why a route
 
 The browser never talks to Supabase (see [Overview](overview.md)), so Realtime is

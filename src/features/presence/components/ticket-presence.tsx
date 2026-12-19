@@ -1,8 +1,9 @@
 "use client";
 
 import { EyeIcon, PenLineIcon, TriangleAlertIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 import { useTicketPresence } from "../hooks/use-ticket-presence";
 import { summarizeViewers } from "../summarize-viewers";
@@ -14,15 +15,36 @@ const ReplyingContext = createContext<(isReplying: boolean) => void>(
 /** The composer calls this with whether the member has a reply in progress. */
 export const useReportReplying = () => useContext(ReplyingContext);
 
+/**
+ * `updatedAt` is when the ticket last changed as of the render that produced
+ * this page, as an ISO 8601 string. A poll that reports a later change means
+ * someone else touched the ticket, so the page re-renders on the server.
+ */
 export const TicketPresence = ({
   ticketId,
+  updatedAt,
   children,
 }: {
   ticketId: string;
+  updatedAt: string;
   children: ReactNode;
 }) => {
+  const { refresh } = useRouter();
   const [isReplying, setIsReplying] = useState(false);
   const { data, isError } = useTicketPresence(ticketId, isReplying);
+  const polledUpdatedAt = data?.updatedAt;
+
+  useEffect(() => {
+    // Strictly later, not different: after this member's own action the page
+    // is already ahead of the last poll, and refreshing then would be wasted.
+    if (
+      polledUpdatedAt &&
+      Date.parse(polledUpdatedAt) > Date.parse(updatedAt)
+    ) {
+      refresh();
+    }
+  }, [polledUpdatedAt, updatedAt, refresh]);
+
   const summary = useMemo(
     () => (data && !isError ? summarizeViewers(data.viewers) : null),
     [data, isError]

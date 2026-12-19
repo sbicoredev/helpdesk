@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Container } from "~/components/container";
 import { TicketFilterBar } from "~/features/tickets/components/ticket-filter-bar";
 import { TicketList } from "~/features/tickets/components/ticket-list";
+import { TicketListRefresh } from "~/features/tickets/components/ticket-list-refresh";
 import { parsePageNumber } from "~/features/tickets/page-number";
 import { getTicketPage } from "~/features/tickets/server/ticket-service";
 import { parseTicketFilters } from "~/features/tickets/ticket-filters";
@@ -48,6 +49,7 @@ export default async function TicketsPage({ searchParams }: Props) {
           .
         </p>
       </div>
+      <TicketListRefresh />
       <TicketFilterBar filters={filters} />
       <TicketList
         filters={filters}
