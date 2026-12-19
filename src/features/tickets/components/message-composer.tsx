@@ -24,6 +24,7 @@ import { Textarea } from "~/components/ui/textarea";
 import { toast } from "~/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { ErrorMessage } from "~/constants/error-message";
+import { useReportReplying } from "~/features/presence";
 import { cn } from "~/lib/utils";
 import { mapToFormError } from "~/utils/form";
 
@@ -49,6 +50,7 @@ export const MessageComposer = ({
   requesterName: string;
 }) => {
   const { mutateAsync } = usePostMessage();
+  const reportReplying = useReportReplying();
 
   const form = useForm({
     defaultValues: {
@@ -56,6 +58,13 @@ export const MessageComposer = ({
       body: "",
       // A reply leaves the ticket waiting for the customer unless told otherwise.
       status: "pending" as TicketStatus,
+    },
+    listeners: {
+      // Only a reply with text in it counts as replying; a note is private.
+      onChange: ({ formApi }) => {
+        const { mode, body } = formApi.state.values;
+        reportReplying(mode === "reply" && body.trim() !== "");
+      },
     },
     validators: { onSubmit: composeMessageSchema },
     onSubmit: async ({ value, formApi }) => {
@@ -82,6 +91,7 @@ export const MessageComposer = ({
         });
         // Back to a reply: a note is a deliberate choice, every time.
         formApi.reset();
+        reportReplying(false);
       }
     },
   });
