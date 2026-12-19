@@ -12,11 +12,17 @@ type PresenceState = {
 
 const useTicketPresence = vi.hoisted(() => vi.fn());
 vi.mock("../hooks/use-ticket-presence", () => ({ useTicketPresence }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 const TICKET_ID = "7f9c24e8-3b1a-4f1e-9d6a-2c8b5e1f0a42";
+const PAGE_UPDATED_AT = "2026-12-19T10:00:00.000Z";
 
-const answer = (viewers: PresenceResponse["viewers"]): PresenceState => ({
-  data: { viewers, updatedAt: "2026-12-19T10:00:00.000Z" },
+const answer = (
+  viewers: PresenceResponse["viewers"],
+  updatedAt = PAGE_UPDATED_AT
+): PresenceState => ({
+  data: { viewers, updatedAt },
   isError: false,
 });
 
@@ -41,13 +47,15 @@ const Typing = () => {
   );
 };
 
-const setup = (state: PresenceState) => {
+const tree = (updatedAt: string) => (
+  <TicketPresence ticketId={TICKET_ID} updatedAt={updatedAt}>
+    <Typing />
+  </TicketPresence>
+);
+
+const setup = (state: PresenceState, updatedAt = PAGE_UPDATED_AT) => {
   useTicketPresence.mockReturnValue(state);
-  render(
-    <TicketPresence ticketId={TICKET_ID}>
-      <Typing />
-    </TicketPresence>
-  );
+  return render(tree(updatedAt));
 };
 
 beforeEach(() => {
@@ -104,5 +112,49 @@ describe("TicketPresence", () => {
     await user.click(screen.getByRole("button", { name: "start reply" }));
 
     expect(useTicketPresence).toHaveBeenLastCalledWith(TICKET_ID, true);
+  });
+
+  it("refreshes the page when the poll reports a later change", () => {
+    setup(answer([], "2026-12-19T10:00:05.000Z"));
+
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("does not refresh when the poll matches the page", () => {
+    setup(answer([]));
+
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("does not refresh when the page is already ahead of the poll", () => {
+    setup(answer([], "2026-12-19T09:59:00.000Z"));
+
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("does not refresh before the first poll has answered", () => {
+    setup({ data: undefined, isError: false });
+
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("refreshes once per change, not on every poll or re-render", () => {
+    const later = answer([], "2026-12-19T10:00:05.000Z");
+    const view = setup(later);
+    expect(refresh).toHaveBeenCalledOnce();
+
+    useTicketPresence.mockReturnValue(
+      answer([bob], "2026-12-19T10:00:05.000Z")
+    );
+    view.rerender(tree(PAGE_UPDATED_AT));
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("stops asking once the refreshed page has caught up", () => {
+    const view = setup(answer([], "2026-12-19T10:00:05.000Z"));
+    expect(refresh).toHaveBeenCalledOnce();
+
+    view.rerender(tree("2026-12-19T10:00:05.000Z"));
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });

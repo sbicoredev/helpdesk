@@ -45,7 +45,10 @@ export default async function TicketPage({ params }: Props) {
         <ArrowLeftIcon data-icon="inline-start" />
         All tickets
       </Link>
-      <TicketPresence ticketId={conversation.ticket.id}>
+      <TicketPresence
+        ticketId={conversation.ticket.id}
+        updatedAt={conversation.ticket.updatedAt.toISOString()}
+      >
         <TicketConversation
           controls={
             <TicketProperties
