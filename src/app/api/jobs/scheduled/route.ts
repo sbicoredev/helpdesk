@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { serverEnv } from "~/env/server";
 import { deliverDueEmails } from "~/features/email/server/deliver-due-emails";
+import { deleteStaleViewers } from "~/features/presence/server/delete-stale-viewers";
 import { notifyMissedTargets } from "~/features/response-targets/server/notify-missed-targets";
 import { reportError } from "~/lib/error-reporter";
 import { isAuthorizedJob } from "~/server/job-auth";
@@ -19,13 +20,18 @@ export async function POST(request: Request) {
   ) {
     return new NextResponse(null, { status: 401 });
   }
-  // Independent jobs: one failing must not stop the other from running.
-  const [emails, targets] = await Promise.allSettled([
+  // Independent jobs: one failing must not stop the others.
+  const [emails, targets, viewers] = await Promise.allSettled([
     deliverDueEmails(),
     notifyMissedTargets(),
+    deleteStaleViewers(),
   ]);
-  if (emails.status === "rejected" || targets.status === "rejected") {
-    for (const result of [emails, targets]) {
+  if (
+    emails.status === "rejected" ||
+    targets.status === "rejected" ||
+    viewers.status === "rejected"
+  ) {
+    for (const result of [emails, targets, viewers]) {
       if (result.status === "rejected") {
         reportError(result.reason, { scope: "scheduled-jobs" });
       }
@@ -33,7 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "failed" }, { status: 500 });
   }
   return NextResponse.json(
-    { emails: emails.value, targets: targets.value },
+    { emails: emails.value, targets: targets.value, viewers: viewers.value },
     { headers: { "Cache-Control": "no-store" } }
   );
 }

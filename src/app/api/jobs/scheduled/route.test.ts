@@ -4,11 +4,15 @@ const SECRET = "0123456789abcdef0123456789abcdef";
 const env = vi.hoisted(() => ({ JOB_SECRET: undefined as string | undefined }));
 const deliverDueEmails = vi.hoisted(() => vi.fn());
 const notifyMissedTargets = vi.hoisted(() => vi.fn());
+const deleteStaleViewers = vi.hoisted(() => vi.fn());
 const reportError = vi.hoisted(() => vi.fn());
 
 vi.mock("~/env/server", () => ({ serverEnv: env }));
 vi.mock("~/features/email/server/deliver-due-emails", () => ({
   deliverDueEmails,
+}));
+vi.mock("~/features/presence/server/delete-stale-viewers", () => ({
+  deleteStaleViewers,
 }));
 vi.mock("~/features/response-targets/server/notify-missed-targets", () => ({
   notifyMissedTargets,
@@ -28,6 +32,7 @@ const call = (authorization?: string) =>
 beforeEach(() => {
   vi.resetAllMocks();
   env.JOB_SECRET = SECRET;
+  deleteStaleViewers.mockResolvedValue({ removed: 0 });
 });
 
 describe("POST /api/jobs/scheduled", () => {
@@ -35,6 +40,7 @@ describe("POST /api/jobs/scheduled", () => {
     expect((await call()).status).toBe(401);
     expect(deliverDueEmails).not.toHaveBeenCalled();
     expect(notifyMissedTargets).not.toHaveBeenCalled();
+    expect(deleteStaleViewers).not.toHaveBeenCalled();
   });
 
   it("refuses a wrong secret", async () => {
@@ -49,15 +55,17 @@ describe("POST /api/jobs/scheduled", () => {
     expect(notifyMissedTargets).not.toHaveBeenCalled();
   });
 
-  it("delivers due mail, announces missed targets and reports both", async () => {
+  it("delivers due mail, announces missed targets, forgets stale viewers and reports all three", async () => {
     deliverDueEmails.mockResolvedValue({ claimed: 3, sent: 2, failed: 1 });
     notifyMissedTargets.mockResolvedValue({ notified: 4 });
+    deleteStaleViewers.mockResolvedValue({ removed: 5 });
     const response = await call(`Bearer ${SECRET}`);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
       emails: { claimed: 3, sent: 2, failed: 1 },
       targets: { notified: 4 },
+      viewers: { removed: 5 },
     });
   });
 
@@ -91,5 +99,24 @@ describe("POST /api/jobs/scheduled", () => {
     deliverDueEmails.mockRejectedValue(new Error("smtp down"));
     await call(`Bearer ${SECRET}`);
     expect(reportError).toHaveBeenCalledTimes(3);
+  });
+
+  it("still delivers mail and announces targets when forgetting viewers fails", async () => {
+    deliverDueEmails.mockResolvedValue({ claimed: 1, sent: 1, failed: 0 });
+    notifyMissedTargets.mockResolvedValue({ notified: 1 });
+    deleteStaleViewers.mockRejectedValue(new Error("db down"));
+
+    expect((await call(`Bearer ${SECRET}`)).status).toBe(500);
+    expect(deliverDueEmails).toHaveBeenCalledOnce();
+    expect(notifyMissedTargets).toHaveBeenCalledOnce();
+    expect(reportError).toHaveBeenCalledOnce();
+  });
+
+  it("still forgets stale viewers when mail fails", async () => {
+    deliverDueEmails.mockRejectedValue(new Error("smtp down"));
+    notifyMissedTargets.mockResolvedValue({ notified: 0 });
+
+    expect((await call(`Bearer ${SECRET}`)).status).toBe(500);
+    expect(deleteStaleViewers).toHaveBeenCalledOnce();
   });
 });

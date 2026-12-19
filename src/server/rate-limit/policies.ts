@@ -22,6 +22,7 @@ let passwordAttempts: Ratelimit | undefined;
 let ticketSubmissions: Ratelimit | undefined;
 let ticketRepliesByIp: Ratelimit | undefined;
 let ticketRepliesByLink: Ratelimit | undefined;
+let presence: Ratelimit | undefined;
 
 // General API rate limit
 export function getGeneralRateLimit(): Ratelimit {
@@ -168,6 +169,24 @@ export function getTicketReplyLinkRateLimit(): Ratelimit {
     prefix: "@ratelimit/ticket-reply-link",
   });
   return ticketRepliesByLink;
+}
+
+// Open tickets tell the server they are still being looked at every ten
+// seconds, so one visible tab makes six calls a minute. The limit is per member
+// and leaves room for several tabs and for the extra call that follows a change
+// of focus or of what is being typed; it is there to stop a script, not people.
+export const PRESENCE_REQUESTS_PER_USER = { max: 60, window: "60 s" } as const;
+
+export function getPresenceRateLimit(): Ratelimit {
+  presence ??= new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(
+      PRESENCE_REQUESTS_PER_USER.max,
+      PRESENCE_REQUESTS_PER_USER.window
+    ),
+    prefix: "@ratelimit/presence",
+  });
+  return presence;
 }
 
 // Optional: Per-user (after auth)

@@ -32,6 +32,8 @@ relative to the repository root.
   private functions, session lifetime, storage policies, pgTAP.
 - [Server actions](architecture/server-actions.md): client hierarchy, errors,
   authorization.
+- [Presence](architecture/presence.md): who has a ticket open, the route behind
+  it and what it costs on the free Redis.
 - [Rate limiting](architecture/rate-limiting.md): every limiter, fail mode and
   client IP resolution.
 - [Data layer](architecture/data-layer.md): Drizzle, `withRls`, migrations,

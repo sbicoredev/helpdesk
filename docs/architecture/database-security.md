@@ -22,7 +22,7 @@ fails with "permission denied" instead of returning rows.
 
 - `app`: the tables (`profiles`, `session_devices`, `notifications`,
   `organizations`, `memberships`, `invitations`, `outbound_emails`, `tickets`,
-  `messages`, `ticket_links`, `response_targets`). See
+  `messages`, `ticket_links`, `response_targets`, `ticket_viewers`). See
   [Database schema](../reference/database-schema.md).
 - `private`: `SECURITY DEFINER` functions. `EXECUTE` is revoked from `PUBLIC` and
   granted per role; every function pins `search_path = ''`.
@@ -277,6 +277,37 @@ waits for the customer has stopped its resolution clock. The notification names
 the ticket by number and subject and links to it; it carries nothing the customer
 wrote.
 
+### Who has a ticket open
+
+`ticket_viewers` has one row for each member and ticket looked at in the last
+minute. Members of a company `select` its rows. A member may `insert` a row for
+themselves in their own company and `update` `is_replying` and `last_seen_at` on
+their own row; the policies check the company and `auth.uid()` both ways, so a
+colleague's row cannot be written, claimed or moved to another ticket (the
+columns that name them have no `update` grant). Nobody can `delete`. The trigger
+`ticket_viewers_stamp` sets `last_seen_at` to the time of the statement on every
+insert and update, whatever the caller wrote, so a member cannot make themselves
+look present for longer than they were, and refreshing a row is any update to it.
+All three policies go through `current_org_id()` and fail closed for a dead
+session.
+
+The foreign key to the ticket includes the company, like the one on `messages`, so
+a row cannot pair a ticket with another company even for a caller who knows a
+ticket's id. Foreign key checks do not apply row level security, so a guessed
+id of another company's ticket gives a violation of that key, the same one a
+missing ticket gives. The route does not rely on this alone: it reads the ticket
+under the caller's policies first and answers 404 for both.
+
+The rows are advice for the next agent and gate nothing: they never block a reply
+and are not read when a message is sent. `delete_stale_ticket_viewers()` is granted
+to `app_server` only and is what the scheduled job runs. It deletes rows whose
+`last_seen_at` is older than a minute, in every company, and returns how many it
+removed. The presence route reads only the last 30 seconds, so the extra half
+minute exists only so a slow poll is not deleted under the reader. Deleting an
+account or a workspace removes its rows through the foreign keys; a member who is
+removed from a company leaves no name behind, because the route joins to
+`profiles` and a removed member's profile is no longer visible to the company.
+
 ### How a customer opens a ticket
 
 A customer has no account, so there is no session to write a policy for.
@@ -405,6 +436,8 @@ because the link is made at that moment; revoking does not cancel mail.
 | `set_ticket_targets()`                                   | trigger only           | Pauses and resumes the resolution clock, copies targets, sets the due times        |
 | `record_first_response()`                                | trigger only           | Records the first public reply by staff on its ticket                              |
 | `notify_missed_targets()`                                | `app_server` only      | Announces targets that ran out, once each, to the assignee or the owner and admins |
+| `delete_stale_ticket_viewers()`                          | `app_server` only      | Deletes viewer rows nobody has refreshed for a minute                              |
+| `stamp_ticket_viewer()`                                  | trigger only           | Sets a viewer row's time to the database's clock on every write                    |
 | `issue_ticket_link(uuid)`                                | nobody                 | Makes a link token; called only by `claim_due_emails`                              |
 | `run_scheduled_work()`                                   | the schedule only      | Every minute: asks `pg_net` to call the job route, if Vault holds both secrets     |
 | `handle_new_user()`, `handle_user_updated()`             | triggers only          | Keep `profiles` in step with `auth.users`                                          |
@@ -442,7 +475,8 @@ others, because it has to read `vault.decrypted_secrets`.
 It never touches the outbox itself: the app does that when the request arrives,
 through the three mail functions above. The same request makes the app run
 `notify_missed_targets()` (see
-[Response targets](#response-targets-and-the-clocks-of-a-ticket)). If the app is down the request fails and
+[Response targets](#response-targets-and-the-clocks-of-a-ticket)) and
+`delete_stale_ticket_viewers()` (see [Who has a ticket open](#who-has-a-ticket-open)). If the app is down the request fails and
 the next minute tries again. The schedule is named `scheduled-work`; scheduling
 under an existing name replaces the job.
 
@@ -499,7 +533,7 @@ notification; a failure in the notification never blocks sign-up.
 role attributes, profile RLS and column grants, revoked, banned
 and expired sessions, company isolation (rows, profiles and pictures of two
 companies), creating and deleting a company,
-`app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), changing roles and removing members, the mail outbox (leases, backoff, caps, who may call what), the scheduled-work function and its schedule, avatar storage policies, notifications,
+`app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), changing roles and removing members, the mail outbox (leases, backoff, caps, who may call what), who has a ticket open (own rows only, company isolation, the cleanup), the scheduled-work function and its schedule, avatar storage policies, notifications,
 session functions and the auth triggers. Each file is a transaction
 that rolls back.
 

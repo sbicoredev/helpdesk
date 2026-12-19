@@ -1,7 +1,7 @@
 -- Who may do what, read from the catalogs: roles, schema and table grants,
 -- function EXECUTE rights and RLS flags. No data is needed.
 begin;
-select plan(39);
+select plan(40);
 
 -- app_server: the role the Next.js server logs in as ---------------------------
 select is((select rolcanlogin from pg_roles where rolname = 'app_server'), true,
@@ -32,8 +32,8 @@ select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p
    join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'private' and has_function_privilege('app_server', p.oid, 'execute')),
-  array['claim_due_emails', 'create_notification', 'get_public_workspace', 'get_ticket_thread', 'get_unusable_link', 'mark_email_failed', 'mark_email_sent', 'notify_missed_targets', 'post_customer_reply', 'renew_ticket_link', 'submit_ticket'],
-  'the only private functions app_server can run are create_notification, the three that hand out and settle mail, the one that announces missed targets, and the six that take in, show and answer a ticket and give a customer a new link');
+  array['claim_due_emails', 'create_notification', 'delete_stale_ticket_viewers', 'get_public_workspace', 'get_ticket_thread', 'get_unusable_link', 'mark_email_failed', 'mark_email_sent', 'notify_missed_targets', 'post_customer_reply', 'renew_ticket_link', 'submit_ticket'],
+  'the only private functions app_server can run are create_notification, the three that hand out and settle mail, the one that announces missed targets, the one that forgets stale ticket viewers, and the six that take in, show and answer a ticket and give a customer a new link');
 
 -- Tables ----------------------------------------------------------------------
 select is(
@@ -44,7 +44,7 @@ select is(
   (select array_agg(c.relname::text order by c.relname) from pg_class c
    join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'app' and c.relkind = 'r'),
-  array['invitations', 'memberships', 'messages', 'notifications', 'organizations', 'outbound_emails', 'profiles', 'response_targets', 'session_devices', 'ticket_links', 'tickets'],
+  array['invitations', 'memberships', 'messages', 'notifications', 'organizations', 'outbound_emails', 'profiles', 'response_targets', 'session_devices', 'ticket_links', 'ticket_viewers', 'tickets'],
   'schema app holds exactly the expected tables (new tables need grants and policies on purpose)');
 select is(has_schema_privilege('anon', 'app', 'USAGE'), false,
   'anon has no USAGE on schema app');
@@ -121,6 +121,14 @@ select is(
      and has_column_privilege('authenticated', 'app.response_targets', a.attname, 'update')),
   array['first_response_minutes', 'resolution_minutes'],
   'authenticated can update only the two minute columns of response_targets');
+
+select is(
+  (select array_agg(a.attname::text order by a.attname)
+   from pg_attribute a
+   where a.attrelid = 'app.ticket_viewers'::regclass and a.attnum > 0 and not a.attisdropped
+     and has_column_privilege('authenticated', 'app.ticket_viewers', a.attname, 'update')),
+  array['is_replying'],
+  'authenticated can update only is_replying on ticket_viewers');
 
 -- Functions in `private` -----------------------------------------------------
 select is(

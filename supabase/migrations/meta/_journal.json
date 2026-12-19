@@ -225,6 +225,20 @@
       "when": 1797561603596,
       "tag": "20261218024003_missed_target_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797696778644,
+      "tag": "20261219161258_ticket_viewers",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797696783272,
+      "tag": "20261219161303_ticket_viewers_security",
+      "breakpoints": true
     }
   ]
 }
