@@ -91,8 +91,8 @@ folder and those of the members of their own company.
 
 ### `POST /api/tickets/<id>/presence`
 
-Meant to be called by an open ticket about every ten seconds while its tab is
-visible (see [Presence](../architecture/presence.md)). It needs a session and a company;
+The ticket page calls it about every ten seconds while its tab is visible (see
+[Presence](../architecture/presence.md)). It needs a session and a company;
 the body is `{ "isReplying": boolean }`. The call writes and carries the session
 cookie, so it also needs an `Origin` header equal to the app's own origin
 (`NEXT_PUBLIC_APP_URL`); the browser sends one on every POST.

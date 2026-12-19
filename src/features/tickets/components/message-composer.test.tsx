@@ -9,6 +9,10 @@ vi.mock("../hooks/use-post-message", () => ({
   usePostMessage: () => ({ mutateAsync }),
 }));
 vi.mock("~/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
+const reportReplying = vi.hoisted(() => vi.fn());
+vi.mock("~/features/presence", () => ({
+  useReportReplying: () => reportReplying,
+}));
 
 const TICKET_ID = "7f9c24e8-3b1a-4f1e-9d6a-2c8b5e1f0a42";
 
@@ -111,5 +115,49 @@ describe("MessageComposer", () => {
       await screen.findByText("That ticket no longer exists.")
     ).toBeVisible();
     expect(screen.getByLabelText("Reply to Pat")).toHaveValue("Hello");
+  });
+
+  it("reports a reply in progress, and stops when the text is cleared", async () => {
+    const user = setup();
+    const box = screen.getByLabelText("Reply to Pat");
+
+    await user.type(box, "Hi");
+    expect(reportReplying).toHaveBeenLastCalledWith(true);
+
+    await user.clear(box);
+    expect(reportReplying).toHaveBeenLastCalledWith(false);
+  });
+
+  it("does not report whitespace or a private note as replying", async () => {
+    const user = setup();
+
+    await user.type(screen.getByLabelText("Reply to Pat"), "   ");
+    expect(reportReplying).toHaveBeenLastCalledWith(false);
+
+    await user.type(screen.getByLabelText("Reply to Pat"), "Draft");
+    expect(reportReplying).toHaveBeenLastCalledWith(true);
+    await user.click(screen.getByRole("button", { name: "Private note" }));
+    expect(reportReplying).toHaveBeenLastCalledWith(false);
+  });
+
+  it("stops reporting once the reply is sent", async () => {
+    const user = setup();
+
+    await user.type(screen.getByLabelText("Reply to Pat"), "Unplug it.");
+    await user.click(screen.getByRole("button", { name: "Send reply" }));
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce());
+    await waitFor(() => expect(reportReplying).toHaveBeenLastCalledWith(false));
+  });
+
+  it("keeps reporting a reply the server refused, since the text is still there", async () => {
+    mutateAsync.mockResolvedValue({ serverError: "Nope." });
+    const user = setup();
+
+    await user.type(screen.getByLabelText("Reply to Pat"), "Hello");
+    await user.click(screen.getByRole("button", { name: "Send reply" }));
+
+    await screen.findByText("Nope.");
+    expect(reportReplying).toHaveBeenLastCalledWith(true);
   });
 });

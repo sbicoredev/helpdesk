@@ -27,6 +27,31 @@ tickets being looked at now. The row of someone who closes the tab stays for up
 to 30 seconds more: nothing tells the server the tab has gone, and a call from a
 closing page is not reliable enough to depend on.
 
+## What the ticket page does
+
+The ticket page wraps its conversation, composer and link button in
+`TicketPresence` (`src/features/presence/components/ticket-presence.tsx`). It
+holds whether this member is replying and runs one query that posts it
+(`useTicketPresence`). The query key contains `isReplying`, so starting or
+stopping a reply reports at once instead of at the next tick, and
+`placeholderData: keepPreviousData` keeps the last answer on screen meanwhile.
+
+- **Replying.** The composer reports through `useReportReplying()`: true only for
+  a reply (not a private note) with text that is not just whitespace, false again
+  after it is sent. A refused send keeps the text, so it keeps reporting true.
+- **Visible tabs only.** TanStack Query does not run `refetchInterval` ticks
+  while the tab is hidden, so a forgotten background tab makes no calls. The
+  query has `staleTime: 0` because the app's default of a minute would make the
+  refetch on focus a no-op.
+- **The notice.** A colleague who is replying gets an amber box that says so in
+  words and suggests checking with them first; colleagues who are only reading
+  get a quiet line. The region is always in the page (`role="status"`, hidden
+  while empty) so that a screen reader announces a change rather than an
+  insertion. Colour is never the only signal.
+- **A failed poll.** The page says it cannot check who else is here, and shows no
+  colleagues, instead of leaving an empty region that reads as "nobody".
+- **Advice only.** Nothing disables the composer or the send button.
+
 ## Why polling, and why a route
 
 The browser never talks to Supabase (see [Overview](overview.md)), so Realtime is

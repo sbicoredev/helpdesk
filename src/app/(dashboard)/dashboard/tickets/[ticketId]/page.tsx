@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 
 import { Container } from "~/components/container";
 import { buttonVariants } from "~/components/ui/button";
+import { TicketPresence } from "~/features/presence";
 import { MessageComposer } from "~/features/tickets/components/message-composer";
 import { RevokeTicketLinksButton } from "~/features/tickets/components/revoke-ticket-links-button";
 import { TicketConversation } from "~/features/tickets/components/ticket-conversation";
@@ -44,25 +45,27 @@ export default async function TicketPage({ params }: Props) {
         <ArrowLeftIcon data-icon="inline-start" />
         All tickets
       </Link>
-      <TicketConversation
-        controls={
-          <TicketProperties
-            assigneeId={conversation.ticket.assigneeId}
-            assignees={conversation.assignees}
-            currentUserId={user.id}
-            priority={conversation.ticket.priority}
-            status={conversation.ticket.status}
-            ticketId={conversation.ticket.id}
-          />
-        }
-        messages={conversation.messages}
-        ticket={conversation.ticket}
-      />
-      <MessageComposer
-        requesterName={conversation.ticket.requesterName}
-        ticketId={conversation.ticket.id}
-      />
-      <RevokeTicketLinksButton ticketId={conversation.ticket.id} />
+      <TicketPresence ticketId={conversation.ticket.id}>
+        <TicketConversation
+          controls={
+            <TicketProperties
+              assigneeId={conversation.ticket.assigneeId}
+              assignees={conversation.assignees}
+              currentUserId={user.id}
+              priority={conversation.ticket.priority}
+              status={conversation.ticket.status}
+              ticketId={conversation.ticket.id}
+            />
+          }
+          messages={conversation.messages}
+          ticket={conversation.ticket}
+        />
+        <MessageComposer
+          requesterName={conversation.ticket.requesterName}
+          ticketId={conversation.ticket.id}
+        />
+        <RevokeTicketLinksButton ticketId={conversation.ticket.id} />
+      </TicketPresence>
     </Container>
   );
 }
