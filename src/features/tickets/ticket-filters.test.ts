@@ -27,6 +27,15 @@ describe("parseTicketFilters", () => {
     ).toEqual({ status: "open", targets: "overdue", sort: "due" });
   });
 
+  it("reads the search, tidied, alone or with the filters", () => {
+    expect(parseTicketFilters({ q: "  broken   lamp " })).toEqual({
+      query: "broken lamp",
+    });
+    expect(
+      parseTicketFilters({ q: "#42", status: "open", sort: "due" })
+    ).toEqual({ query: "#42", status: "open", sort: "due" });
+  });
+
   it("has no filters when none are given", () => {
     expect(parseTicketFilters({})).toEqual({});
   });
@@ -44,6 +53,9 @@ describe("parseTicketFilters", () => {
     ["a repeated target filter", { targets: ["overdue", "overdue"] }],
     ["an unknown order", { sort: "oldest" }],
     ["a repeated order", { sort: ["due", "due"] }],
+    ["an empty search", { q: "" }],
+    ["a blank search", { q: "   " }],
+    ["a repeated search", { q: ["a", "b"] }],
   ])("ignores %s", (_name, params) => {
     expect(parseTicketFilters(params)).toEqual({});
   });
@@ -76,6 +88,15 @@ describe("ticketListHref", () => {
     );
   });
 
+  it("puts the search first and encodes it", () => {
+    expect(ticketListHref({ query: "broken lamp" })).toBe(
+      "/dashboard/tickets?q=broken+lamp"
+    );
+    expect(ticketListHref({ query: "a&b=c#d", status: "open" }, 2)).toBe(
+      "/dashboard/tickets?q=a%26b%3Dc%23d&status=open&page=2"
+    );
+  });
+
   it("keeps the filters and the page", () => {
     expect(ticketListHref({ status: "open" })).toBe(
       "/dashboard/tickets?status=open"
@@ -93,6 +114,10 @@ describe("hasTicketFilters", () => {
     expect(hasTicketFilters({ assignee: "unassigned" })).toBe(true);
     expect(hasTicketFilters({ status: "resolved" })).toBe(true);
     expect(hasTicketFilters({ targets: "overdue" })).toBe(true);
+  });
+
+  it("counts a search as one", () => {
+    expect(hasTicketFilters({ query: "lamp" })).toBe(true);
   });
 
   it("does not count the order as a filter", () => {

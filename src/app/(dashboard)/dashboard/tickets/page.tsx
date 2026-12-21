@@ -4,6 +4,7 @@ import { Container } from "~/components/container";
 import { TicketFilterBar } from "~/features/tickets/components/ticket-filter-bar";
 import { TicketList } from "~/features/tickets/components/ticket-list";
 import { TicketListRefresh } from "~/features/tickets/components/ticket-list-refresh";
+import { TicketSearch } from "~/features/tickets/components/ticket-search";
 import { parsePageNumber } from "~/features/tickets/page-number";
 import { getTicketPage } from "~/features/tickets/server/ticket-service";
 import { parseTicketFilters } from "~/features/tickets/ticket-filters";
@@ -18,6 +19,7 @@ type Param = string | string[] | undefined;
 type Props = {
   searchParams: Promise<{
     page?: Param;
+    q?: Param;
     status?: Param;
     assignee?: Param;
     targets?: Param;
@@ -50,6 +52,7 @@ export default async function TicketsPage({ searchParams }: Props) {
         </p>
       </div>
       <TicketListRefresh />
+      <TicketSearch filters={filters} />
       <TicketFilterBar filters={filters} />
       <TicketList
         filters={filters}

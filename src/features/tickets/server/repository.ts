@@ -54,8 +54,19 @@ const nextDueAt = sql`least(
   case when ${tickets.status} = 'open' then ${tickets.resolutionDueAt} end
 )`;
 
+/**
+ * Tickets the search function finds in the caller's company: by words in the
+ * subject, the requester's name or any message, by number, or by the start of
+ * the requester's address. It is a function because a plain query under Row
+ * Level Security cannot use the text search indexes; it finds the company
+ * itself, so there is no company to pass.
+ */
+const foundBySearch = (query: string) =>
+  sql`${tickets.id} in (select ticket_id from private.search_tickets(${query}))`;
+
 function filterConditions(filters: TicketFilters, userId: string) {
   return [
+    filters.query ? foundBySearch(filters.query) : undefined,
     filters.targets === "overdue" ? overdue : undefined,
     filters.status ? eq(tickets.status, filters.status) : undefined,
     filters.assignee === "me" ? eq(tickets.assigneeId, userId) : undefined,

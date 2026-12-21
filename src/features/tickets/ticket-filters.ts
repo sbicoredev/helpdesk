@@ -1,3 +1,4 @@
+import { parseSearchQuery } from "./search-query";
 import type { TicketStatus } from "./types";
 import { isTicketStatus } from "./types";
 
@@ -13,6 +14,8 @@ export const TICKET_SORTS = ["due"] as const;
 export type TicketSort = (typeof TICKET_SORTS)[number];
 
 export type TicketFilters = {
+  /** Words, a ticket number or the start of an email address. */
+  query?: string;
   status?: TicketStatus;
   assignee?: AssigneeFilter;
   targets?: TargetFilter;
@@ -30,14 +33,19 @@ const isTargetFilter = (value: unknown): value is TargetFilter =>
 const isTicketSort = (value: unknown): value is TicketSort =>
   TICKET_SORTS.some((sort) => sort === value);
 
-/** The filters in `?status=`, `?assignee=` and `?targets=`, and the order in `?sort=`; anything else is ignored. */
+/** The search in `?q=`, the filters in `?status=`, `?assignee=` and `?targets=`, and the order in `?sort=`; anything else is ignored. */
 export function parseTicketFilters(params: {
+  q?: Param;
   status?: Param;
   assignee?: Param;
   targets?: Param;
   sort?: Param;
 }): TicketFilters {
   const filters: TicketFilters = {};
+  const query = parseSearchQuery(params.q);
+  if (query) {
+    filters.query = query;
+  }
   if (isTicketStatus(params.status)) {
     filters.status = params.status;
   }
@@ -55,28 +63,32 @@ export function parseTicketFilters(params: {
 
 /** The address of a page of the list with the given filters and order kept. */
 export function ticketListHref(filters: TicketFilters, page = 1) {
-  const query = new URLSearchParams();
+  const params = new URLSearchParams();
+  if (filters.query) {
+    params.set("q", filters.query);
+  }
   if (filters.status) {
-    query.set("status", filters.status);
+    params.set("status", filters.status);
   }
   if (filters.assignee) {
-    query.set("assignee", filters.assignee);
+    params.set("assignee", filters.assignee);
   }
   if (filters.targets) {
-    query.set("targets", filters.targets);
+    params.set("targets", filters.targets);
   }
   if (filters.sort) {
-    query.set("sort", filters.sort);
+    params.set("sort", filters.sort);
   }
   if (page > 1) {
-    query.set("page", String(page));
+    params.set("page", String(page));
   }
-  const text = query.toString();
+  const text = params.toString();
   return text ? `/dashboard/tickets?${text}` : "/dashboard/tickets";
 }
 
-/** Whether the list is narrowed. The order does not narrow it. */
+/** Whether the list is narrowed, by a search or a filter. The order does not narrow it. */
 export const hasTicketFilters = (filters: TicketFilters) =>
+  filters.query !== undefined ||
   filters.status !== undefined ||
   filters.assignee !== undefined ||
   filters.targets !== undefined;
