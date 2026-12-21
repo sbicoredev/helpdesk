@@ -374,7 +374,12 @@ that a search matches whole words only, not "refun" for "refund".
 A customer has no account, so there is no session to write a policy for.
 `app_server` has no table privileges; the server instead runs two functions it
 was granted by name. `get_public_workspace(slug)` returns the company name and
-nothing else. `submit_ticket(...)` stores a ticket and its first message.
+nothing else. `submit_ticket(slug, name, email, subject, message, wants_upload)`
+stores a ticket and its first message. The last argument defaults to false; when
+the form has files to send it is true, and the function returns the token of an
+`upload` link for that message (otherwise null). It makes that link through
+`issue_upload_link`, which is granted to nobody, so the server cannot mint one
+for a ticket of its choosing.
 
 The number is taken by updating `organizations.next_ticket_number`. The update
 locks the company row until the transaction ends, so simultaneous submissions
@@ -410,6 +415,11 @@ at `view` links only (a check constraint keeps the two shapes apart: a message f
 an `upload` link, none for a `view` link), so an upload token cannot read the
 thread, reply or be renewed. See [A customer's files](#a-customers-files).
 
+An `upload` link lasts 15 minutes. Its token is returned once, to the request
+that filed the ticket, and only its hash is stored. Using it does not revoke it:
+within those minutes the attach call can be repeated, and the three-file limit on
+the message is what bounds it. `revoke_ticket_links` closes it with the others.
+
 Only `claim_due_emails` can make a view link (`issue_ticket_link` has no grant), so the
 server cannot mint links for tickets of its own choosing. The token is made at the
 moment the mail is handed out, because the mail is the only place it is written.
@@ -425,8 +435,9 @@ asking at all.
 
 ### How a customer replies
 
-`post_customer_reply(hash, body)` is the only way a customer writes into a
-ticket, and it takes nothing but the link and the text. The ticket, the company
+`post_customer_reply(hash, body, attachment_ids)` is the only way a customer adds
+to a ticket, and it takes nothing but the link, the text and the ids of files
+already stored for it (none by default). The ticket, the company
 and the author all come from the link: the author is the name the customer gave
 when they filed the request, the message is public and has no `author_id`, and a
 customer cannot write a note, pick a status or name another ticket.
@@ -440,6 +451,11 @@ assignee or status take turns. It then adds the message, sets the status to
 `open` when it was `pending` or `resolved`, and, when the ticket has an
 assignee, creates an in-app notification for them with a link to the ticket. An
 unassigned ticket notifies nobody; it already shows in the unassigned count.
+
+The files must be pending, undiscarded customer uploads of that ticket, at most
+3, and a name given twice counts once. As with `post_message` it is all or
+nothing, with the same error codes: a refused reply writes no message, attaches
+nothing and leaves the status alone.
 
 The server limits replies per IP address and per link (see
 [Rate limiting](rate-limiting.md)), because the database cannot tell a customer
@@ -473,6 +489,13 @@ revoked:
 
 A file's id is not a secret that protects it: every check above also tests the
 link's ticket, so knowing another ticket's file id gets nothing.
+
+On the ticket page the reply form reserves through the view link and names the
+files in `post_customer_reply`. A new request is filed first, because there is no
+ticket to hang a file on before that: the form asks for an upload link, sends one
+file per request and then calls `attach_first_message_files` once. The ticket
+stands whatever happens to the files, and the form names those that did not
+arrive.
 
 ### Revoking and renewing links
 
@@ -520,13 +543,13 @@ because the link is made at that moment; revoking does not cancel mail.
 | `claim_due_emails(integer)`                               | `app_server` only      | Hands out mail that is due, with its link and reply, under the caps                                      |
 | `mark_email_sent(uuid)`, `mark_email_failed(uuid, text)`  | `app_server` only      | Settle a mail that was handed out                                                                        |
 | `get_public_workspace(text)`                              | `app_server` only      | The name of the company behind a public page address                                                     |
-| `submit_ticket(text, text, text, text, text)`             | `app_server` only      | Numbers and stores a customer's ticket and first message, and queues its mail                            |
+| `submit_ticket(text, text, text, text, text, boolean)`    | `app_server` only      | Numbers and stores a customer's ticket and first message, queues its mail, returns any upload token      |
 | `get_ticket_thread(bytea)`                                | `app_server` only      | The public conversation, with its files, behind a view link, or null                                     |
 | `reserve_customer_attachment(bytea, text, text, integer)` | `app_server` only      | A pending file row on the link's ticket; the oldest of more than three gives way                         |
 | `discard_customer_attachment(bytea, uuid)`                | `app_server` only      | Gives up a pending customer file of the link's ticket                                                    |
 | `attach_first_message_files(bytea, uuid[])`               | `app_server` only      | Puts the pending files on the first message of a new ticket, through an upload link                      |
 | `get_customer_attachment(bytea, uuid)`                    | `app_server` only      | Path, name and type of a file on a public message of the view link's ticket                              |
-| `post_customer_reply(bytea, text)`                        | `app_server` only      | A customer's reply through a ticket link; reopens the ticket, tells the assignee                         |
+| `post_customer_reply(bytea, text, uuid[])`                | `app_server` only      | A customer's reply and its files through a view link; reopens the ticket, tells the assignee             |
 | `get_unusable_link(bytea)`                                | `app_server` only      | The company's name for a link that expired or was revoked, else null                                     |
 | `renew_ticket_link(bytea)`                                | `app_server` only      | Queues a new link to the ticket's own address for a link that no longer works                            |
 | `revoke_ticket_links(uuid)`                               | authenticated          | Revokes every link of a ticket of the caller's company                                                   |
@@ -547,6 +570,7 @@ because the link is made at that moment; revoking does not cancel mail.
 | `delete_stale_ticket_viewers()`                           | `app_server` only      | Deletes viewer rows nobody has refreshed for a minute                                                    |
 | `stamp_ticket_viewer()`                                   | trigger only           | Sets a viewer row's time to the database's clock on every write                                          |
 | `issue_ticket_link(uuid)`                                 | nobody                 | Makes a link token; called only by `claim_due_emails`                                                    |
+| `issue_upload_link(uuid, uuid)`                           | nobody                 | Makes a 15-minute upload token for a new ticket's first message; called only by `submit_ticket`          |
 | `run_scheduled_work()`                                    | the schedule only      | Every minute: asks `pg_net` to call the job route, if Vault holds both secrets                           |
 | `handle_new_user()`, `handle_user_updated()`              | triggers only          | Keep `profiles` in step with `auth.users`                                                                |
 | `session_max_age()`                                       | definer functions only | The lifetime limit                                                                                       |
@@ -654,7 +678,7 @@ notification; a failure in the notification never blocks sign-up.
 role attributes, profile RLS and column grants, revoked, banned
 and expired sessions, company isolation (rows, profiles and pictures of two
 companies), creating and deleting a company,
-`app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), changing roles and removing members, the mail outbox (leases, backoff, caps, who may call what), who has a ticket open (own rows only, company isolation, the cleanup), searching tickets (words, numbers, addresses, company isolation, the indexes), files on tickets (the bucket, pending uploads and their limit, attaching, who may download what, link purposes), the scheduled-work function and its schedule, avatar storage policies, notifications,
+`app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), changing roles and removing members, the mail outbox (leases, backoff, caps, who may call what), who has a ticket open (own rows only, company isolation, the cleanup), searching tickets (words, numbers, addresses, company isolation, the indexes), files on tickets (the bucket, pending uploads and their limit, attaching, who may download what, link purposes, a new ticket's upload link and a customer's reply with files), the scheduled-work function and its schedule, avatar storage policies, notifications,
 session functions and the auth triggers. Each file is a transaction
 that rolls back.
 

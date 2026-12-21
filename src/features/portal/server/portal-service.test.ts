@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ActionError } from "~/server/actions/action-error";
 
+const insertTicket = vi.fn();
 const insertCustomerReply = vi.fn();
 const insertLinkRenewal = vi.fn();
 const findUnusableLinkCompany = vi.fn();
@@ -11,16 +12,38 @@ vi.mock("./repository", () => ({
   findUnusableLinkCompany,
   insertCustomerReply,
   insertLinkRenewal,
-  insertTicket: vi.fn(),
+  insertTicket,
 }));
 
-const { getUnusableLinkCompany, renewTicketLink, replyToTicket } = await import(
-  "./portal-service"
-);
+const { getUnusableLinkCompany, renewTicketLink, replyToTicket, submitTicket } =
+  await import("./portal-service");
 const { LINK_CLOSED_MESSAGE } = await import("./reply-error");
 
 const TOKEN = "A".repeat(43);
 const SHA256_HEX = /^[0-9a-f]{64}$/u;
+
+describe("submitTicket", () => {
+  const input = {
+    slug: "acme",
+    name: "Pat",
+    email: "pat@example.com",
+    subject: "Hi",
+    message: "Hello",
+    website: "",
+    withFiles: true,
+  };
+
+  it("hands back the upload token the database made", async () => {
+    insertTicket.mockResolvedValue("upload-token");
+    expect(await submitTicket(input)).toBe("upload-token");
+    expect(insertTicket).toHaveBeenCalledExactlyOnceWith(input);
+  });
+
+  it("hands back null when no files were announced", async () => {
+    insertTicket.mockResolvedValue(null);
+    expect(await submitTicket({ ...input, withFiles: false })).toBeNull();
+  });
+});
 
 describe("replyToTicket", () => {
   beforeEach(() => {
@@ -29,17 +52,22 @@ describe("replyToTicket", () => {
 
   it("stores the reply under the hash of the token, never the token", async () => {
     insertCustomerReply.mockResolvedValue(undefined);
-    await replyToTicket({ token: TOKEN, body: "Still broken" });
+    await replyToTicket({
+      token: TOKEN,
+      body: "Still broken",
+      attachmentIds: ["f1"],
+    });
     expect(insertCustomerReply).toHaveBeenCalledOnce();
-    const [hash, body] = insertCustomerReply.mock.calls[0] ?? [];
+    const [hash, body, attachmentIds] = insertCustomerReply.mock.calls[0] ?? [];
     expect(hash).toMatch(SHA256_HEX);
     expect(hash).not.toContain(TOKEN);
     expect(body).toBe("Still broken");
+    expect(attachmentIds).toEqual(["f1"]);
   });
 
   it("refuses a token that cannot be a link without asking the database", async () => {
     await expect(
-      replyToTicket({ token: "short", body: "Hello" })
+      replyToTicket({ token: "short", body: "Hello", attachmentIds: [] })
     ).rejects.toMatchObject({
       message: LINK_CLOSED_MESSAGE,
     });
@@ -50,9 +78,11 @@ describe("replyToTicket", () => {
     insertCustomerReply.mockImplementation(() => {
       throw new Error("Failed query", { cause: { code: "P0002" } });
     });
-    const failure = await replyToTicket({ token: TOKEN, body: "Hello" }).catch(
-      (error: unknown) => error
-    );
+    const failure = await replyToTicket({
+      token: TOKEN,
+      body: "Hello",
+      attachmentIds: [],
+    }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(ActionError);
     expect((failure as ActionError).message).toBe(LINK_CLOSED_MESSAGE);
   });
@@ -62,9 +92,9 @@ describe("replyToTicket", () => {
     insertCustomerReply.mockImplementation(() => {
       throw boom;
     });
-    await expect(replyToTicket({ token: TOKEN, body: "Hello" })).rejects.toBe(
-      boom
-    );
+    await expect(
+      replyToTicket({ token: TOKEN, body: "Hello", attachmentIds: [] })
+    ).rejects.toBe(boom);
   });
 });
 

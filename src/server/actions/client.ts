@@ -18,6 +18,7 @@ import { loggerMiddleware } from "./middleware/logger";
 import {
   authRoutesRateLimitMiddleware,
   generalRateLimitMiddleware,
+  ticketFileRateLimitMiddleware,
   ticketReplyRateLimitMiddleware,
   ticketSubmissionRateLimitMiddleware,
 } from "./middleware/rate-limit";
@@ -68,6 +69,11 @@ export const ticketSubmissionAction = rateLimitedPublicAction.use(
 /** A customer's reply on a ticket page: no session, limited per IP and per link. */
 export const ticketReplyAction = rateLimitedPublicAction.use(
   ticketReplyRateLimitMiddleware
+);
+
+/** A customer's files on a ticket page: no session, limited per IP and per link. */
+export const ticketFileAction = rateLimitedPublicAction.use(
+  ticketFileRateLimitMiddleware
 );
 
 /** Authenticated client: requires valid session */

@@ -16,6 +16,8 @@ import {
 } from "~/components/ui/card";
 import { FieldGroup } from "~/components/ui/field";
 import { ErrorMessage } from "~/constants/error-message";
+import { AttachmentPicker } from "~/features/attachments/components/attachment-picker";
+import { useQueuedFiles } from "~/features/attachments/hooks/use-queued-files";
 import { MESSAGE_MAX_LENGTH } from "~/features/tickets/types";
 import { mapToFormError } from "~/utils/form";
 
@@ -24,7 +26,7 @@ import {
   EMAIL_MAX_LENGTH,
   NAME_MAX_LENGTH,
   SUBJECT_MAX_LENGTH,
-  submitTicketSchema,
+  ticketFormSchema,
 } from "../schemas";
 import { TextField } from "./text-field";
 
@@ -37,6 +39,8 @@ export const TicketForm = ({
 }) => {
   const { mutateAsync } = useSubmitTicket();
   const [submitted, setSubmitted] = useState(false);
+  const [failedFiles, setFailedFiles] = useState<string[]>([]);
+  const queued = useQueuedFiles();
 
   const form = useForm({
     defaultValues: {
@@ -47,9 +51,13 @@ export const TicketForm = ({
       message: "",
       website: "",
     },
-    validators: { onSubmit: submitTicketSchema },
+    validators: { onSubmit: ticketFormSchema },
     onSubmit: async ({ value, formApi }) => {
-      const { validationErrors, serverError } = await mutateAsync(value);
+      const { result, failedFiles: notSent } = await mutateAsync({
+        input: value,
+        files: queued.files,
+      });
+      const { validationErrors, serverError } = result ?? {};
       if (validationErrors) {
         formApi.setErrorMap({
           onSubmit: {
@@ -60,6 +68,7 @@ export const TicketForm = ({
       } else if (serverError) {
         formApi.setErrorMap({ onSubmit: { form: serverError, fields: {} } });
       } else {
+        setFailedFiles(notSent);
         setSubmitted(true);
       }
     },
@@ -85,6 +94,18 @@ export const TicketForm = ({
             by email.
           </CardDescription>
         </CardHeader>
+        {failedFiles.length > 0 ? (
+          <CardContent>
+            <Alert className="border border-amber-500/20 bg-amber-500/10">
+              <AlertTriangleIcon />
+              <AlertTitle>Some files did not arrive</AlertTitle>
+              <AlertDescription>
+                Your request was sent without {failedFiles.join(", ")}. You can
+                add files by replying on the page the link in our message opens.
+              </AlertDescription>
+            </Alert>
+          </CardContent>
+        ) : null}
       </Card>
     );
   }
@@ -158,6 +179,12 @@ export const TicketForm = ({
                 />
               )}
             </form.Field>
+
+            <form.Subscribe selector={(state) => state.isSubmitting}>
+              {(isSubmitting) => (
+                <AttachmentPicker disabled={isSubmitting} uploads={queued} />
+              )}
+            </form.Subscribe>
 
             {/* The trap field. Off screen, out of the tab order and hidden from
                 screen readers, so only a script that fills every input finds it. */}

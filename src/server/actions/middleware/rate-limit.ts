@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import type { Ratelimit } from "@upstash/ratelimit";
 import { createMiddleware } from "next-safe-action";
 
 import { ErrorMessage } from "~/constants/error-message";
@@ -9,6 +10,8 @@ import { checkRateLimit } from "~/server/rate-limit/check";
 import {
   getAuthRoutesRateLimit,
   getGeneralRateLimit,
+  getTicketFileIpRateLimit,
+  getTicketFileLinkRateLimit,
   getTicketReplyIpRateLimit,
   getTicketReplyLinkRateLimit,
   getTicketSubmissionRateLimit,
@@ -56,31 +59,48 @@ export const ticketSubmissionRateLimitMiddleware = createMiddleware().define(
 );
 
 /**
- * Replies to a ticket are limited per IP address and per link. The link's key
- * is a hash, so the token never reaches Redis. The middleware runs before the
- * input is validated: a missing or malformed token has no link to count, and
- * the action refuses it later.
+ * What a customer does with a ticket link is limited per IP address and per
+ * link. The link's key is a hash, so the token never reaches Redis. The
+ * middleware runs before the input is validated: a missing or malformed token
+ * has no link to count, and the action refuses it later. The token is read from
+ * a plain object or from a FormData, which is how a file arrives.
  */
-export const ticketReplyRateLimitMiddleware = createMiddleware().define(
-  async ({ next, clientInput }) => {
+const linkRateLimitMiddleware = (
+  getIpLimiter: () => Ratelimit,
+  getLinkLimiter: () => Ratelimit
+) =>
+  createMiddleware().define(async ({ next, clientInput }) => {
     if (serverEnv.RATE_LIMIT_ENABLED) {
       const ip = await getIP();
-      const byIp = await checkRateLimit(getTicketReplyIpRateLimit(), ip);
+      const byIp = await checkRateLimit(getIpLimiter(), ip);
       if (!byIp.ok) {
         throw new ActionError(ErrorMessage.rateLimit.tooManyRequest);
       }
-      const token = (clientInput as { token?: unknown } | null)?.token;
+      const token = tokenOf(clientInput);
       if (typeof token === "string") {
         const key = createHash("sha256").update(token, "utf8").digest("hex");
-        const byLink = await checkRateLimit(
-          getTicketReplyLinkRateLimit(),
-          `link:${key}`
-        );
+        const byLink = await checkRateLimit(getLinkLimiter(), `link:${key}`);
         if (!byLink.ok) {
           throw new ActionError(ErrorMessage.rateLimit.tooManyRequest);
         }
       }
     }
     return await next();
-  }
+  });
+
+const tokenOf = (clientInput: unknown) =>
+  clientInput instanceof FormData
+    ? clientInput.get("token")
+    : (clientInput as { token?: unknown } | null)?.token;
+
+/** Replies to a ticket. */
+export const ticketReplyRateLimitMiddleware = linkRateLimitMiddleware(
+  getTicketReplyIpRateLimit,
+  getTicketReplyLinkRateLimit
+);
+
+/** Files sent from the customer pages: uploads, giving them up, attaching them. */
+export const ticketFileRateLimitMiddleware = linkRateLimitMiddleware(
+  getTicketFileIpRateLimit,
+  getTicketFileLinkRateLimit
 );

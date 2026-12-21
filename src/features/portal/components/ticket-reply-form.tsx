@@ -11,10 +11,12 @@ import { Card, CardContent } from "~/components/ui/card";
 import { FieldGroup } from "~/components/ui/field";
 import { toast } from "~/components/ui/toast";
 import { ErrorMessage } from "~/constants/error-message";
+import { AttachmentPicker } from "~/features/attachments/components/attachment-picker";
 import type { TicketStatus } from "~/features/tickets/types";
 import { MESSAGE_MAX_LENGTH } from "~/features/tickets/types";
 import { mapToFormError } from "~/utils/form";
 
+import { useCustomerAttachments } from "../hooks/use-customer-attachments";
 import { useReplyToTicket } from "../hooks/use-reply-to-ticket";
 import { replyToTicketSchema } from "../schemas";
 import { TextField } from "./text-field";
@@ -38,12 +40,16 @@ export const TicketReplyForm = ({
 }) => {
   const { mutateAsync } = useReplyToTicket();
   const router = useRouter();
+  const uploads = useCustomerAttachments(token);
 
   const form = useForm({
-    defaultValues: { token, body: "" },
+    defaultValues: { token, body: "", attachmentIds: [] as string[] },
     validators: { onSubmit: replyToTicketSchema },
     onSubmit: async ({ value, formApi }) => {
-      const { validationErrors, serverError } = await mutateAsync(value);
+      const { validationErrors, serverError } = await mutateAsync({
+        ...value,
+        attachmentIds: uploads.attachmentIds,
+      });
       if (validationErrors) {
         formApi.setErrorMap({
           onSubmit: {
@@ -56,6 +62,7 @@ export const TicketReplyForm = ({
       } else {
         toast.add({ type: "success", description: "Reply sent." });
         formApi.reset();
+        uploads.reset();
         router.refresh();
       }
     },
@@ -100,11 +107,13 @@ export const TicketReplyForm = ({
               )}
             </form.Field>
 
+            <AttachmentPicker uploads={uploads} />
+
             <form.Subscribe selector={selectSubmitState}>
               {([canSubmit, isSubmitting]) => (
                 <ButtonSpinner
                   className="w-fit"
-                  disabled={!canSubmit}
+                  disabled={!canSubmit || uploads.isUploading}
                   spin={isSubmitting}
                 >
                   {isSubmitting ? "Sending…" : "Send reply"}

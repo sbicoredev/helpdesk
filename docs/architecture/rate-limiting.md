@@ -13,20 +13,22 @@ reading `RATE_LIMIT_*` while a module loads would crash page-data collection.
 
 ## Every limiter
 
-| Limiter (Redis prefix)                                   | Key                                        | Limit                                                                     | Applied by                                                                      |
-| -------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| General (`@ratelimit/general`)                           | client IP                                  | `RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 5 per 60 s)              | `src/proxy.ts` for pages and router prefetches; `rateLimitedPublicAction`       |
-| Background (`@ratelimit/background`)                     | client IP                                  | `BACKGROUND_RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 100 per 60 s) | `src/proxy.ts` for Server Action calls and browser prefetches                   |
-| API (`@ratelimit/api`)                                   | `ip:<ip>`, then `user:<id>` once signed in | `API_RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 120 per 60 s)        | `/api/session` and `/api/avatars/*`, which the proxy does not cover             |
-| Auth (`@ratelimit/auth`)                                 | client IP                                  | `AUTH_RATE_LIMIT_MAX` per `AUTH_RATE_LIMIT_TTL` s (default 5 per 60 s)    | `authRoutesActionClient`: sign-in, sign-up, codes, password reset               |
-| Per user (`@ratelimit/user/<user id>`)                   | action name, within the user's own prefix  | `RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 5 per 60 s)              | `rateLimitedAuthenticatedAction`                                                |
-| One-time codes, burst (`@ratelimit/otp`)                 | e-mail address, lower-cased and trimmed    | 5 per 300 s                                                               | `limitOtpAttempts` (see [below](#one-time-codes))                               |
-| One-time codes, daily (`@ratelimit/otp-daily`)           | the same e-mail address                    | 20 per 24 h                                                               | `limitOtpAttempts`                                                              |
-| Password guesses (`@ratelimit/password`)                 | user id                                    | 5 per 900 s                                                               | re-authentication in change password and delete account                         |
-| Ticket form (`@ratelimit/ticket-submission`)             | client IP                                  | 5 per 600 s                                                               | `ticketSubmissionAction` and `renewTicketLinkAction`, after the general limiter |
-| Ticket replies by address (`@ratelimit/ticket-reply-ip`) | client IP                                  | 30 per 600 s                                                              | `replyToTicketAction`, after the general limiter                                |
-| Ticket replies by link (`@ratelimit/ticket-reply-link`)  | `link:` and the SHA-256 of the token       | 10 per 600 s                                                              | `replyToTicketAction`, after the address limit                                  |
-| Presence (`@ratelimit/presence`)                         | user id                                    | 60 per 60 s                                                               | `POST /api/tickets/<id>/presence`, once per call, after the session is read     |
+| Limiter (Redis prefix)                                   | Key                                        | Limit                                                                     | Applied by                                                                                   |
+| -------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| General (`@ratelimit/general`)                           | client IP                                  | `RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 5 per 60 s)              | `src/proxy.ts` for pages and router prefetches; `rateLimitedPublicAction`                    |
+| Background (`@ratelimit/background`)                     | client IP                                  | `BACKGROUND_RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 100 per 60 s) | `src/proxy.ts` for Server Action calls and browser prefetches                                |
+| API (`@ratelimit/api`)                                   | `ip:<ip>`, then `user:<id>` once signed in | `API_RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 120 per 60 s)        | `/api/session`, `/api/avatars/*` and `/api/attachments/*`, outside the proxy                 |
+| Auth (`@ratelimit/auth`)                                 | client IP                                  | `AUTH_RATE_LIMIT_MAX` per `AUTH_RATE_LIMIT_TTL` s (default 5 per 60 s)    | `authRoutesActionClient`: sign-in, sign-up, codes, password reset                            |
+| Per user (`@ratelimit/user/<user id>`)                   | action name, within the user's own prefix  | `RATE_LIMIT_MAX` per `RATE_LIMIT_TTL` s (default 5 per 60 s)              | `rateLimitedAuthenticatedAction`                                                             |
+| One-time codes, burst (`@ratelimit/otp`)                 | e-mail address, lower-cased and trimmed    | 5 per 300 s                                                               | `limitOtpAttempts` (see [below](#one-time-codes))                                            |
+| One-time codes, daily (`@ratelimit/otp-daily`)           | the same e-mail address                    | 20 per 24 h                                                               | `limitOtpAttempts`                                                                           |
+| Password guesses (`@ratelimit/password`)                 | user id                                    | 5 per 900 s                                                               | re-authentication in change password and delete account                                      |
+| Ticket form (`@ratelimit/ticket-submission`)             | client IP                                  | 5 per 600 s                                                               | `ticketSubmissionAction` and `renewTicketLinkAction`, after the general limiter              |
+| Ticket replies by address (`@ratelimit/ticket-reply-ip`) | client IP                                  | 30 per 600 s                                                              | `replyToTicketAction`, after the general limiter                                             |
+| Ticket replies by link (`@ratelimit/ticket-reply-link`)  | `link:` and the SHA-256 of the token       | 10 per 600 s                                                              | `replyToTicketAction`, after the address limit                                               |
+| Customer files by address (`@ratelimit/ticket-file-ip`)  | client IP                                  | 30 per 600 s                                                              | `ticketFileAction`: a customer's upload, discard and attach calls, after the general limiter |
+| Customer files by link (`@ratelimit/ticket-file-link`)   | `link:` and the SHA-256 of the token       | 15 per 600 s                                                              | `ticketFileAction`, after the address limit                                                  |
+| Presence (`@ratelimit/presence`)                         | user id                                    | 60 per 60 s                                                               | `POST /api/tickets/<id>/presence`, once per call, after the session is read                  |
 
 Notes on how they combine:
 
@@ -55,6 +57,10 @@ Notes on how they combine:
   link) writing to one. The key is a hash, so the token never reaches Redis. The
   middleware runs before the input is validated, so a missing or malformed token
   is counted against the address only.
+- **Customer files have their own two limits**, keyed like the reply limits, and
+  their three actions share them. A message of three files costs three or four
+  calls, so one link has room for about five such messages in ten minutes. The
+  key is the hash of whichever token was sent, view or upload.
 - **Asking for a new ticket link shares the ticket form's limiter**, on purpose:
   every accepted request sends mail, so it is worth as much to an abuser. The
   database adds its own limit of three new links an hour for each ticket.

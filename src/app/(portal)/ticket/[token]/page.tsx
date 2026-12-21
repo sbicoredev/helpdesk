@@ -31,7 +31,7 @@ export default async function TicketPage({ params }: Props) {
   if (thread) {
     return (
       <div className="flex flex-col gap-4">
-        <TicketThread thread={thread} />
+        <TicketThread thread={thread} token={token} />
         <TicketReplyForm status={thread.status} token={token} />
       </div>
     );

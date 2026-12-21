@@ -288,6 +288,13 @@
       "when": 1797834236783,
       "tag": "20261221062356_customer_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797834768432,
+      "tag": "20261221063248_customer_first_files",
+      "breakpoints": true
     }
   ]
 }
