@@ -2,11 +2,14 @@ import "server-only";
 
 import type { JwtPayload } from "@supabase/supabase-js";
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { avatarSrc } from "~/lib/avatar";
+import { reportError } from "~/lib/error-reporter";
 import { ActionError } from "~/server/actions/action-error";
 import type { Tx } from "~/server/db/client";
 import { withRls } from "~/server/db/client";
+import { removeTicketFiles } from "~/server/storage/ticket-files";
 
 import type {
   ChangeMemberRoleInput,
@@ -42,7 +45,37 @@ export async function createWorkspace(
   }
 }
 
-/** The database refuses anyone but the owner; the name is a guard against a slip. */
+/** The most objects Storage removes in one request. */
+const REMOVE_BATCH_SIZE = 1000;
+
+const filePathsSchema = z.array(z.string());
+
+/**
+ * The company's rows are gone by now, so a failure cannot be retried from them.
+ * It is reported, with the folder that is left behind, and nothing more.
+ */
+async function removeWorkspaceFiles(paths: string[]) {
+  const batches = Array.from(
+    { length: Math.ceil(paths.length / REMOVE_BATCH_SIZE) },
+    (_, index) =>
+      paths.slice(index * REMOVE_BATCH_SIZE, (index + 1) * REMOVE_BATCH_SIZE)
+  );
+  await Promise.all(
+    batches.map((batch) =>
+      removeTicketFiles(batch).catch((error) =>
+        reportError(error, {
+          scope: "workspace-files",
+          folder: batch[0]?.split("/")[0],
+        })
+      )
+    )
+  );
+}
+
+/**
+ * The database refuses anyone but the owner; the name is a guard against a slip.
+ * Deleting hands back where the files are, which only then are removed.
+ */
 export async function deleteWorkspace(
   claims: JwtPayload,
   organizationName: string,
@@ -51,9 +84,10 @@ export async function deleteWorkspace(
   if (confirmName.trim() !== organizationName) {
     throw new ActionError("Type the workspace name exactly to confirm.");
   }
-  await withRls(claims, (tx) =>
-    tx.execute(sql`select private.delete_workspace()`)
+  const { rows } = await withRls(claims, (tx) =>
+    tx.execute(sql`select private.delete_workspace() as paths`)
   );
+  await removeWorkspaceFiles(filePathsSchema.parse(rows[0]?.paths));
 }
 
 /** Runs a team function and turns the failures a person can fix into messages. */

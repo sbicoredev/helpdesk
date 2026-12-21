@@ -5,9 +5,13 @@ const env = vi.hoisted(() => ({ JOB_SECRET: undefined as string | undefined }));
 const deliverDueEmails = vi.hoisted(() => vi.fn());
 const notifyMissedTargets = vi.hoisted(() => vi.fn());
 const deleteStaleViewers = vi.hoisted(() => vi.fn());
+const removeUnusedUploads = vi.hoisted(() => vi.fn());
 const reportError = vi.hoisted(() => vi.fn());
 
 vi.mock("~/env/server", () => ({ serverEnv: env }));
+vi.mock("~/features/attachments/server/remove-unused-uploads", () => ({
+  removeUnusedUploads,
+}));
 vi.mock("~/features/email/server/deliver-due-emails", () => ({
   deliverDueEmails,
 }));
@@ -33,6 +37,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   env.JOB_SECRET = SECRET;
   deleteStaleViewers.mockResolvedValue({ removed: 0 });
+  removeUnusedUploads.mockResolvedValue({ removed: 0 });
 });
 
 describe("POST /api/jobs/scheduled", () => {
@@ -41,6 +46,7 @@ describe("POST /api/jobs/scheduled", () => {
     expect(deliverDueEmails).not.toHaveBeenCalled();
     expect(notifyMissedTargets).not.toHaveBeenCalled();
     expect(deleteStaleViewers).not.toHaveBeenCalled();
+    expect(removeUnusedUploads).not.toHaveBeenCalled();
   });
 
   it("refuses a wrong secret", async () => {
@@ -55,10 +61,11 @@ describe("POST /api/jobs/scheduled", () => {
     expect(notifyMissedTargets).not.toHaveBeenCalled();
   });
 
-  it("delivers due mail, announces missed targets, forgets stale viewers and reports all three", async () => {
+  it("delivers due mail, announces missed targets, forgets stale viewers, removes unused uploads and reports all four", async () => {
     deliverDueEmails.mockResolvedValue({ claimed: 3, sent: 2, failed: 1 });
     notifyMissedTargets.mockResolvedValue({ notified: 4 });
     deleteStaleViewers.mockResolvedValue({ removed: 5 });
+    removeUnusedUploads.mockResolvedValue({ removed: 6 });
     const response = await call(`Bearer ${SECRET}`);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -66,6 +73,7 @@ describe("POST /api/jobs/scheduled", () => {
       emails: { claimed: 3, sent: 2, failed: 1 },
       targets: { notified: 4 },
       viewers: { removed: 5 },
+      uploads: { removed: 6 },
     });
   });
 
@@ -109,6 +117,18 @@ describe("POST /api/jobs/scheduled", () => {
     expect((await call(`Bearer ${SECRET}`)).status).toBe(500);
     expect(deliverDueEmails).toHaveBeenCalledOnce();
     expect(notifyMissedTargets).toHaveBeenCalledOnce();
+    expect(reportError).toHaveBeenCalledOnce();
+  });
+
+  it("does the other work when removing uploads fails, and reports it", async () => {
+    deliverDueEmails.mockResolvedValue({ claimed: 1, sent: 1, failed: 0 });
+    notifyMissedTargets.mockResolvedValue({ notified: 1 });
+    removeUnusedUploads.mockRejectedValue(new Error("storage down"));
+
+    expect((await call(`Bearer ${SECRET}`)).status).toBe(500);
+    expect(deliverDueEmails).toHaveBeenCalledOnce();
+    expect(notifyMissedTargets).toHaveBeenCalledOnce();
+    expect(deleteStaleViewers).toHaveBeenCalledOnce();
     expect(reportError).toHaveBeenCalledOnce();
   });
 
