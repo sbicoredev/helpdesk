@@ -21,6 +21,10 @@ import {
   TICKET_STATUSES,
 } from "../types";
 
+const tsvector = customType<{ data: string }>({
+  dataType: () => "tsvector",
+});
+
 /**
  * One customer request. Customers have no account, so signed-in users never
  * create or delete one; staff of the same company can read it and change its
@@ -98,6 +102,14 @@ export const tickets = app.table(
     resolutionBreachNotifiedAt: timestamp("resolution_breach_notified_at", {
       withTimezone: true,
     }),
+    /**
+     * What search matches the subject and the requester's name against. The
+     * `simple` configuration does no stemming and drops no stop words, so it
+     * treats every language alike and "Re" or "the" can be searched for.
+     */
+    searchVector: tsvector("search_vector").generatedAlwaysAs(
+      sql`to_tsvector('simple', "subject" || ' ' || "requester_name")`
+    ),
   },
   (table) => [
     unique("tickets_organization_id_number_unique").on(
@@ -115,6 +127,12 @@ export const tickets = app.table(
       table.organizationId,
       table.updatedAt,
       table.id
+    ),
+    index("tickets_search_vector_idx").using("gin", table.searchVector),
+    // Serves "requester email starts with ..." in search.
+    index("tickets_organization_id_requester_email_idx").on(
+      table.organizationId,
+      table.requesterEmail.op("text_pattern_ops")
     ),
     // The scheduled job looks for clocks that are still running past their due
     // time; a ticket leaves each index when it is answered, paused or announced.
@@ -184,8 +202,13 @@ export const messages = app.table(
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    /** Search matches the body, private notes included: only staff search. */
+    searchVector: tsvector("search_vector").generatedAlwaysAs(
+      sql`to_tsvector('simple', "body")`
+    ),
   },
   (table) => [
+    index("messages_search_vector_idx").using("gin", table.searchVector),
     foreignKey({
       name: "messages_ticket_id_organization_id_fk",
       columns: [table.ticketId, table.organizationId],

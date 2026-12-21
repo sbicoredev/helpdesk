@@ -204,6 +204,14 @@ Two partial indexes serve the scheduled job that looks for clocks still running
 past their due time: `tickets_first_response_due_idx` (unanswered tickets not yet
 announced) and `tickets_resolution_due_idx` (open tickets not yet announced).
 
+For search, `search_vector` (tsvector) is generated from the subject and the
+requester's name with the `simple` configuration and indexed by
+`tickets_search_vector_idx` (GIN). `tickets_organization_id_requester_email_idx`
+on `(organization_id, requester_email text_pattern_ops)` serves a search by the
+start of an address. Nothing reads these columns directly:
+`private.search_tickets` does, see
+[Searching tickets](../architecture/database-security.md#searching-tickets).
+
 ## `app.messages`
 
 A line in a ticket's conversation. Same access as `tickets`: members of the
@@ -223,6 +231,8 @@ company can `select`, nobody writes through a policy. Staff add messages with
 | `created_at`      | timestamptz | not null, default now                                                                                |
 
 Index `messages_ticket_id_created_at_idx` on `(ticket_id, created_at, id)`.
+`search_vector` (tsvector) is generated from `body` with the `simple`
+configuration and indexed by `messages_search_vector_idx` (GIN).
 
 ## `app.response_targets`
 
@@ -335,6 +345,8 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261218024003_missed_target_notices.sql`         | `notify_missed_targets`, granted to `app_server`                                                                       |
 | `20261219161258_ticket_viewers.sql`                | `ticket_viewers` (generated)                                                                                           |
 | `20261219161303_ticket_viewers_security.sql`       | the grants, policies and clock trigger on `ticket_viewers`, and `delete_stale_ticket_viewers`, granted to `app_server` |
+| `20261221032334_ticket_search_index.sql`           | the generated `search_vector` columns, their GIN indexes and the requester address index (generated)                   |
+| `20261221032604_ticket_search.sql`                 | `search_tickets`, granted to `authenticated`                                                                           |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.
