@@ -8,6 +8,8 @@ export type TicketStatus = (typeof TICKET_STATUSES)[number];
 export const isTicketStatus = (value: unknown): value is TicketStatus =>
   TICKET_STATUSES.some((status) => status === value);
 
+export const TICKET_LINK_PURPOSES = ["view", "upload"] as const;
+
 export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   open: "Open",
   pending: "Waiting for reply",

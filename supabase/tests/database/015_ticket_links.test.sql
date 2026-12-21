@@ -131,8 +131,8 @@ select is(
 select is(
   (select array_agg(k order by k) from jsonb_object_keys(
     private.get_ticket_thread(tap.hash_of((select link_token from handed where recipient = 'pat@example.test')))->'messages'->0) k),
-  array['authorName', 'authorType', 'body', 'createdAt'],
-  '... and a message shows its author, text and time only');
+  array['attachments', 'authorName', 'authorType', 'body', 'createdAt'],
+  '... and a message shows its author, text, time and files only');
 select is(
   (select private.get_ticket_thread(tap.hash_of((select link_token from handed where recipient = 'pat@example.test')))::text like '%pat@example.test%'),
   false, 'the address of the requester is not in it');
