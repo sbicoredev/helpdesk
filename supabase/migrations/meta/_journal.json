@@ -239,6 +239,20 @@
       "when": 1797696783272,
       "tag": "20261219161303_ticket_viewers_security",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797823414325,
+      "tag": "20261221032334_ticket_search_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797823564862,
+      "tag": "20261221032604_ticket_search",
+      "breakpoints": true
     }
   ]
 }

@@ -308,6 +308,38 @@ account or a workspace removes its rows through the foreign keys; a member who i
 removed from a company leaves no name behind, because the route joins to
 `profiles` and a removed member's profile is no longer visible to the company.
 
+### Searching tickets
+
+`search_tickets(query)` is granted to `authenticated` and returns the ids of the
+caller's tickets that match. A ticket matches when its subject, the requester's
+name or any message (private notes too, since only staff search) contains the
+words, when the query is its number (`42` or `#42`), or when the requester's
+address starts with the query. Words are read with `websearch_to_tsquery`, so
+`"a phrase"`, `-excluded` and `or` work and nothing a person types is a syntax
+error. An empty query matches nothing; without that guard the address prefix
+`''` would match every ticket.
+
+It is a function and not a query on the tables for a reason worth knowing: the
+text search operator `@@` is not leakproof, and Postgres refuses to let an
+operator that is not leakproof drive an index on a table with Row Level
+Security, because the index would apply it to rows the policy hides. A plain
+`select ... where search_vector @@ ...` under `withRls` therefore reads every
+row. Measured on 70,000 messages, a rare word took 13 ms that way and 0.04 ms
+through the index. The function is `SECURITY DEFINER`, takes the company from
+`current_org_id()` and filters every query on it, so it needs no policy to be
+safe, and, like `post_message`, has no parameter that could name another
+company. A caller without a company or with a dead session gets nothing; `anon`
+cannot call it.
+
+The three ways to match are separate queries joined by `union`, so each uses its
+own index: the GIN indexes on `tickets.search_vector` and `messages.search_vector`
+(both generated columns, so they cannot go stale), and
+`tickets_organization_id_requester_email_idx`, a `text_pattern_ops` index that
+serves `like 'prefix%'` under any collation. The number uses the unique index on
+`(organization_id, number)`. The `simple` text search configuration does no
+stemming and drops no stop words, so it treats every language alike; the price is
+that a search matches whole words only, not "refun" for "refund".
+
 ### How a customer opens a ticket
 
 A customer has no account, so there is no session to write a policy for.
@@ -426,6 +458,7 @@ because the link is made at that moment; revoking does not cancel mail.
 | `renew_ticket_link(bytea)`                               | `app_server` only      | Queues a new link to the ticket's own address for a link that no longer works      |
 | `revoke_ticket_links(uuid)`                              | authenticated          | Revokes every link of a ticket of the caller's company                             |
 | `post_message(uuid, text, boolean, text)`                | authenticated          | A reply or private note as the caller, in a ticket of their company                |
+| `search_tickets(text)`                                   | authenticated          | The ids of the caller's company's tickets that match words, a number or an address |
 | `queue_reply_email()`                                    | trigger only           | Queues the customer's mail for a public reply by staff                             |
 | `touch_ticket_on_message()`                              | trigger only           | Moves a ticket up the agent list when a message arrives                            |
 | `check_ticket_assignee()`                                | trigger only           | Refuses an assignee who is not in the ticket's company, holding their row          |
@@ -533,7 +566,7 @@ notification; a failure in the notification never blocks sign-up.
 role attributes, profile RLS and column grants, revoked, banned
 and expired sessions, company isolation (rows, profiles and pictures of two
 companies), creating and deleting a company,
-`app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), changing roles and removing members, the mail outbox (leases, backoff, caps, who may call what), who has a ticket open (own rows only, company isolation, the cleanup), the scheduled-work function and its schedule, avatar storage policies, notifications,
+`app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), changing roles and removing members, the mail outbox (leases, backoff, caps, who may call what), who has a ticket open (own rows only, company isolation, the cleanup), searching tickets (words, numbers, addresses, company isolation, the indexes), the scheduled-work function and its schedule, avatar storage policies, notifications,
 session functions and the auth triggers. Each file is a transaction
 that rolls back.
 
