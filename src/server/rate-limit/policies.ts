@@ -22,6 +22,8 @@ let passwordAttempts: Ratelimit | undefined;
 let ticketSubmissions: Ratelimit | undefined;
 let ticketRepliesByIp: Ratelimit | undefined;
 let ticketRepliesByLink: Ratelimit | undefined;
+let ticketFilesByIp: Ratelimit | undefined;
+let ticketFilesByLink: Ratelimit | undefined;
 let presence: Ratelimit | undefined;
 
 // General API rate limit
@@ -169,6 +171,37 @@ export function getTicketReplyLinkRateLimit(): Ratelimit {
     prefix: "@ratelimit/ticket-reply-link",
   });
   return ticketRepliesByLink;
+}
+
+// Files sent from the customer pages: each upload costs a Storage write of up to
+// 4 MB. Uploads, discards and the attach call are counted together, so a link
+// has room for about five messages of three files in ten minutes, fewer than the
+// reply limit would allow.
+export const TICKET_FILES_PER_IP = { max: 30, window: "600 s" } as const;
+export const TICKET_FILES_PER_LINK = { max: 15, window: "600 s" } as const;
+
+export function getTicketFileIpRateLimit(): Ratelimit {
+  ticketFilesByIp ??= new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(
+      TICKET_FILES_PER_IP.max,
+      TICKET_FILES_PER_IP.window
+    ),
+    prefix: "@ratelimit/ticket-file-ip",
+  });
+  return ticketFilesByIp;
+}
+
+export function getTicketFileLinkRateLimit(): Ratelimit {
+  ticketFilesByLink ??= new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(
+      TICKET_FILES_PER_LINK.max,
+      TICKET_FILES_PER_LINK.window
+    ),
+    prefix: "@ratelimit/ticket-file-link",
+  });
+  return ticketFilesByLink;
 }
 
 // Open tickets tell the server they are still being looked at every ten

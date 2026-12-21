@@ -18,17 +18,29 @@ import { ATTACHMENT_TYPES, ATTACHMENTS_PER_MESSAGE } from "../types";
 const ACCEPT = ATTACHMENT_TYPES.map((type) => type.mime).join(",");
 
 const statusText = (item: UploadItem) => {
-  if (item.state === "uploading") {
-    return "Uploading…";
+  switch (item.state) {
+    case "queued":
+      return "Sent with your message";
+    case "uploading":
+      return "Uploading…";
+    case "failed":
+      return item.error;
+    default:
+      return "Ready";
   }
-  return item.state === "failed" ? item.error : "Ready";
 };
+
+/** All the picker needs, so files stored at once and files queued both fit. */
+type PickedFiles = Pick<
+  AttachmentUploads,
+  "items" | "add" | "remove" | "isFull"
+>;
 
 export const AttachmentPicker = ({
   uploads,
   disabled = false,
 }: {
-  uploads: AttachmentUploads;
+  uploads: PickedFiles;
   disabled?: boolean;
 }) => {
   const id = useId();

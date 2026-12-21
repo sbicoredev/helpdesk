@@ -25,20 +25,28 @@ import { toSubmitTicketError } from "./submit-ticket-error";
 /** Cached per request: a page and its metadata both ask. */
 export const getPublicWorkspace = cache(findPublicWorkspace);
 
+/**
+ * Files a ticket. Returns the token of an upload link, good for a few minutes,
+ * when files are to follow; null otherwise.
+ */
 export async function submitTicket(input: SubmitTicketInput) {
   try {
-    await insertTicket(input);
+    return await insertTicket(input);
   } catch (error) {
     throw toSubmitTicketError(error) ?? error;
   }
 }
 
-export async function replyToTicket({ token, body }: ReplyToTicketInput) {
+export async function replyToTicket({
+  token,
+  body,
+  attachmentIds,
+}: ReplyToTicketInput) {
   if (!isTicketToken(token)) {
     throw new ActionError(LINK_CLOSED_MESSAGE);
   }
   try {
-    await insertCustomerReply(hashTicketToken(token), body);
+    await insertCustomerReply(hashTicketToken(token), body, attachmentIds);
   } catch (error) {
     throw toReplyError(error) ?? error;
   }

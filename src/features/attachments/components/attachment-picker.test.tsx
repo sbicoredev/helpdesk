@@ -106,4 +106,16 @@ describe("AttachmentPicker", () => {
     rerender(<AttachmentPicker disabled uploads={uploads()} />);
     expect(screen.getByLabelText("Attachments")).toBeDisabled();
   });
+
+  it("says a queued file goes with the message", () => {
+    render(
+      <AttachmentPicker
+        uploads={uploads({
+          items: [{ key: "1", name: "a.png", sizeBytes: 10, state: "queued" }],
+        })}
+      />
+    );
+
+    expect(screen.getByText("Sent with your message")).toBeVisible();
+  });
 });

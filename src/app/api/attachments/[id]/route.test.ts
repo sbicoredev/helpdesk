@@ -7,6 +7,7 @@ const getCurrentSession = vi.hoisted(() => vi.fn());
 const getCurrentMembership = vi.hoisted(() => vi.fn());
 const rateLimitResponse = vi.hoisted(() => vi.fn());
 const openAttachment = vi.hoisted(() => vi.fn());
+const openCustomerAttachment = vi.hoisted(() => vi.fn());
 const limiter = vi.hoisted(() => ({ name: "api limiter" }));
 
 vi.mock("~/env/server", () => ({ serverEnv: env }));
@@ -23,6 +24,10 @@ vi.mock("~/server/rate-limit/policies", () => ({
 vi.mock("~/server/rate-limit/respond", () => ({ rateLimitResponse }));
 vi.mock("~/features/attachments/server/attachment-service", () => ({
   openAttachment,
+}));
+
+vi.mock("~/features/portal/server/file-service", () => ({
+  openCustomerAttachment,
 }));
 
 const { GET } = await import("./route");
@@ -123,5 +128,91 @@ describe("GET /api/attachments/[id]", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(await response.text()).toBe("%PDF-1.7");
+  });
+});
+
+describe("GET /api/attachments/[id]?token=", () => {
+  const TOKEN = "A".repeat(43);
+  const callWithToken = (token = TOKEN, id = ATTACHMENT) =>
+    GET(
+      new Request(
+        `https://helpdesk.example.test/api/attachments/${id}?token=${token}`
+      ),
+      { params: Promise.resolve({ id }) }
+    );
+
+  beforeEach(() => {
+    openCustomerAttachment.mockResolvedValue({
+      fileName: "invoice.pdf",
+      mimeType: "application/pdf",
+      file: new Blob(["%PDF-1.7"], { type: "application/pdf" }),
+    });
+  });
+
+  it("serves the file to the holder of the link without a session", async () => {
+    const response = await callWithToken();
+
+    expect(response.status).toBe(200);
+    expect(openCustomerAttachment).toHaveBeenCalledExactlyOnceWith(
+      TOKEN,
+      ATTACHMENT
+    );
+    expect(response.headers.get("content-disposition")).toContain(
+      "attachment;"
+    );
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await response.text()).toBe("%PDF-1.7");
+  });
+
+  it("never reads the session, the membership or the staff path", async () => {
+    await callWithToken();
+
+    expect(getCurrentSession).not.toHaveBeenCalled();
+    expect(getCurrentMembership).not.toHaveBeenCalled();
+    expect(openAttachment).not.toHaveBeenCalled();
+  });
+
+  it("is not reached by a signed-in member just because they hold a token", async () => {
+    openCustomerAttachment.mockResolvedValue(null);
+
+    expect((await callWithToken()).status).toBe(404);
+    expect(openAttachment).not.toHaveBeenCalled();
+  });
+
+  it("limits by address only, before asking the database", async () => {
+    await callWithToken();
+
+    expect(rateLimitResponse).toHaveBeenCalledExactlyOnceWith(
+      limiter,
+      "ip:203.0.113.9"
+    );
+  });
+
+  it("passes the limiter's refusal on and reads nothing", async () => {
+    rateLimitResponse.mockResolvedValue(
+      new Response("Too Many Requests", { status: 429 })
+    );
+
+    expect((await callWithToken()).status).toBe(429);
+    expect(openCustomerAttachment).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for any file the link does not reach", async () => {
+    openCustomerAttachment.mockResolvedValue(null);
+
+    expect((await callWithToken()).status).toBe(404);
+  });
+
+  it("answers 404 for an empty token", async () => {
+    openCustomerAttachment.mockResolvedValue(null);
+
+    expect((await callWithToken("")).status).toBe(404);
+    expect(openAttachment).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for an id that is not a uuid, without asking", async () => {
+    expect((await callWithToken(TOKEN, "not-a-uuid")).status).toBe(404);
+    expect(openCustomerAttachment).not.toHaveBeenCalled();
   });
 });

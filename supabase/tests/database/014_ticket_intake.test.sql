@@ -47,13 +47,13 @@ insert into app.memberships (user_id, organization_id, role) values
 
 -- Who may call them ---------------------------------------------------------
 select is(
-  (select count(*) from unnest(array['get_public_workspace(text)', 'submit_ticket(text, text, text, text, text)']) f
+  (select count(*) from unnest(array['get_public_workspace(text)', 'submit_ticket(text, text, text, text, text, boolean)']) f
    where has_function_privilege('authenticated', 'private.' || f, 'execute')
       or has_function_privilege('anon', 'private.' || f, 'execute')
       or has_function_privilege('service_role', 'private.' || f, 'execute')),
   0::bigint, 'only app_server can run the public lookup and the ticket function');
 select is(
-  (select count(*) from unnest(array['get_public_workspace(text)', 'submit_ticket(text, text, text, text, text)']) f
+  (select count(*) from unnest(array['get_public_workspace(text)', 'submit_ticket(text, text, text, text, text, boolean)']) f
    where has_function_privilege('app_server', 'private.' || f, 'execute')),
   2::bigint, '... and app_server can run both');
 select tap.as_user('a0000000-0000-0000-0000-00000000000a', 'a1000000-0000-0000-0000-000000000001');

@@ -1,8 +1,12 @@
 import { z } from "zod";
 
+import { ATTACHMENTS_PER_MESSAGE } from "~/features/attachments/types";
 import { messageBodySchema } from "~/features/tickets/schemas";
 import { MESSAGE_MAX_LENGTH } from "~/features/tickets/types";
 import { emailValidator } from "~/lib/validators/common";
+
+/** The ids of files this customer has stored; the database checks each one. */
+const attachmentIdsSchema = z.array(z.uuid()).max(ATTACHMENTS_PER_MESSAGE);
 
 const CONTROL_PATTERN = /\p{Cc}/u;
 const NUL = "\0";
@@ -50,8 +54,13 @@ export const submitTicketSchema = z.object({
    * a script that fills in every input will fill it too.
    */
   website: z.string().max(200),
+  /** Whether files will follow, so an upload link is handed back. */
+  withFiles: z.boolean(),
 });
 export type SubmitTicketInput = z.infer<typeof submitTicketSchema>;
+
+/** What the form itself holds: `withFiles` follows from the files it queued. */
+export const ticketFormSchema = submitTicketSchema.omit({ withFiles: true });
 
 /**
  * A customer's reply to their ticket. The token is the one in the page address;
@@ -60,9 +69,37 @@ export type SubmitTicketInput = z.infer<typeof submitTicketSchema>;
 export const replyToTicketSchema = z.object({
   token: z.string().max(100),
   body: messageBodySchema,
+  attachmentIds: attachmentIdsSchema,
 });
 export type ReplyToTicketInput = z.infer<typeof replyToTicketSchema>;
 
 /** Asking for a new link: the old one is all that is needed, and all that is taken. */
 export const renewTicketLinkSchema = z.object({ token: z.string().max(100) });
 export type RenewTicketLinkInput = z.infer<typeof renewTicketLinkSchema>;
+
+/**
+ * One file for a ticket page, with the link it is for. A Server Action receives
+ * a FormData, so its two fields are read here and checked like any other input.
+ */
+export const uploadCustomerAttachmentSchema = z
+  .instanceof(FormData)
+  .transform((form) => ({
+    token: form.get("token"),
+    file: form.get("file"),
+  }))
+  .pipe(z.object({ token: z.string().max(100), file: z.instanceof(File) }));
+
+export const discardCustomerAttachmentSchema = z.object({
+  token: z.string().max(100),
+  attachmentId: z.uuid(),
+});
+export type DiscardCustomerAttachmentInput = z.infer<
+  typeof discardCustomerAttachmentSchema
+>;
+
+/** The upload link a new ticket was answered with, and the files to put on it. */
+export const attachFirstFilesSchema = z.object({
+  token: z.string().max(100),
+  attachmentIds: attachmentIdsSchema,
+});
+export type AttachFirstFilesInput = z.infer<typeof attachFirstFilesSchema>;

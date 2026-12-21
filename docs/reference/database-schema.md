@@ -388,6 +388,7 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261221040334_attachment_uploads.sql`            | `reserve_attachment`, `discard_attachment` and `post_message` with the files of a reply                                                          |
 | `20261221062355_ticket_link_purpose.sql`           | `ticket_links.purpose` and `message_id` with their constraints (generated)                                                                       |
 | `20261221062356_customer_attachments.sql`          | the customer's reserve, discard, `attach_first_message_files` and `get_customer_attachment`; links that read are view links; files in the thread |
+| `20261221063248_customer_first_files.sql`          | `issue_upload_link`; `submit_ticket` returns an upload token on request; `post_customer_reply` takes the files of a reply                        |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

@@ -55,9 +55,9 @@ where id = 'a7000000-0000-0000-0000-000000000001';
 -- Who may call it ------------------------------------------------------------------
 select is(
   (select count(*) from unnest(array['authenticated', 'anon', 'service_role']) r
-   where has_function_privilege(r, 'private.post_customer_reply(bytea, text)', 'execute')),
+   where has_function_privilege(r, 'private.post_customer_reply(bytea, text, uuid[])', 'execute')),
   0::bigint, 'only app_server can write a customer reply');
-select ok(has_function_privilege('app_server', 'private.post_customer_reply(bytea, text)', 'execute'),
+select ok(has_function_privilege('app_server', 'private.post_customer_reply(bytea, text, uuid[])', 'execute'),
   '... and it can');
 
 -- A reply ----------------------------------------------------------------------------

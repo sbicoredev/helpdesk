@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
+import { AttachmentList } from "~/features/attachments/components/attachment-list";
 import { TICKET_STATUS_LABELS } from "~/features/tickets/types";
 
 import type { TicketThread as Thread } from "../server/repository";
@@ -17,7 +18,13 @@ const formatTime = new Intl.DateTimeFormat("en", {
   timeZone: "UTC",
 });
 
-export const TicketThread = ({ thread }: { thread: Thread }) => (
+export const TicketThread = ({
+  thread,
+  token,
+}: {
+  thread: Thread;
+  token: string;
+}) => (
   <Card>
     <CardHeader>
       <div className="flex items-start justify-between gap-3">
@@ -54,6 +61,7 @@ export const TicketThread = ({ thread }: { thread: Thread }) => (
             <p className="text-sm break-words whitespace-pre-wrap">
               {message.body}
             </p>
+            <AttachmentList attachments={message.attachments} token={token} />
           </li>
         ))}
       </ol>

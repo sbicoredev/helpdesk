@@ -5,6 +5,8 @@ import { useRef, useState } from "react";
 import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE } from "../types";
 
 type Progress =
+  /** Chosen, not stored yet: it goes with the message when that is sent. */
+  | { state: "queued" }
   | { state: "uploading" }
   | { state: "ready"; id: string }
   | { state: "failed"; error: string };
