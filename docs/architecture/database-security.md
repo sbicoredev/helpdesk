@@ -22,7 +22,8 @@ fails with "permission denied" instead of returning rows.
 
 - `app`: the tables (`profiles`, `session_devices`, `notifications`,
   `organizations`, `memberships`, `invitations`, `outbound_emails`, `tickets`,
-  `messages`, `ticket_links`, `response_targets`, `ticket_viewers`). See
+  `messages`, `ticket_links`, `response_targets`, `ticket_viewers`,
+  `attachments`). See
   [Database schema](../reference/database-schema.md).
 - `private`: `SECURITY DEFINER` functions. `EXECUTE` is revoked from `PUBLIC` and
   granted per role; every function pins `search_path = ''`.
@@ -545,6 +546,19 @@ because it cannot fail open. To switch, change `current_session_is_active()` and
 `expire_current_session()` in a new migration.
 
 ## Storage
+
+Bucket `ticket-files` is private, limited to 4 MiB and PNG, JPEG, WebP or PDF.
+It has no policy for any role, so `anon` and `authenticated` can neither list,
+read nor write it; the server uses the secret key, which bypasses Row Level
+Security, and so must never ask Storage for a path it did not take from a row the
+database let the caller read. Objects are named `<company>/<ticket>/<id>.<ext>`;
+`attachments.object_path` is generated from the row, so the client's file name
+cannot reach the path.
+
+Staff read `attachments` through a policy on `current_org_id()` that also
+requires a message, so a pending upload is visible to nobody. The foreign keys
+carry the company and the ticket: a file cannot name another company's ticket or
+a message of another ticket. No role can write the table.
 
 Bucket `avatars` is private, limited to 2 MiB and PNG, JPEG or WebP. Objects are
 named `<user id>/<random>.<ext>`. Policies on `storage.objects`: select in your
