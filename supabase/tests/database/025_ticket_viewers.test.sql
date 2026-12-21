@@ -5,6 +5,9 @@
 begin;
 select plan(39);
 
+-- pgTAP lives here, and some assertions run as app_server.
+grant usage on schema extensions to app_server;
+
 create schema tap;
 grant usage on schema tap to public;
 create function tap.as_user(uid uuid, sid uuid) returns void
@@ -170,7 +173,7 @@ set local role app_server;
 select is(private.delete_stale_ticket_viewers(), 3, 'the cleanup removes rows nobody has refreshed for a minute, in every company');
 reset role;
 select results_eq(
-  $$ select u.email from app.ticket_viewers v join auth.users u on u.id = v.user_id order by u.email $$,
+  $$ select u.email::text from app.ticket_viewers v join auth.users u on u.id = v.user_id order by u.email $$,
   $$ values ('alice@example.test'::text), ('bob@example.test') $$,
   '... and keeps the ones refreshed within it');
 set local role app_server;

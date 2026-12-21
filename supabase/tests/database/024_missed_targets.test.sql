@@ -5,6 +5,9 @@
 begin;
 select plan(21);
 
+-- pgTAP lives here, and some assertions run as app_server.
+grant usage on schema extensions to app_server;
+
 create schema tap;
 grant usage on schema tap to public;
 
@@ -63,8 +66,8 @@ select is(private.notify_missed_targets(), 5, 'the first run makes one notificat
 reset role;
 
 select results_eq(
-  $$ select u.email, n.title, n.body from app.notifications n join auth.users u on u.id = n.user_id
-     where n.title like '%overdue%' order by u.email, n.title $$,
+  $$ select u.email::text, n.title, n.body from app.notifications n join auth.users u on u.id = n.user_id
+     where n.title like '%overdue%' order by u.email::text, n.title $$,
   $$ values
     ('alice@example.test'::text, 'First reply overdue on #2'::text, 'The first reply to "Nobody''s late one" is overdue.'::text),
     ('bob@example.test', 'First reply overdue on #1', 'The first reply to "Bob''s late one" is overdue.'),
