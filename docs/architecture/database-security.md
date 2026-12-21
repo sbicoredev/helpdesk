@@ -401,13 +401,24 @@ security with no policy and no grant, even for `app_server`. A link lasts 30 day
 and can be revoked (`revoked_at`), which a member does for a whole ticket at
 once (see [Revoking and renewing links](#revoking-and-renewing-links)).
 
-Only `claim_due_emails` can make a link (`issue_ticket_link` has no grant), so the
+A link has a `purpose`. A `view` link is the one in a mail: it reads the thread,
+replies, downloads files and, once it no longer works, asks for a new link. An
+`upload` link is made for a few minutes when a ticket is filed, is bound to that
+ticket's first message (`message_id`, which must belong to the link's ticket), and
+can only put files on that message. Every function that reads or replies looks
+at `view` links only (a check constraint keeps the two shapes apart: a message for
+an `upload` link, none for a `view` link), so an upload token cannot read the
+thread, reply or be renewed. See [A customer's files](#a-customers-files).
+
+Only `claim_due_emails` can make a view link (`issue_ticket_link` has no grant), so the
 server cannot mint links for tickets of its own choosing. The token is made at the
 moment the mail is handed out, because the mail is the only place it is written.
 
 `get_ticket_thread(hash)` returns the company name, the ticket's number, subject,
 status and time, and its messages that are not private notes, each with author,
-text and time. It never returns the requester's address or any id. An unknown,
+text, time and files (name, type, size and the file's id, which the page needs to
+offer a download). It never returns the requester's address, a storage path or
+the id of a person or message. An unknown,
 expired or revoked link gives the same answer, null. The server hashes the token
 before it asks, and refuses anything that is not 43 URL-safe characters without
 asking at all.
@@ -433,6 +444,35 @@ unassigned ticket notifies nobody; it already shows in the unassigned count.
 The server limits replies per IP address and per link (see
 [Rate limiting](rate-limiting.md)), because the database cannot tell a customer
 from someone who found the link.
+
+### A customer's files
+
+A customer's files follow the agent's three steps (see
+[How an agent puts files on a message](#how-an-agent-puts-files-on-a-message)),
+with the link in place of a session. All four functions are granted to
+`app_server` only, take the token's hash and nothing that names a company,
+ticket or path, and answer `P0002` for a link that is unknown, expired or
+revoked:
+
+- `reserve_customer_attachment(hash, name, type, size)` works with a link of
+  either purpose, inserts a pending row on the link's ticket (no uploader) and
+  returns its id and path. Pending customer rows are counted per ticket, not per
+  person (a visitor has no identity), and at most 3 wait: a fourth discards the
+  oldest. Agents' pending rows and other tickets' are never touched.
+- `discard_customer_attachment(hash, id)` marks a pending customer row of the
+  link's ticket; anything else is left alone and answers the same.
+- `attach_first_message_files(hash, ids)` works with an `upload` link only and
+  puts up to 3 of the ticket's pending, undiscarded customer rows on the message
+  the link is bound to, all or none (`P0002`, constraint `attachments_unavailable`;
+  `54000`, constraint `messages_attachment_limit`). A file already on that message
+  counts as available, so a request lost on the way back can be repeated.
+- `get_customer_attachment(hash, id)` works with a `view` link only and returns
+  the path, name and type of a file on a public message of the link's own ticket.
+  A private note's file, a pending file, another ticket's or another company's, an
+  upload link, and a link that no longer works all return no row.
+
+A file's id is not a secret that protects it: every check above also tests the
+link's ticket, so knowing another ticket's file id gets nothing.
 
 ### Revoking and renewing links
 
@@ -464,48 +504,52 @@ because the link is made at that moment; revoking does not cancel mail.
 
 ## The private functions
 
-| Function                                                 | Callable by            | Purpose                                                                                                  |
-| -------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------- |
-| `current_session_is_active()`                            | authenticated          | The gate used by every policy                                                                            |
-| `current_org_id()`, `current_org_role()`                 | authenticated          | The caller's company and role; null without an active session                                            |
-| `create_workspace(text, text)`, `delete_workspace()`     | authenticated          | Create a company as its owner; delete it (owner only)                                                    |
-| `protect_workspace_owner()`                              | trigger only           | Refuses to delete an owner's membership while the company exists                                         |
-| `invite_member(text, text)`, `revoke_invitation(uuid)`   | authenticated          | Invite by email and take an invitation back; the role rules are inside                                   |
-| `pending_invitations()`, `accept_invitation(uuid)`       | authenticated          | The caller's own invitations, and joining the company of one of them                                     |
-| `change_member_role(uuid, text)`, `remove_member(uuid)`  | authenticated          | Change a member's role and remove a member; the role rules are inside                                    |
-| `list_my_sessions()`, `revoke_my_session(uuid)`          | authenticated          | The caller's own sessions                                                                                |
-| `record_session_device(text, text)`                      | authenticated          | Upsert device info; purges the caller's expired sessions                                                 |
-| `expire_current_session()`                               | authenticated          | Deletes the caller's own session if it is past the lifetime                                              |
-| `create_notification(...)`                               | `app_server` only      | Server-side notification creation                                                                        |
-| `claim_due_emails(integer)`                              | `app_server` only      | Hands out mail that is due, with its link and reply, under the caps                                      |
-| `mark_email_sent(uuid)`, `mark_email_failed(uuid, text)` | `app_server` only      | Settle a mail that was handed out                                                                        |
-| `get_public_workspace(text)`                             | `app_server` only      | The name of the company behind a public page address                                                     |
-| `submit_ticket(text, text, text, text, text)`            | `app_server` only      | Numbers and stores a customer's ticket and first message, and queues its mail                            |
-| `get_ticket_thread(bytea)`                               | `app_server` only      | The public conversation behind a ticket link, or null                                                    |
-| `post_customer_reply(bytea, text)`                       | `app_server` only      | A customer's reply through a ticket link; reopens the ticket, tells the assignee                         |
-| `get_unusable_link(bytea)`                               | `app_server` only      | The company's name for a link that expired or was revoked, else null                                     |
-| `renew_ticket_link(bytea)`                               | `app_server` only      | Queues a new link to the ticket's own address for a link that no longer works                            |
-| `revoke_ticket_links(uuid)`                              | authenticated          | Revokes every link of a ticket of the caller's company                                                   |
-| `post_message(uuid, text, boolean, text, uuid[])`        | authenticated          | A reply or private note as the caller, in a ticket of their company, with their own pending files        |
-| `reserve_attachment(uuid, text, text, integer)`          | authenticated          | A pending file row for a ticket of the caller's company; the oldest of more than three pending gives way |
-| `discard_attachment(uuid)`                               | authenticated          | Gives up the caller's own pending file; anything else is left alone                                      |
-| `search_tickets(text)`                                   | authenticated          | The ids of the caller's company's tickets that match words, a number or an address                       |
-| `queue_reply_email()`                                    | trigger only           | Queues the customer's mail for a public reply by staff                                                   |
-| `touch_ticket_on_message()`                              | trigger only           | Moves a ticket up the agent list when a message arrives                                                  |
-| `check_ticket_assignee()`                                | trigger only           | Refuses an assignee who is not in the ticket's company, holding their row                                |
-| `touch_ticket_on_change()`                               | trigger only           | Moves a ticket up the agent list when its status, priority or assignee change                            |
-| `unassign_departing_member()`                            | trigger only           | Takes a member's tickets off them when their membership ends                                             |
-| `default_response_targets()`                             | definer functions only | The four default targets a new company starts with                                                       |
-| `add_default_response_targets()`                         | trigger only           | Gives a new company its four response targets                                                            |
-| `set_ticket_targets()`                                   | trigger only           | Pauses and resumes the resolution clock, copies targets, sets the due times                              |
-| `record_first_response()`                                | trigger only           | Records the first public reply by staff on its ticket                                                    |
-| `notify_missed_targets()`                                | `app_server` only      | Announces targets that ran out, once each, to the assignee or the owner and admins                       |
-| `delete_stale_ticket_viewers()`                          | `app_server` only      | Deletes viewer rows nobody has refreshed for a minute                                                    |
-| `stamp_ticket_viewer()`                                  | trigger only           | Sets a viewer row's time to the database's clock on every write                                          |
-| `issue_ticket_link(uuid)`                                | nobody                 | Makes a link token; called only by `claim_due_emails`                                                    |
-| `run_scheduled_work()`                                   | the schedule only      | Every minute: asks `pg_net` to call the job route, if Vault holds both secrets                           |
-| `handle_new_user()`, `handle_user_updated()`             | triggers only          | Keep `profiles` in step with `auth.users`                                                                |
-| `session_max_age()`                                      | definer functions only | The lifetime limit                                                                                       |
+| Function                                                  | Callable by            | Purpose                                                                                                  |
+| --------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------- |
+| `current_session_is_active()`                             | authenticated          | The gate used by every policy                                                                            |
+| `current_org_id()`, `current_org_role()`                  | authenticated          | The caller's company and role; null without an active session                                            |
+| `create_workspace(text, text)`, `delete_workspace()`      | authenticated          | Create a company as its owner; delete it (owner only)                                                    |
+| `protect_workspace_owner()`                               | trigger only           | Refuses to delete an owner's membership while the company exists                                         |
+| `invite_member(text, text)`, `revoke_invitation(uuid)`    | authenticated          | Invite by email and take an invitation back; the role rules are inside                                   |
+| `pending_invitations()`, `accept_invitation(uuid)`        | authenticated          | The caller's own invitations, and joining the company of one of them                                     |
+| `change_member_role(uuid, text)`, `remove_member(uuid)`   | authenticated          | Change a member's role and remove a member; the role rules are inside                                    |
+| `list_my_sessions()`, `revoke_my_session(uuid)`           | authenticated          | The caller's own sessions                                                                                |
+| `record_session_device(text, text)`                       | authenticated          | Upsert device info; purges the caller's expired sessions                                                 |
+| `expire_current_session()`                                | authenticated          | Deletes the caller's own session if it is past the lifetime                                              |
+| `create_notification(...)`                                | `app_server` only      | Server-side notification creation                                                                        |
+| `claim_due_emails(integer)`                               | `app_server` only      | Hands out mail that is due, with its link and reply, under the caps                                      |
+| `mark_email_sent(uuid)`, `mark_email_failed(uuid, text)`  | `app_server` only      | Settle a mail that was handed out                                                                        |
+| `get_public_workspace(text)`                              | `app_server` only      | The name of the company behind a public page address                                                     |
+| `submit_ticket(text, text, text, text, text)`             | `app_server` only      | Numbers and stores a customer's ticket and first message, and queues its mail                            |
+| `get_ticket_thread(bytea)`                                | `app_server` only      | The public conversation, with its files, behind a view link, or null                                     |
+| `reserve_customer_attachment(bytea, text, text, integer)` | `app_server` only      | A pending file row on the link's ticket; the oldest of more than three gives way                         |
+| `discard_customer_attachment(bytea, uuid)`                | `app_server` only      | Gives up a pending customer file of the link's ticket                                                    |
+| `attach_first_message_files(bytea, uuid[])`               | `app_server` only      | Puts the pending files on the first message of a new ticket, through an upload link                      |
+| `get_customer_attachment(bytea, uuid)`                    | `app_server` only      | Path, name and type of a file on a public message of the view link's ticket                              |
+| `post_customer_reply(bytea, text)`                        | `app_server` only      | A customer's reply through a ticket link; reopens the ticket, tells the assignee                         |
+| `get_unusable_link(bytea)`                                | `app_server` only      | The company's name for a link that expired or was revoked, else null                                     |
+| `renew_ticket_link(bytea)`                                | `app_server` only      | Queues a new link to the ticket's own address for a link that no longer works                            |
+| `revoke_ticket_links(uuid)`                               | authenticated          | Revokes every link of a ticket of the caller's company                                                   |
+| `post_message(uuid, text, boolean, text, uuid[])`         | authenticated          | A reply or private note as the caller, in a ticket of their company, with their own pending files        |
+| `reserve_attachment(uuid, text, text, integer)`           | authenticated          | A pending file row for a ticket of the caller's company; the oldest of more than three pending gives way |
+| `discard_attachment(uuid)`                                | authenticated          | Gives up the caller's own pending file; anything else is left alone                                      |
+| `search_tickets(text)`                                    | authenticated          | The ids of the caller's company's tickets that match words, a number or an address                       |
+| `queue_reply_email()`                                     | trigger only           | Queues the customer's mail for a public reply by staff                                                   |
+| `touch_ticket_on_message()`                               | trigger only           | Moves a ticket up the agent list when a message arrives                                                  |
+| `check_ticket_assignee()`                                 | trigger only           | Refuses an assignee who is not in the ticket's company, holding their row                                |
+| `touch_ticket_on_change()`                                | trigger only           | Moves a ticket up the agent list when its status, priority or assignee change                            |
+| `unassign_departing_member()`                             | trigger only           | Takes a member's tickets off them when their membership ends                                             |
+| `default_response_targets()`                              | definer functions only | The four default targets a new company starts with                                                       |
+| `add_default_response_targets()`                          | trigger only           | Gives a new company its four response targets                                                            |
+| `set_ticket_targets()`                                    | trigger only           | Pauses and resumes the resolution clock, copies targets, sets the due times                              |
+| `record_first_response()`                                 | trigger only           | Records the first public reply by staff on its ticket                                                    |
+| `notify_missed_targets()`                                 | `app_server` only      | Announces targets that ran out, once each, to the assignee or the owner and admins                       |
+| `delete_stale_ticket_viewers()`                           | `app_server` only      | Deletes viewer rows nobody has refreshed for a minute                                                    |
+| `stamp_ticket_viewer()`                                   | trigger only           | Sets a viewer row's time to the database's clock on every write                                          |
+| `issue_ticket_link(uuid)`                                 | nobody                 | Makes a link token; called only by `claim_due_emails`                                                    |
+| `run_scheduled_work()`                                    | the schedule only      | Every minute: asks `pg_net` to call the job route, if Vault holds both secrets                           |
+| `handle_new_user()`, `handle_user_updated()`              | triggers only          | Keep `profiles` in step with `auth.users`                                                                |
+| `session_max_age()`                                       | definer functions only | The lifetime limit                                                                                       |
 
 ## Mail
 
@@ -610,7 +654,7 @@ notification; a failure in the notification never blocks sign-up.
 role attributes, profile RLS and column grants, revoked, banned
 and expired sessions, company isolation (rows, profiles and pictures of two
 companies), creating and deleting a company,
-`app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), changing roles and removing members, the mail outbox (leases, backoff, caps, who may call what), who has a ticket open (own rows only, company isolation, the cleanup), searching tickets (words, numbers, addresses, company isolation, the indexes), the scheduled-work function and its schedule, avatar storage policies, notifications,
+`app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), changing roles and removing members, the mail outbox (leases, backoff, caps, who may call what), who has a ticket open (own rows only, company isolation, the cleanup), searching tickets (words, numbers, addresses, company isolation, the indexes), files on tickets (the bucket, pending uploads and their limit, attaching, who may download what, link purposes), the scheduled-work function and its schedule, avatar storage policies, notifications,
 session functions and the auth triggers. Each file is a transaction
 that rolls back.
 

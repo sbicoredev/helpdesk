@@ -17,6 +17,7 @@ import { organizations } from "~/features/workspaces/server/db-schema";
 
 import {
   MESSAGE_AUTHOR_TYPES,
+  TICKET_LINK_PURPOSES,
   TICKET_PRIORITIES,
   TICKET_STATUSES,
 } from "../types";
@@ -258,6 +259,16 @@ export const ticketLinks = app.table(
       .notNull()
       .references(() => tickets.id, { onDelete: "cascade" }),
     tokenHash: bytea("token_hash").notNull(),
+    /**
+     * `view` is the link in a mail: it reads the thread and replies. `upload`
+     * is handed to the form that has just filed a ticket, for a few minutes,
+     * and can only put files on that ticket's first message.
+     */
+    purpose: text("purpose", { enum: TICKET_LINK_PURPOSES })
+      .default("view")
+      .notNull(),
+    /** The message an `upload` link attaches to; null for a `view` link. */
+    messageId: uuid("message_id"),
     expiresAt: timestamp("expires_at", { withTimezone: true })
       .default(sql`now() + interval '30 days'`)
       .notNull(),
@@ -268,7 +279,25 @@ export const ticketLinks = app.table(
   },
   (table) => [
     unique("ticket_links_token_hash_unique").on(table.tokenHash),
+    // With no message the check is skipped, so a view link is allowed; with
+    // one, the message must belong to the link's own ticket.
+    foreignKey({
+      name: "ticket_links_message_id_ticket_id_fk",
+      columns: [table.messageId, table.ticketId],
+      foreignColumns: [messages.id, messages.ticketId],
+    }).onDelete("cascade"),
     index("ticket_links_ticket_id_idx").on(table.ticketId),
+    index("ticket_links_message_id_idx")
+      .on(table.messageId)
+      .where(sql`${table.messageId} is not null`),
+    check(
+      "ticket_links_purpose_check",
+      sql`${table.purpose} in ('view', 'upload')`
+    ),
+    check(
+      "ticket_links_upload_message_check",
+      sql`(${table.purpose} = 'upload') = (${table.messageId} is not null)`
+    ),
     check(
       "ticket_links_token_hash_length",
       sql`octet_length(${table.tokenHash}) = 32`
