@@ -32,6 +32,44 @@ export type TicketRow = {
   resolution: TargetState;
 };
 
+/** What an empty page says, and the way back from it. */
+function describeEmptyList(
+  page: number,
+  filters: TicketFilters,
+  publicPageUrl: string
+) {
+  if (page > 1) {
+    return {
+      title: "No more tickets",
+      description: "There is nothing on this page.",
+      back: { label: "Back to the latest", href: ticketListHref(filters) },
+    };
+  }
+  if (filters.query) {
+    return {
+      title: "No ticket matches your search",
+      description:
+        "Try other words, a ticket number, or the start of an email address.",
+      back: {
+        label: "Clear search",
+        href: ticketListHref({ ...filters, query: undefined }),
+      },
+    };
+  }
+  if (hasTicketFilters(filters)) {
+    return {
+      title: "No ticket matches these filters",
+      description: "Try other filters, or clear them.",
+      back: { label: "Clear filters", href: ticketListHref({}) },
+    };
+  }
+  return {
+    title: "No tickets yet",
+    description: `Requests appear here as customers send them from ${publicPageUrl}.`,
+    back: null,
+  };
+}
+
 export const TicketList = ({
   tickets,
   page,
@@ -46,29 +84,24 @@ export const TicketList = ({
   filters: TicketFilters;
 }) => {
   if (tickets.length === 0) {
-    const filtered = hasTicketFilters(filters);
-    let title = "No tickets yet";
-    let description = `Requests appear here as customers send them from ${publicPageUrl}.`;
-    if (page > 1) {
-      title = "No more tickets";
-      description = "There is nothing on this page.";
-    } else if (filtered) {
-      title = "No ticket matches these filters";
-      description = "Try other filters, or clear them.";
-    }
+    const { title, description, back } = describeEmptyList(
+      page,
+      filters,
+      publicPageUrl
+    );
     return (
       <Card>
         <CardHeader>
           <CardTitle>{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
         </CardHeader>
-        {page > 1 || filtered ? (
+        {back ? (
           <CardContent>
             <Link
               className={buttonVariants({ variant: "outline" })}
-              href={ticketListHref(page > 1 ? filters : {})}
+              href={back.href}
             >
-              {page > 1 ? "Back to the latest" : "Clear filters"}
+              {back.label}
             </Link>
           </CardContent>
         ) : null}

@@ -859,3 +859,85 @@ test("paging keeps the filters", async ({ page }) => {
     "/dashboard/tickets?status=pending"
   );
 });
+
+test("the list searches words, private notes, numbers and addresses in the company only", async ({
+  page,
+}) => {
+  const owner = await createUser("searcher");
+  const slug = await workspaceSlugOf(owner);
+  const other = await createWorkspaceRow("search-other");
+  await createTicket(other.slug, {
+    subject: "Zebra from another company",
+    message: "Teapot, teapot, teapot.",
+  });
+
+  const subjects = ["Broken lamp", "Login page error", "Shipping delay"];
+  const lamp = await createTicket(slug, {
+    subject: "Broken lamp",
+    message: "It flickers.",
+  });
+  await createTicket(slug, {
+    subject: "Login page error",
+    message: "The checkout button shows a teapot.",
+  });
+  const parcel = await createTicket(slug, { subject: "Shipping delay" });
+  await addStaffMessage(parcel, {
+    authorName: "Agent",
+    body: "The courier lost it, ask Hermes.",
+    isInternal: true,
+  });
+  const [lampRow] = await queryDb<{ requester_email: string }>(
+    "select requester_email from app.tickets where id = $1",
+    [lamp]
+  );
+  const lampEmail = lampRow?.requester_email ?? "";
+
+  const showing = async (...shown: string[]) => {
+    for (const subject of subjects) {
+      await expect(
+        page.getByRole("link", { name: subject, exact: true })
+      ).toHaveCount(shown.includes(subject) ? 1 : 0);
+    }
+    await expect(page.getByText("Zebra from another company")).toHaveCount(0);
+  };
+  const search = page.locator("search");
+  const searchFor = async (text: string) => {
+    await search.getByRole("searchbox", { name: "Search tickets" }).fill(text);
+    await search.getByRole("button", { name: "Search", exact: true }).click();
+  };
+
+  await signIn(page, owner);
+  await open(page, "/dashboard/tickets");
+  await showing(...subjects);
+
+  await searchFor("teapot");
+  await expect(page).toHaveURL("/dashboard/tickets?q=teapot");
+  await showing("Login page error");
+
+  await searchFor("hermes");
+  await showing("Shipping delay");
+
+  await searchFor("#1");
+  await expect(page).toHaveURL("/dashboard/tickets?q=%231");
+  await showing("Broken lamp");
+
+  await searchFor(lampEmail.slice(0, -5));
+  await showing("Broken lamp");
+
+  await searchFor("zebra");
+  await expect(page.getByText("No ticket matches your search")).toBeVisible();
+  await showing();
+
+  await searchFor("teapot");
+  const filters = page.getByRole("navigation", { name: "Filter tickets" });
+  await filters.getByRole("link", { name: "Resolved", exact: true }).click();
+  await expect(page).toHaveURL("/dashboard/tickets?q=teapot&status=resolved");
+  await expect(page.getByText("No ticket matches your search")).toBeVisible();
+
+  await search.getByRole("link", { name: "Clear search" }).click();
+  await expect(page).toHaveURL("/dashboard/tickets?status=resolved");
+  await expect(page.getByText("No ticket matches these filters")).toBeVisible();
+
+  await open(page, "/dashboard/tickets?q=%20%20");
+  await showing(...subjects);
+});
