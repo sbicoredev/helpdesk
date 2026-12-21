@@ -32,8 +32,8 @@ select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p
    join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'private' and has_function_privilege('app_server', p.oid, 'execute')),
-  array['attach_first_message_files', 'claim_due_emails', 'create_notification', 'delete_stale_ticket_viewers', 'discard_customer_attachment', 'get_customer_attachment', 'get_public_workspace', 'get_ticket_thread', 'get_unusable_link', 'mark_email_failed', 'mark_email_sent', 'notify_missed_targets', 'post_customer_reply', 'renew_ticket_link', 'reserve_customer_attachment', 'submit_ticket'],
-  'the only private functions app_server can run are create_notification, the three that hand out and settle mail, the one that announces missed targets, the one that forgets stale ticket viewers, the six that take in, show and answer a ticket and give a customer a new link, and the four that let a customer reserve, give up, attach and download files');
+  array['attach_first_message_files', 'claim_due_emails', 'claim_unused_attachments', 'create_notification', 'delete_attachments', 'delete_stale_ticket_viewers', 'discard_customer_attachment', 'get_customer_attachment', 'get_public_workspace', 'get_ticket_thread', 'get_unusable_link', 'mark_email_failed', 'mark_email_sent', 'notify_missed_targets', 'post_customer_reply', 'renew_ticket_link', 'reserve_customer_attachment', 'submit_ticket'],
+  'the only private functions app_server can run are create_notification, the three that hand out and settle mail, the one that announces missed targets, the one that forgets stale ticket viewers, the six that take in, show and answer a ticket and give a customer a new link, the four that let a customer reserve, give up, attach and download files, and the two that remove uploads nobody will send');
 
 -- Tables ----------------------------------------------------------------------
 select is(

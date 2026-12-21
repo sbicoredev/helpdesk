@@ -287,7 +287,7 @@ says whose they are and where. Members of the company can `select` the rows that
 are attached to a message; nothing else is granted, so every other change is a
 `private` function. A row with no `message_id` is a pending upload: it is
 invisible to everyone, and the scheduled job removes it once it is discarded or a
-day old.
+day old, and never in its first 10 minutes.
 
 | Column            | Type        | Notes                                                                                                                                                               |
 | ----------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -389,6 +389,7 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261221062355_ticket_link_purpose.sql`           | `ticket_links.purpose` and `message_id` with their constraints (generated)                                                                       |
 | `20261221062356_customer_attachments.sql`          | the customer's reserve, discard, `attach_first_message_files` and `get_customer_attachment`; links that read are view links; files in the thread |
 | `20261221063248_customer_first_files.sql`          | `issue_upload_link`; `submit_ticket` returns an upload token on request; `post_customer_reply` takes the files of a reply                        |
+| `20261221065240_unused_uploads.sql`                | `claim_unused_attachments` and `delete_attachments`; `delete_workspace` returns the company's file paths                                         |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

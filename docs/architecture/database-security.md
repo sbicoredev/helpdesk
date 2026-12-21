@@ -68,8 +68,9 @@ is null for a dead session. Nobody writes them directly:
 - `private.create_workspace(name, slug)` needs an active session and a verified
   email, and refuses a user who is already in a company. It creates the company
   and the owner's membership together.
-- `private.delete_workspace()` is for the owner only. The memberships go with
-  the company.
+- `private.delete_workspace()` is for the owner only. Everything the company
+  holds goes with it, and it returns where the company's files are stored (see
+  [Removing files](#removing-files)).
 - A user belongs to one company (`memberships.user_id` is the primary key) and a
   company has one owner (a partial unique index).
 - A trigger refuses to delete an owner's membership while the company exists.
@@ -525,13 +526,38 @@ only to the ticket's own address. And a reply or renewal mail that is still
 waiting when the links are revoked gets a fresh link when it is handed out,
 because the link is made at that moment; revoking does not cancel mail.
 
+### Removing files
+
+The database says which objects may go; the server removes them with the secret
+key. Two cases lead there.
+
+A pending upload is unused once it is discarded, or 24 hours after it was made
+without being sent. Every minute the scheduled job takes up to 100:
+
+- `claim_unused_attachments(limit)` marks them discarded and returns their ids
+  and paths. From then on nothing can attach them: every attach asks for an
+  undiscarded row, and the `attachments_discarded_unattached` check refuses a
+  message on a discarded one. Rows another transaction holds are skipped.
+- The server removes the objects, and only then calls
+  `delete_attachments(ids)`, which deletes rows that are discarded and on no
+  message. If Storage fails, the rows stay and are claimed again.
+
+A row is left for its first 10 minutes even when discarded, because the upload
+that made it may still be storing its object.
+
+`delete_workspace()` returns the paths of every file of the company, pending ones
+included, which the owner cannot read through the policy. It locks the company
+and its tickets first, so no file is added between reading the paths and deleting
+the rows. The server removes the objects after the deletion has committed, up to
+1000 a request.
+
 ## The private functions
 
 | Function                                                  | Callable by            | Purpose                                                                                                  |
 | --------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------- |
 | `current_session_is_active()`                             | authenticated          | The gate used by every policy                                                                            |
 | `current_org_id()`, `current_org_role()`                  | authenticated          | The caller's company and role; null without an active session                                            |
-| `create_workspace(text, text)`, `delete_workspace()`      | authenticated          | Create a company as its owner; delete it (owner only)                                                    |
+| `create_workspace(text, text)`, `delete_workspace()`      | authenticated          | Create a company as its owner; delete it (owner only) and return its file paths                          |
 | `protect_workspace_owner()`                               | trigger only           | Refuses to delete an owner's membership while the company exists                                         |
 | `invite_member(text, text)`, `revoke_invitation(uuid)`    | authenticated          | Invite by email and take an invitation back; the role rules are inside                                   |
 | `pending_invitations()`, `accept_invitation(uuid)`        | authenticated          | The caller's own invitations, and joining the company of one of them                                     |
@@ -567,6 +593,8 @@ because the link is made at that moment; revoking does not cancel mail.
 | `set_ticket_targets()`                                    | trigger only           | Pauses and resumes the resolution clock, copies targets, sets the due times                              |
 | `record_first_response()`                                 | trigger only           | Records the first public reply by staff on its ticket                                                    |
 | `notify_missed_targets()`                                 | `app_server` only      | Announces targets that ran out, once each, to the assignee or the owner and admins                       |
+| `claim_unused_attachments(integer)`                       | `app_server` only      | Marks pending uploads nobody will send and returns their object paths                                    |
+| `delete_attachments(uuid[])`                              | `app_server` only      | Deletes claimed rows whose objects have been removed; never one on a message                             |
 | `delete_stale_ticket_viewers()`                           | `app_server` only      | Deletes viewer rows nobody has refreshed for a minute                                                    |
 | `stamp_ticket_viewer()`                                   | trigger only           | Sets a viewer row's time to the database's clock on every write                                          |
 | `issue_ticket_link(uuid)`                                 | nobody                 | Makes a link token; called only by `claim_due_emails`                                                    |
@@ -608,7 +636,8 @@ It never touches the outbox itself: the app does that when the request arrives,
 through the three mail functions above. The same request makes the app run
 `notify_missed_targets()` (see
 [Response targets](#response-targets-and-the-clocks-of-a-ticket)) and
-`delete_stale_ticket_viewers()` (see [Who has a ticket open](#who-has-a-ticket-open)). If the app is down the request fails and
+`delete_stale_ticket_viewers()` (see [Who has a ticket open](#who-has-a-ticket-open)),
+and removes unused uploads (see [Removing files](#removing-files)). If the app is down the request fails and
 the next minute tries again. The schedule is named `scheduled-work`; scheduling
 under an existing name replaces the job.
 
@@ -678,7 +707,7 @@ notification; a failure in the notification never blocks sign-up.
 role attributes, profile RLS and column grants, revoked, banned
 and expired sessions, company isolation (rows, profiles and pictures of two
 companies), creating and deleting a company,
-`app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), changing roles and removing members, the mail outbox (leases, backoff, caps, who may call what), who has a ticket open (own rows only, company isolation, the cleanup), searching tickets (words, numbers, addresses, company isolation, the indexes), files on tickets (the bucket, pending uploads and their limit, attaching, who may download what, link purposes, a new ticket's upload link and a customer's reply with files), the scheduled-work function and its schedule, avatar storage policies, notifications,
+`app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), changing roles and removing members, the mail outbox (leases, backoff, caps, who may call what), who has a ticket open (own rows only, company isolation, the cleanup), searching tickets (words, numbers, addresses, company isolation, the indexes), files on tickets (the bucket, pending uploads and their limit, attaching, who may download what, link purposes, a new ticket's upload link and a customer's reply with files), removing files (what the cleanup may take, what a deleted company names), the scheduled-work function and its schedule, avatar storage policies, notifications,
 session functions and the auth triggers. Each file is a transaction
 that rolls back.
 

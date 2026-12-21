@@ -56,7 +56,7 @@ Sign-in and OAuth redirects honour a requested target only when it passes
 | `GET /api/attachments/<id>`         | Sends a ticket's file, as a download, to a member of the company it belongs to, or with `?token=` to the ticket's customer | API limiter; see below            |
 | `GET /auth/callback`                | OAuth return leg: exchanges the code for a session cookie                                                                  | proxy page limit                  |
 | `POST /api/tickets/<id>/presence`   | Records that the signed-in member has a ticket open and answers who else does and when the ticket last changed             | presence limiter, per user        |
-| `POST /api/jobs/scheduled`          | Delivers mail that is due, announces missed targets and forgets stale ticket viewers; called every minute by the database  | the job secret; no rate limit     |
+| `POST /api/jobs/scheduled`          | Delivers due mail, announces missed targets, forgets stale viewers and removes unused uploads; run every minute            | the job secret; no rate limit     |
 
 ### `GET /api/health`
 
@@ -139,19 +139,22 @@ Called by `pg_cron` through `pg_net` every minute (see
 [Deployment](../operations/deployment.md#scheduled-work)). The only credential
 is `Authorization: Bearer <JOB_SECRET>`; there is no session.
 
-| Answer | When                                                                                                                                    |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| 401    | the header is missing or wrong, or `JOB_SECRET` is not set. No body                                                                     |
-| 200    | all three jobs ran: `{ "emails": { "claimed": 3, "sent": 3, "failed": 0 }, "targets": { "notified": 2 }, "viewers": { "removed": 4 } }` |
-| 500    | one of them threw (each failure is reported through `reportError`). `{ "error": "failed" }`. The others still ran                       |
+| Answer | When                                                                                                                                                                |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401    | the header is missing or wrong, or `JOB_SECRET` is not set. No body                                                                                                 |
+| 200    | all four jobs ran: `{ "emails": { "claimed": 3, "sent": 3, "failed": 0 }, "targets": { "notified": 2 }, "viewers": { "removed": 4 }, "uploads": { "removed": 1 } }` |
+| 500    | one of them threw (each failure is reported through `reportError`). `{ "error": "failed" }`. The others still ran                                                   |
 
-The three jobs are independent: mail delivery (see [Email](../guides/email.md)) and
+The four jobs are independent: mail delivery (see [Email](../guides/email.md)) and
 `private.notify_missed_targets()`, which tells staff about tickets whose first
 reply or resolution has run out (see
 [Database security](../architecture/database-security.md#response-targets-and-the-clocks-of-a-ticket)).
 `notified` is the number of notifications made, so it is 0 on most runs. The third,
 `private.delete_stale_ticket_viewers()`, deletes the rows that say who has a ticket
 open once nobody has refreshed them for a minute; `removed` is how many it deleted.
+The fourth removes up to 100 uploads that will never be on a message, their objects
+first and then their rows (see
+[Database security](../architecture/database-security.md#removing-files)).
 
 Other methods return 405. Responses carry `Cache-Control: no-store`. The secret
 is compared as two SHA-256 digests with `timingSafeEqual`
