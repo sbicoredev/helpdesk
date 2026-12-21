@@ -267,6 +267,13 @@
       "when": 1797824537742,
       "tag": "20261221034217_attachments_security",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797825814133,
+      "tag": "20261221040334_attachment_uploads",
+      "breakpoints": true
     }
   ]
 }

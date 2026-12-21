@@ -176,11 +176,11 @@ select is((select updated_at from app.tickets where id = 'a7000000-0000-0000-000
   'a customer''s message moves the ticket up, by whatever route it was written');
 
 -- Grants -------------------------------------------------------------------------
-select is(has_function_privilege('authenticated', 'private.post_message(uuid, text, boolean, text)', 'execute'), true,
+select is(has_function_privilege('authenticated', 'private.post_message(uuid, text, boolean, text, uuid[])', 'execute'), true,
   'signed-in users can post a message');
 select is(
   (select count(*) from unnest(array['anon', 'app_server']) r
-   where has_function_privilege(r, 'private.post_message(uuid, text, boolean, text)', 'execute')),
+   where has_function_privilege(r, 'private.post_message(uuid, text, boolean, text, uuid[])', 'execute')),
   0::bigint, 'anon and app_server cannot');
 select is(has_function_privilege('authenticated', 'private.touch_ticket_on_message()', 'execute'), false,
   'nobody calls the activity trigger directly');

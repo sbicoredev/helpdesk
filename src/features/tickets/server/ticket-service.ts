@@ -3,6 +3,7 @@ import "server-only";
 import type { JwtPayload } from "@supabase/supabase-js";
 import { sql } from "drizzle-orm";
 
+import { listMessageAttachments } from "~/features/attachments/server/repository";
 import { ActionError } from "~/server/actions/action-error";
 import { withRls } from "~/server/db/client";
 
@@ -96,6 +97,11 @@ export function getTicketConversation(
       listMessages(tx, organizationId, ticketId),
       listAssignees(tx, organizationId),
     ]);
+    const files = await listMessageAttachments(
+      tx,
+      organizationId,
+      messages.map((message) => message.id)
+    );
     return {
       ticket: {
         id: ticket.id,
@@ -110,7 +116,17 @@ export function getTicketConversation(
         updatedAt: ticket.updatedAt,
         ...targetStates(ticket, new Date()),
       },
-      messages,
+      messages: messages.map((message) => ({
+        ...message,
+        attachments: files
+          .filter((file) => file.messageId === message.id)
+          .map(({ id, fileName, mimeType, sizeBytes }) => ({
+            id,
+            fileName,
+            mimeType,
+            sizeBytes,
+          })),
+      })),
       assignees,
     };
   });
@@ -123,12 +139,14 @@ export function getTicketConversation(
  */
 export async function postMessage(
   claims: JwtPayload,
-  { ticketId, body, isInternal, status }: PostMessageInput
+  { ticketId, body, isInternal, status, attachmentIds }: PostMessageInput
 ) {
+  // One parameter in Postgres' array syntax; every id is a checked uuid.
+  const files = `{${attachmentIds.join(",")}}`;
   try {
     await withRls(claims, (tx) =>
       tx.execute(
-        sql`select private.post_message(${ticketId}::uuid, ${body}, ${isInternal}::boolean, ${status ?? null}::text)`
+        sql`select private.post_message(${ticketId}::uuid, ${body}, ${isInternal}::boolean, ${status ?? null}::text, ${files}::uuid[])`
       )
     );
   } catch (error) {

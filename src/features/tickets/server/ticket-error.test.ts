@@ -19,6 +19,8 @@ describe("toTicketError", () => {
     ["P0002", undefined, "no longer exists"],
     ["23514", "messages_body_length", "between 1 and 5000"],
     ["23514", "tickets_assignee_member", "not in your workspace"],
+    ["P0002", "attachments_unavailable", "no longer available"],
+    ["54000", "messages_attachment_limit", "at most 3 files"],
   ] as const)("explains %s %s", (code, constraint, text) => {
     const result = toTicketError(wrapped(pgError(code, constraint)));
     expect(result).toBeInstanceOf(ActionError);

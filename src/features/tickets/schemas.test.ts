@@ -7,6 +7,7 @@ const valid = {
   ticketId: "7f9c24e8-3b1a-4f1e-9d6a-2c8b5e1f0a42",
   body: "We are looking at it.",
   isInternal: false,
+  attachmentIds: [],
 };
 
 const parse = (input: object) =>
@@ -53,6 +54,24 @@ describe("postMessageSchema", () => {
   it("keeps line breaks inside the text", () => {
     const parsed = parse({ body: "one\n\ntwo" });
     expect(parsed.success && parsed.data.body).toBe("one\n\ntwo");
+  });
+
+  it("takes up to three files and refuses more", () => {
+    const ids = [
+      "a8000000-0000-4000-8000-000000000001",
+      "a8000000-0000-4000-8000-000000000002",
+      "a8000000-0000-4000-8000-000000000003",
+    ];
+    expect(parse({ attachmentIds: ids }).success).toBe(true);
+    expect(
+      parse({
+        attachmentIds: [...ids, "a8000000-0000-4000-8000-000000000004"],
+      }).success
+    ).toBe(false);
+  });
+
+  it("refuses a file id that is not a uuid", () => {
+    expect(parse({ attachmentIds: ["../secret"] }).success).toBe(false);
   });
 
   it("refuses a null character, which the database cannot store", () => {

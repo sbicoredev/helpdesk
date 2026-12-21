@@ -1,3 +1,5 @@
+import type { AttachmentSummary } from "~/features/attachments/types";
+
 import type { TargetState } from "./target-state";
 
 export const TICKET_STATUSES = ["open", "pending", "resolved"] as const;
@@ -41,6 +43,7 @@ export type TicketMessage = {
   /** A private note: only the company's staff ever see it. */
   isInternal: boolean;
   createdAt: Date;
+  attachments: AttachmentSummary[];
 };
 
 export type TicketDetail = {
