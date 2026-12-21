@@ -23,6 +23,7 @@ app.tickets 1 ──< app.ticket_links
 app.organizations 1 ──< app.tickets 1 ──< app.messages
 app.organizations 1 ──< app.response_targets   (one row for each priority)
 app.tickets 1 ──< app.ticket_viewers >── 1 app.profiles   (who has a ticket open)
+app.tickets 1 ──< app.attachments >── 0..1 app.messages   (a file; pending until it has a message)
 ```
 
 Supabase owns `auth.users`, `auth.sessions`, `auth.identities` and
@@ -279,6 +280,32 @@ it.
 The primary key serves the read (one ticket's viewers). There is no other index:
 the table holds a row for each member and ticket looked at in the last minute.
 
+## `app.attachments`
+
+A file on a ticket. The bytes are in the private `ticket-files` bucket; the row
+says whose they are and where. Members of the company can `select` the rows that
+are attached to a message; nothing else is granted, so every other change is a
+`private` function. A row with no `message_id` is a pending upload: it is
+invisible to everyone, and the scheduled job removes it once it is discarded or a
+day old.
+
+| Column            | Type        | Notes                                                                                                                                                               |
+| ----------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | uuid, PK    | default `gen_random_uuid()`                                                                                                                                         |
+| `organization_id` | uuid        | not null; with `ticket_id` a foreign key to `app.tickets (id, organization_id)`, cascade, so the row cannot pair a ticket with another company                      |
+| `ticket_id`       | uuid        | not null; indexed                                                                                                                                                   |
+| `message_id`      | uuid        | null while the upload is pending; with `ticket_id` a foreign key to `app.messages (id, ticket_id)`, cascade, so a file cannot belong to a message of another ticket |
+| `uploader_id`     | uuid        | FK to `app.profiles.id`, set null: the agent who uploaded it; null for a customer                                                                                   |
+| `object_path`     | text        | generated: `<organization_id>/<ticket_id>/<id>.<extension>`, the extension chosen from `mime_type`. The client's file name cannot reach it                          |
+| `file_name`       | text        | not null, 1 to 255 characters, no surrounding spaces or control characters. Shown and used as the download name only                                                |
+| `mime_type`       | text        | not null, one of `image/png`, `image/jpeg`, `image/webp`, `application/pdf`; taken from the file's own bytes                                                        |
+| `size_bytes`      | integer     | not null, 1 to 4194304                                                                                                                                              |
+| `created_at`      | timestamptz | not null, default now                                                                                                                                               |
+| `discarded_at`    | timestamptz | set on a pending upload that is no longer wanted; a check refuses it on a row that has a message                                                                    |
+
+`attachments_unattached_idx` covers only the rows without a message, which is
+what the cleanup job scans.
+
 ## `app.ticket_links`
 
 The private link in a ticket mail. No grants and no policies: the server reaches
@@ -295,6 +322,11 @@ it only through `private.get_ticket_thread`, and links are made only by
 | `created_at` | timestamptz | not null, default now                                                       |
 
 ## Storage
+
+Bucket `ticket-files`: private, 4 MiB, `image/png`, `image/jpeg`, `image/webp`,
+`application/pdf`. Objects are named by `app.attachments.object_path`. There is
+no policy on `storage.objects` for this bucket: only the server, with the secret
+key, reads or writes it, and only after the database has authorized the request.
 
 Bucket `avatars`: private, 2 MiB, `image/png`, `image/jpeg`, `image/webp`.
 Objects are named `<user id>/<random uuid>.<ext>`. Policies on `storage.objects`: a user may read, upload and delete objects in their
@@ -347,6 +379,8 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261219161303_ticket_viewers_security.sql`       | the grants, policies and clock trigger on `ticket_viewers`, and `delete_stale_ticket_viewers`, granted to `app_server` |
 | `20261221032334_ticket_search_index.sql`           | the generated `search_vector` columns, their GIN indexes and the requester address index (generated)                   |
 | `20261221032604_ticket_search.sql`                 | `search_tickets`, granted to `authenticated`                                                                           |
+| `20261221034212_attachments_table.sql`             | `attachments` and the unique key on `messages` it points at (generated)                                                |
+| `20261221034217_attachments_security.sql`          | the read policy on `attachments` and the `ticket-files` bucket                                                         |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

@@ -78,6 +78,18 @@ const config: NextConfig = {
         },
       ],
     },
+    // Uploaded files are untrusted bytes. They are only ever downloaded, and
+    // this stops one that is opened anyway from loading or running anything. As
+    // above, it has to be set here and kept after the catch-all.
+    {
+      source: "/api/attachments/:path*",
+      headers: [
+        {
+          key: "Content-Security-Policy",
+          value: "default-src 'none'; sandbox",
+        },
+      ],
+    },
     // The link in a ticket mail is a credential. It must not travel in a
     // Referer header, sit in a shared cache or be indexed. Keep it after the
     // catch-all so its Referrer-Policy wins.

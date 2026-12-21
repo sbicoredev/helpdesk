@@ -53,6 +53,7 @@ Sign-in and OAuth redirects honour a requested target only when it passes
 | `GET /api/health`                   | Liveness and readiness probe                                                                                              | none, by design                   |
 | `GET /api/session`                  | The signed-in user (or `null`) for the header and nav (`useSessionUser`)                                                  | API limiter, per IP then per user |
 | `GET /api/avatars/<uid>/<id>.<ext>` | Serves a private avatar if Storage RLS lets the caller read it                                                            | API limiter, per IP then per user |
+| `GET /api/attachments/<id>`         | Sends a ticket's file, as a download, to a member of the company it belongs to                                            | API limiter, per IP then per user |
 | `GET /auth/callback`                | OAuth return leg: exchanges the code for a session cookie                                                                 | proxy page limit                  |
 | `POST /api/tickets/<id>/presence`   | Records that the signed-in member has a ticket open and answers who else does and when the ticket last changed            | presence limiter, per user        |
 | `POST /api/jobs/scheduled`          | Delivers mail that is due, announces missed targets and forgets stale ticket viewers; called every minute by the database | the job secret; no rate limit     |
@@ -88,6 +89,18 @@ Responses carry the content type chosen from the extension, `nosniff`,
 `Cache-Control: private, max-age=3600` and
 `Content-Security-Policy: default-src 'none'; sandbox`. Users can read their own
 folder and those of the members of their own company.
+
+### `GET /api/attachments/<id>`
+
+The id is the attachment's. The database decides first, under the caller's
+policies: a signed-in member gets files attached to messages of their own
+company, and nothing else. Anyone else, another company's file, a pending upload,
+a file whose object is missing and an id that is not a uuid all get 404 and are
+not told apart. The response is always a download: `Content-Disposition:
+attachment` with the stored name (an ASCII fallback and an RFC 5987 `filename*`),
+the stored content type, `nosniff`, `Cache-Control: private, no-store` and
+`Content-Security-Policy: default-src 'none'; sandbox`, which comes from
+`next.config.ts`.
 
 ### `POST /api/tickets/<id>/presence`
 

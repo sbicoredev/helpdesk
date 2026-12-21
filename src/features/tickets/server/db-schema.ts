@@ -209,6 +209,8 @@ export const messages = app.table(
   },
   (table) => [
     index("messages_search_vector_idx").using("gin", table.searchVector),
+    // Lets an attachment point at a message and its ticket together.
+    unique("messages_id_ticket_id_unique").on(table.id, table.ticketId),
     foreignKey({
       name: "messages_ticket_id_organization_id_fk",
       columns: [table.ticketId, table.organizationId],

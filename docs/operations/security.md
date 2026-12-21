@@ -183,8 +183,9 @@ Why it is shaped like this:
   a nonce would cost less than it first appears. It is still a change to make
   deliberately.
 
-`/api/avatars/*` gets a stricter policy (`default-src 'none'; sandbox`) from a
-second `headers()` entry in `next.config.ts`. It has to live there: a header set
+`/api/avatars/*` and `/api/attachments/*` get a stricter policy
+(`default-src 'none'; sandbox`) from their own `headers()` entries in
+`next.config.ts`. It has to live there: a header set
 by the route handler is replaced by the site-wide one.
 
 ### Add a third-party origin

@@ -253,6 +253,20 @@
       "when": 1797823564862,
       "tag": "20261221032604_ticket_search",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797824532872,
+      "tag": "20261221034212_attachments_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797824537742,
+      "tag": "20261221034217_attachments_security",
+      "breakpoints": true
     }
   ]
 }
