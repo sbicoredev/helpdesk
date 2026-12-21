@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
+import { AttachmentList } from "~/features/attachments/components/attachment-list";
 import { cn } from "~/lib/utils";
 
 import { formatTime } from "../format-time";
@@ -58,6 +59,7 @@ const MessageItem = ({ message }: { message: TicketMessage }) => {
         </p>
       ) : null}
       <p className="text-sm break-words whitespace-pre-wrap">{message.body}</p>
+      <AttachmentList attachments={message.attachments} />
     </li>
   );
 };

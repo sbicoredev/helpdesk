@@ -14,6 +14,19 @@ vi.mock("~/features/presence", () => ({
   useReportReplying: () => reportReplying,
 }));
 
+const uploads = vi.hoisted(() => ({
+  items: [] as unknown[],
+  add: vi.fn(),
+  remove: vi.fn(),
+  reset: vi.fn(),
+  attachmentIds: [] as string[],
+  isUploading: false,
+  isFull: false,
+}));
+vi.mock("~/features/attachments/hooks/use-reply-attachments", () => ({
+  useReplyAttachments: () => uploads,
+}));
+
 const TICKET_ID = "7f9c24e8-3b1a-4f1e-9d6a-2c8b5e1f0a42";
 
 const setup = () => {
@@ -25,6 +38,10 @@ const setup = () => {
 beforeEach(() => {
   vi.resetAllMocks();
   mutateAsync.mockResolvedValue({});
+  uploads.items = [];
+  uploads.attachmentIds = [];
+  uploads.isUploading = false;
+  uploads.isFull = false;
 });
 
 describe("MessageComposer", () => {
@@ -67,6 +84,7 @@ describe("MessageComposer", () => {
         body: "Unplug it.",
         isInternal: false,
         status: "pending",
+        attachmentIds: [],
       })
     );
   });
@@ -87,6 +105,7 @@ describe("MessageComposer", () => {
         body: "Check the warranty.",
         isInternal: true,
         status: undefined,
+        attachmentIds: [],
       })
     );
     const box = await screen.findByLabelText("Reply to Pat");
@@ -159,5 +178,44 @@ describe("MessageComposer", () => {
 
     await screen.findByText("Nope.");
     expect(reportReplying).toHaveBeenLastCalledWith(true);
+  });
+
+  it("sends the files that are ready with the message, then forgets them", async () => {
+    uploads.attachmentIds = ["a8000000-0000-4000-8000-000000000001"];
+    const user = setup();
+
+    await user.type(screen.getByLabelText("Reply to Pat"), "Here it is.");
+    await user.click(screen.getByRole("button", { name: "Send reply" }));
+
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledExactlyOnceWith({
+        ticketId: TICKET_ID,
+        body: "Here it is.",
+        isInternal: false,
+        status: "pending",
+        attachmentIds: ["a8000000-0000-4000-8000-000000000001"],
+      })
+    );
+    await waitFor(() => expect(uploads.reset).toHaveBeenCalledOnce());
+  });
+
+  it("keeps the files when the message is refused", async () => {
+    mutateAsync.mockResolvedValue({ serverError: "No longer available." });
+    const user = setup();
+
+    await user.type(screen.getByLabelText("Reply to Pat"), "Here it is.");
+    await user.click(screen.getByRole("button", { name: "Send reply" }));
+
+    expect(await screen.findByText("No longer available.")).toBeVisible();
+    expect(uploads.reset).not.toHaveBeenCalled();
+  });
+
+  it("cannot be sent while a file is still uploading", async () => {
+    uploads.isUploading = true;
+    const user = setup();
+
+    await user.type(screen.getByLabelText("Reply to Pat"), "Wait for it.");
+
+    expect(screen.getByRole("button", { name: "Send reply" })).toBeDisabled();
   });
 });

@@ -1,5 +1,5 @@
 import type { JwtPayload } from "@supabase/supabase-js";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ActionError } from "~/server/actions/action-error";
 
@@ -9,6 +9,10 @@ const listMessages = vi.hoisted(() => vi.fn());
 const listAssignees = vi.hoisted(() => vi.fn());
 const saveTicket = vi.hoisted(() => vi.fn());
 const countQueue = vi.hoisted(() => vi.fn());
+const listMessageAttachments = vi.hoisted(() => vi.fn());
+vi.mock("~/features/attachments/server/repository", () => ({
+  listMessageAttachments,
+}));
 vi.mock("./repository", () => ({
   countQueue,
   findTicket,
@@ -17,12 +21,18 @@ vi.mock("./repository", () => ({
   listTickets,
   updateTicket: saveTicket,
 }));
+const tx = vi.hoisted(() => ({}));
 vi.mock("~/server/db/client", () => ({
-  withRls: (_claims: unknown, run: (tx: unknown) => unknown) => run({}),
+  withRls: (_claims: unknown, run: (tx: unknown) => unknown) => run(tx),
 }));
 
-const { getQueueCounts, getTicketConversation, getTicketPage, updateTicket } =
-  await import("./ticket-service");
+const {
+  getQueueCounts,
+  getTicketConversation,
+  getTicketPage,
+  postMessage,
+  updateTicket,
+} = await import("./ticket-service");
 
 const claims = { sub: "user-id" } as JwtPayload;
 /** What the repository returns for a ticket, filed an hour ago. */
@@ -147,6 +157,7 @@ describe("getTicketConversation", () => {
       pausedSince: new Date(Date.now() - 1000),
     });
     listMessages.mockResolvedValue([{ id: "message" }]);
+    listMessageAttachments.mockResolvedValue([]);
     listAssignees.mockResolvedValue([{ userId: "member", name: "Member" }]);
 
     const conversation = await getTicketConversation(claims, "org", "ticket");
@@ -154,7 +165,10 @@ describe("getTicketConversation", () => {
     expect(findTicket).toHaveBeenCalledWith({}, "org", "ticket");
     expect(listMessages).toHaveBeenCalledWith({}, "org", "ticket");
     expect(listAssignees).toHaveBeenCalledWith({}, "org");
-    expect(conversation?.messages).toEqual([{ id: "message" }]);
+    expect(listMessageAttachments).toHaveBeenCalledWith({}, "org", ["message"]);
+    expect(conversation?.messages).toEqual([
+      { id: "message", attachments: [] },
+    ]);
     expect(conversation?.assignees).toEqual([
       { userId: "member", name: "Member" },
     ]);
@@ -168,12 +182,122 @@ describe("getTicketConversation", () => {
     expect(conversation?.ticket).not.toHaveProperty("resolutionDueAt");
   });
 
+  it("lists each file under the message it was sent with", async () => {
+    findTicket.mockResolvedValue({
+      id: "ticket",
+      number: 4,
+      subject: "Subject",
+      requesterName: "Pat",
+      requesterEmail: "pat@example.test",
+      priority: "normal",
+      assigneeId: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...clocks(),
+      status: "open",
+      pausedSince: null,
+    });
+    listMessages.mockResolvedValue([
+      { id: "first" },
+      { id: "second" },
+      { id: "third" },
+    ]);
+    listAssignees.mockResolvedValue([]);
+    const file = (id: string, messageId: string) => ({
+      id,
+      messageId,
+      fileName: `${id}.pdf`,
+      mimeType: "application/pdf",
+      sizeBytes: 10,
+    });
+    listMessageAttachments.mockResolvedValue([
+      file("a", "first"),
+      file("b", "third"),
+      file("c", "first"),
+    ]);
+
+    const conversation = await getTicketConversation(claims, "org", "ticket");
+
+    expect(
+      conversation?.messages.map((message) => [
+        message.id,
+        message.attachments.map((attachment) => attachment.id),
+      ])
+    ).toEqual([
+      ["first", ["a", "c"]],
+      ["second", []],
+      ["third", ["b"]],
+    ]);
+    expect(conversation?.messages[0]?.attachments[0]).toEqual({
+      id: "a",
+      fileName: "a.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 10,
+    });
+  });
+
   it("is null, and reads no messages, when the ticket is not there", async () => {
     findTicket.mockResolvedValue(null);
 
     expect(await getTicketConversation(claims, "org", "ticket")).toBeNull();
     expect(listMessages).not.toHaveBeenCalled();
     expect(listAssignees).not.toHaveBeenCalled();
+  });
+});
+
+describe("postMessage", () => {
+  const execute = vi.fn();
+  beforeEach(() => {
+    execute.mockReset();
+    Object.assign(tx, { execute });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(tx, "execute");
+  });
+
+  it("sends the files as one uuid array parameter", async () => {
+    await postMessage(claims, {
+      ticketId: "7f9c24e8-3b1a-4f1e-9d6a-2c8b5e1f0a42",
+      body: "Here",
+      isInternal: false,
+      attachmentIds: [
+        "a8000000-0000-4000-8000-000000000001",
+        "a8000000-0000-4000-8000-000000000002",
+      ],
+    });
+
+    expect(JSON.stringify(execute.mock.calls[0]?.[0])).toContain(
+      "{a8000000-0000-4000-8000-000000000001,a8000000-0000-4000-8000-000000000002}"
+    );
+  });
+
+  it("sends an empty array when there are no files", async () => {
+    await postMessage(claims, {
+      ticketId: "7f9c24e8-3b1a-4f1e-9d6a-2c8b5e1f0a42",
+      body: "Here",
+      isInternal: true,
+      attachmentIds: [],
+    });
+
+    expect(JSON.stringify(execute.mock.calls[0]?.[0])).toContain('"{}"');
+  });
+
+  it("explains a file that is no longer available", async () => {
+    execute.mockRejectedValue(
+      Object.assign(new Error("attachment unavailable"), {
+        code: "P0002",
+        constraint: "attachments_unavailable",
+      })
+    );
+
+    await expect(
+      postMessage(claims, {
+        ticketId: "7f9c24e8-3b1a-4f1e-9d6a-2c8b5e1f0a42",
+        body: "Here",
+        isInternal: false,
+        attachmentIds: ["a8000000-0000-4000-8000-000000000001"],
+      })
+    ).rejects.toThrow("no longer available");
   });
 });
 

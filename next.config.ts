@@ -44,8 +44,11 @@ const config: NextConfig = {
   // its own <html>/<body> (the root layout has none; see that file).
   experimental: {
     globalNotFound: true,
-    // Avatar uploads go through a Server Action (2 MB limit + form overhead).
-    serverActions: { bodySizeLimit: "3mb" },
+    // Avatar and ticket file uploads go through Server Actions, one file per
+    // request: 4 MiB for a ticket file plus the multipart envelope. This is also
+    // the request body limit of a Vercel function, so there is nothing to gain
+    // from going higher.
+    serverActions: { bodySizeLimit: "4.5mb" },
   },
   transpilePackages: ["@t3-oss/env-nextjs", "@t3-oss/env-core"],
   headers: async () => [

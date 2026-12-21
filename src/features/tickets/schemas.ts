@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { ATTACHMENTS_PER_MESSAGE } from "~/features/attachments/types";
+
 import {
   MESSAGE_MAX_LENGTH,
   TICKET_PRIORITIES,
@@ -39,6 +41,8 @@ export const postMessageSchema = z
     body: messageBodySchema,
     isInternal: z.boolean(),
     status: z.enum(TICKET_STATUSES).optional(),
+    /** The caller's own pending uploads; the database checks each one. */
+    attachmentIds: z.array(z.uuid()).max(ATTACHMENTS_PER_MESSAGE),
   })
   .refine((message) => !(message.isInternal && message.status), {
     message: "A private note does not change the status",

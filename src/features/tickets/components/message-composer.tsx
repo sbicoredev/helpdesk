@@ -24,6 +24,8 @@ import { Textarea } from "~/components/ui/textarea";
 import { toast } from "~/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { ErrorMessage } from "~/constants/error-message";
+import { AttachmentPicker } from "~/features/attachments/components/attachment-picker";
+import { useReplyAttachments } from "~/features/attachments/hooks/use-reply-attachments";
 import { useReportReplying } from "~/features/presence";
 import { cn } from "~/lib/utils";
 import { mapToFormError } from "~/utils/form";
@@ -51,6 +53,7 @@ export const MessageComposer = ({
 }) => {
   const { mutateAsync } = usePostMessage();
   const reportReplying = useReportReplying();
+  const uploads = useReplyAttachments(ticketId);
 
   const form = useForm({
     defaultValues: {
@@ -74,6 +77,7 @@ export const MessageComposer = ({
         body: value.body,
         isInternal: isNote,
         status: isNote ? undefined : value.status,
+        attachmentIds: uploads.attachmentIds,
       });
       if (validationErrors) {
         formApi.setErrorMap({
@@ -91,6 +95,7 @@ export const MessageComposer = ({
         });
         // Back to a reply: a note is a deliberate choice, every time.
         formApi.reset();
+        uploads.reset();
         reportReplying(false);
       }
     },
@@ -189,6 +194,8 @@ export const MessageComposer = ({
                       }}
                     </form.Field>
 
+                    <AttachmentPicker uploads={uploads} />
+
                     {isNote ? null : (
                       <form.Field name="status">
                         {(field) => (
@@ -238,7 +245,7 @@ export const MessageComposer = ({
                         return (
                           <ButtonSpinner
                             className="w-fit"
-                            disabled={!canSubmit}
+                            disabled={!canSubmit || uploads.isUploading}
                             spin={isSubmitting}
                             variant={isNote ? "secondary" : "default"}
                           >

@@ -217,7 +217,7 @@ start of an address. Nothing reads these columns directly:
 
 A line in a ticket's conversation. Same access as `tickets`: members of the
 company can `select`, nobody writes through a policy. Staff add messages with
-`private.post_message`, customers' first messages come from `private.submit_ticket`.
+`private.post_message` (with the ids of the caller's pending files), customers' first messages come from `private.submit_ticket`.
 
 | Column            | Type        | Notes                                                                                                |
 | ----------------- | ----------- | ---------------------------------------------------------------------------------------------------- |
@@ -381,6 +381,7 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261221032604_ticket_search.sql`                 | `search_tickets`, granted to `authenticated`                                                                           |
 | `20261221034212_attachments_table.sql`             | `attachments` and the unique key on `messages` it points at (generated)                                                |
 | `20261221034217_attachments_security.sql`          | the read policy on `attachments` and the `ticket-files` bucket                                                         |
+| `20261221040334_attachment_uploads.sql`            | `reserve_attachment`, `discard_attachment` and `post_message` with the files of a reply                                |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.
