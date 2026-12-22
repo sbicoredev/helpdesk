@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SQL } from "drizzle-orm";
-import { and, asc, desc, eq, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 
 import { profiles } from "~/features/auth/server/db-schema";
 import { memberships } from "~/features/workspaces/server/db-schema";
@@ -307,4 +307,62 @@ export async function countTargetOutcomes(
       resolutionMissed: 0,
     }
   );
+}
+
+/** Tickets per UTC day of `column` from `since` on. Quiet days have no row. */
+function countByDay(
+  tx: Tx,
+  organizationId: string,
+  column: typeof tickets.createdAt | typeof tickets.resolvedAt,
+  since: Date
+) {
+  const day = sql<string>`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD')`;
+  return tx
+    .select({ day, count: sql<number>`count(*)`.mapWith(Number) })
+    .from(tickets)
+    .where(and(eq(tickets.organizationId, organizationId), gte(column, since)))
+    .groupBy(sql`1`);
+}
+
+export const countFiledByDay = (tx: Tx, organizationId: string, since: Date) =>
+  countByDay(tx, organizationId, tickets.createdAt, since);
+
+/** A ticket that was reopened is not counted: it has no resolution any more. */
+export const countResolvedByDay = (
+  tx: Tx,
+  organizationId: string,
+  since: Date
+) => countByDay(tx, organizationId, tickets.resolvedAt, since);
+
+export function countUnresolvedByPriority(tx: Tx, organizationId: string) {
+  return tx
+    .select({
+      priority: tickets.priority,
+      count: sql<number>`count(*)`.mapWith(Number),
+    })
+    .from(tickets)
+    .where(
+      and(
+        eq(tickets.organizationId, organizationId),
+        ne(tickets.status, "resolved")
+      )
+    )
+    .groupBy(tickets.priority);
+}
+
+/** A null `assigneeId` is the tickets nobody has. */
+export function countUnresolvedByAssignee(tx: Tx, organizationId: string) {
+  return tx
+    .select({
+      assigneeId: tickets.assigneeId,
+      count: sql<number>`count(*)`.mapWith(Number),
+    })
+    .from(tickets)
+    .where(
+      and(
+        eq(tickets.organizationId, organizationId),
+        ne(tickets.status, "resolved")
+      )
+    )
+    .groupBy(tickets.assigneeId);
 }
