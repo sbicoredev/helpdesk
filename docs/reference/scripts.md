@@ -100,8 +100,8 @@ password shorter than 16 characters. Put the same password in `DATABASE_URL`.
 
 ### `seed.ts`
 
-Creates a demo company with an owner, an agent and tickets that are open,
-waiting for the customer and resolved, some past their targets. The two accounts
+Creates a demo company with an owner, an agent and a month of tickets that are
+open, waiting for the customer and resolved, some past their targets. The two accounts
 are made through the Auth admin API (secret key), the company and its tickets
 over `DIRECT_URL`. The agent's address is the owner's with `+agent` added, with
 the same password. It is safe to run again: an owner who already belongs to a
