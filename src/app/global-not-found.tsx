@@ -34,7 +34,9 @@ export default function GlobalNotFound() {
           disableTransitionOnChange
           enableSystem
         >
-          <NotFoundView />
+          <main>
+            <NotFoundView />
+          </main>
         </ThemeProvider>
       </body>
     </html>

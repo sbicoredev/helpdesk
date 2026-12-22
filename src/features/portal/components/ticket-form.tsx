@@ -84,9 +84,11 @@ export const TicketForm = ({
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-2xl">
-            <CircleCheckIcon className="size-6 text-green-600" />
-            Request received
+          <CardTitle>
+            <h1 className="flex items-center gap-2 text-2xl font-medium whitespace-normal lg:text-2xl">
+              <CircleCheckIcon className="size-6 text-green-600" />
+              Request received
+            </h1>
           </CardTitle>
           <CardDescription>
             Thank you. {workspaceName} has your request. We are sending a
@@ -113,7 +115,11 @@ export const TicketForm = ({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-2xl">Contact {workspaceName}</CardTitle>
+        <CardTitle>
+          <h1 className="text-2xl font-medium wrap-break-word whitespace-normal lg:text-2xl">
+            Contact {workspaceName}
+          </h1>
+        </CardTitle>
         <CardDescription>
           Tell us what you need. We answer by email, so check the address you
           give us.

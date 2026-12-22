@@ -44,7 +44,11 @@ export const TicketLinkRenewal = ({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-2xl">This link no longer works</CardTitle>
+        <CardTitle>
+          <h1 className="text-2xl font-medium wrap-break-word whitespace-normal lg:text-2xl">
+            This link no longer works
+          </h1>
+        </CardTitle>
         <CardDescription>
           The link to your request to {company} has expired or was taken back.
           We can send a new one to the email address on the request.

@@ -3,6 +3,25 @@ import { expect, test } from "@playwright/test";
 import { createWorkspaceRow } from "./helpers/database";
 import { open } from "./helpers/users";
 
+test("every public page has one main heading inside a main landmark", async ({
+  page,
+}) => {
+  const { slug } = await createWorkspaceRow("headings");
+  for (const path of [
+    "/",
+    "/signin",
+    "/signup",
+    "/forgot-password",
+    `/support/${slug}`,
+    `/support/${slug}-missing`,
+    "/no-such-page",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("main")).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  }
+});
+
 test("the request form explains a refusal and a lost connection", async ({
   page,
 }) => {
