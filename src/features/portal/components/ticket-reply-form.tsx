@@ -81,11 +81,11 @@ export const TicketReplyForm = ({
           <FieldGroup>
             <form.Subscribe selector={selectSubmitError}>
               {(errors) =>
-                errors ? (
+                typeof errors === "string" ? (
                   <Alert className="border border-red-500/20 bg-red-500/10">
                     <AlertTriangleIcon />
                     <AlertTitle>Request Error</AlertTitle>
-                    <AlertDescription>{String(errors)}</AlertDescription>
+                    <AlertDescription>{errors}</AlertDescription>
                   </Alert>
                 ) : null
               }

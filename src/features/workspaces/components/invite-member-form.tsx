@@ -93,11 +93,11 @@ export const InviteMemberForm = ({
           <FieldGroup>
             <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
               {(errors) =>
-                errors && isSuccess ? (
+                typeof errors === "string" && isSuccess ? (
                   <Alert className="border border-red-500/20 bg-red-500/10">
                     <AlertTriangleIcon />
                     <AlertTitle>Request Error</AlertTitle>
-                    <AlertDescription>{errors.toString()}</AlertDescription>
+                    <AlertDescription>{errors}</AlertDescription>
                   </Alert>
                 ) : null
               }

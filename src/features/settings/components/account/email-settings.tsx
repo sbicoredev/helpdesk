@@ -64,11 +64,11 @@ function applyResult(
 }
 
 const ErrorAlert = ({ message }: { message?: unknown }) =>
-  message ? (
+  typeof message === "string" ? (
     <Alert className="border border-red-500/20 bg-red-500/10">
       <AlertTriangleIcon />
       <AlertTitle>Request Error</AlertTitle>
-      <AlertDescription>{String(message)}</AlertDescription>
+      <AlertDescription>{message}</AlertDescription>
     </Alert>
   ) : null;
 
