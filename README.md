@@ -19,9 +19,9 @@ project. [Run it locally](#run-it-locally), and see
 | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
 | ![The customer view of a ticket, with a reply form](docs/images/customer-ticket.png) | ![The request form opened by the widget on a sample shop page](docs/images/widget.png) |
 
-| Queue counts                                                                                    | Team and invitations                                                            |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| ![The dashboard with counts of open, waiting and unassigned tickets](docs/images/dashboard.png) | ![The team page with the invitation form and two members](docs/images/team.png) |
+| Dashboard                                                                                          | Team and invitations                                                            |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| ![The dashboard with queue counts, ticket lists and target performance](docs/images/dashboard.png) | ![The team page with the invitation form and two members](docs/images/team.png) |
 
 ## What it does
 
@@ -33,6 +33,8 @@ project. [Run it locally](#run-it-locally), and see
 - Reply, add private notes, set status, priority and assignee, filter and search.
 - Track first-reply and resolution targets per priority, counted round the clock.
   The resolution clock stops while a ticket waits on the customer.
+- See on the dashboard which tickets need attention, which are yours, what
+  changed last and how often targets were met.
 - Warn an agent when a colleague is replying to the same ticket.
 - Attach PNG, JPEG, WebP or PDF files, up to 3 per message and 4 MB each.
 
