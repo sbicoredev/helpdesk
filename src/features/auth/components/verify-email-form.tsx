@@ -63,7 +63,11 @@ export const VerifyEmailForm = ({ email, className, ...props }: Props) => {
     <div className={cn("space-y-6", className)} {...props}>
       <Card className="max-w-lg min-w-sm overflow-hidden">
         <CardHeader className="text-center">
-          <CardTitle>Verify your email</CardTitle>
+          <CardTitle>
+            <h1 className="text-base font-medium whitespace-normal lg:text-base">
+              Verify your email
+            </h1>
+          </CardTitle>
           <CardDescription>
             <p className="text-center">
               Enter the verification code sent to your email <br /> {email}

@@ -28,8 +28,10 @@ export const TicketThread = ({
   <Card>
     <CardHeader>
       <div className="flex items-start justify-between gap-3">
-        <CardTitle className="text-2xl">
-          #{thread.number} {thread.subject}
+        <CardTitle className="min-w-0">
+          <h1 className="text-2xl font-medium wrap-break-word whitespace-normal lg:text-2xl">
+            #{thread.number} {thread.subject}
+          </h1>
         </CardTitle>
         <Badge variant="secondary">{TICKET_STATUS_LABELS[thread.status]}</Badge>
       </div>

@@ -64,7 +64,9 @@ export const ForgotPasswordForm = ({
           >
             <FieldGroup>
               <div className="flex flex-col items-center gap-2 text-center">
-                <h2 className="text-2xl">Forgot your password?</h2>
+                <h1 className="text-2xl font-bold lg:text-2xl">
+                  Forgot your password?
+                </h1>
                 <p className="text-balance text-muted-foreground">
                   Reset using your email
                 </p>
