@@ -9,6 +9,10 @@ const listMessages = vi.hoisted(() => vi.fn());
 const listAssignees = vi.hoisted(() => vi.fn());
 const saveTicket = vi.hoisted(() => vi.fn());
 const countQueue = vi.hoisted(() => vi.fn());
+const countFiledByDay = vi.hoisted(() => vi.fn());
+const countResolvedByDay = vi.hoisted(() => vi.fn());
+const countUnresolvedByAssignee = vi.hoisted(() => vi.fn());
+const countUnresolvedByPriority = vi.hoisted(() => vi.fn());
 const countTargetOutcomes = vi.hoisted(() => vi.fn());
 const listDueTickets = vi.hoisted(() => vi.fn());
 const listUnresolvedAssigned = vi.hoisted(() => vi.fn());
@@ -19,6 +23,10 @@ vi.mock("~/features/attachments/server/repository", () => ({
 vi.mock("./repository", () => ({
   countQueue,
   countTargetOutcomes,
+  countFiledByDay,
+  countResolvedByDay,
+  countUnresolvedByAssignee,
+  countUnresolvedByPriority,
   findTicket,
   listDueTickets,
   listUnresolvedAssigned,
@@ -140,6 +148,11 @@ describe("getDashboard", () => {
     listDueTickets.mockResolvedValue(rows(1));
     listUnresolvedAssigned.mockResolvedValue([]);
     listTickets.mockResolvedValue(rows(2));
+    countFiledByDay.mockResolvedValue([]);
+    countResolvedByDay.mockResolvedValue([]);
+    countUnresolvedByPriority.mockResolvedValue([]);
+    countUnresolvedByAssignee.mockResolvedValue([]);
+    listAssignees.mockResolvedValue([{ userId: "user-id", name: "Dana" }]);
   });
 
   it("reads five of each list for the caller and their company", async () => {
@@ -169,6 +182,12 @@ describe("getDashboard", () => {
     expect(dashboard.due[0]?.firstReply.kind).toBe("remaining");
     expect(dashboard.mine).toEqual([]);
     expect(dashboard.recent).toHaveLength(2);
+    expect(dashboard.daily).toHaveLength(30);
+    expect(dashboard.priorities).toHaveLength(4);
+    expect(dashboard.workload.map(({ name }) => name)).toEqual([
+      "Dana",
+      "Unassigned",
+    ]);
   });
 });
 

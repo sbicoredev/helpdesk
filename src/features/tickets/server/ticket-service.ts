@@ -7,6 +7,12 @@ import { listMessageAttachments } from "~/features/attachments/server/repository
 import { ActionError } from "~/server/actions/action-error";
 import { withRls } from "~/server/db/client";
 
+import {
+  dailyTicketCounts,
+  firstReportDay,
+  priorityCounts,
+  workloadCounts,
+} from "../dashboard-series";
 import type {
   PostMessageInput,
   RevokeTicketLinksInput,
@@ -20,8 +26,12 @@ import {
   TICKETS_PAGE_SIZE,
 } from "../types";
 import {
+  countFiledByDay,
   countQueue,
+  countResolvedByDay,
   countTargetOutcomes,
+  countUnresolvedByAssignee,
+  countUnresolvedByPriority,
   findTicket,
   listAssignees,
   listDueTickets,
@@ -94,8 +104,20 @@ export async function getTicketPage(
  * list shows.
  */
 export async function getDashboard(claims: JwtPayload, organizationId: string) {
+  const since = firstReportDay(TARGET_REPORT_DAYS, new Date());
   const data = await withRls(claims, async (tx) => {
-    const [counts, due, mine, recent, outcomes] = await Promise.all([
+    const [
+      counts,
+      due,
+      mine,
+      recent,
+      outcomes,
+      filed,
+      resolved,
+      priorities,
+      assigned,
+      members,
+    ] = await Promise.all([
       countQueue(tx, organizationId),
       listDueTickets(tx, organizationId, DASHBOARD_LIST_SIZE),
       listUnresolvedAssigned(
@@ -111,8 +133,24 @@ export async function getDashboard(claims: JwtPayload, organizationId: string) {
         userId: claims.sub,
       }),
       countTargetOutcomes(tx, organizationId, TARGET_REPORT_DAYS),
+      countFiledByDay(tx, organizationId, since),
+      countResolvedByDay(tx, organizationId, since),
+      countUnresolvedByPriority(tx, organizationId),
+      countUnresolvedByAssignee(tx, organizationId),
+      listAssignees(tx, organizationId),
     ]);
-    return { counts, due, mine, recent, outcomes };
+    return {
+      counts,
+      due,
+      mine,
+      recent,
+      outcomes,
+      filed,
+      resolved,
+      priorities,
+      assigned,
+      members,
+    };
   });
   const now = new Date();
   const toListed = (rows: typeof data.recent) =>
@@ -123,6 +161,14 @@ export async function getDashboard(claims: JwtPayload, organizationId: string) {
     mine: toListed(data.mine),
     recent: toListed(data.recent),
     outcomes: data.outcomes,
+    daily: dailyTicketCounts(
+      data.filed,
+      data.resolved,
+      TARGET_REPORT_DAYS,
+      now
+    ),
+    priorities: priorityCounts(data.priorities),
+    workload: workloadCounts(data.members, data.assigned),
   };
 }
 

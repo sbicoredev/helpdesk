@@ -8,8 +8,13 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
+import {
+  PriorityChart,
+  TargetOutcomesChart,
+  TicketTrendChart,
+  WorkloadChart,
+} from "~/features/tickets/components/dashboard-charts";
 import { DashboardTicketList } from "~/features/tickets/components/dashboard-ticket-list";
-import { TargetOutcomes } from "~/features/tickets/components/target-outcomes";
 import { getDashboard } from "~/features/tickets/server/ticket-service";
 import { ticketListHref } from "~/features/tickets/ticket-filters";
 import { requireMembership } from "~/server/auth/guards";
@@ -20,10 +25,8 @@ export const metadata: Metadata = {
 
 export default async function DashboardPage() {
   const { claims, membership } = await requireMembership();
-  const { counts, due, mine, recent, outcomes } = await getDashboard(
-    claims,
-    membership.organizationId
-  );
+  const { counts, due, mine, recent, outcomes, daily, priorities, workload } =
+    await getDashboard(claims, membership.organizationId);
   const queue: { label: string; count: number; href: string; note?: string }[] =
     [
       {
@@ -69,6 +72,7 @@ export default async function DashboardPage() {
         ))}
       </ul>
       <div className="grid items-start gap-4 lg:grid-cols-2">
+        <TicketTrendChart className="lg:col-span-2" daily={daily} />
         <DashboardTicketList
           empty="No clock is running."
           link={{
@@ -87,13 +91,15 @@ export default async function DashboardPage() {
           tickets={mine}
           title="My tickets"
         />
+        <PriorityChart priorities={priorities} />
+        <WorkloadChart workload={workload} />
         <DashboardTicketList
           empty="No tickets yet."
           link={{ href: ticketListHref({}), label: "All tickets" }}
           tickets={recent}
           title="Recent activity"
         />
-        <TargetOutcomes outcomes={outcomes} />
+        <TargetOutcomesChart outcomes={outcomes} />
       </div>
     </Container>
   );
