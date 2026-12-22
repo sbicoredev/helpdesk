@@ -15,7 +15,7 @@ Supabase stack or a hosted project; see
 | Area                 | Control                                                                                                                                                                                                                                                                                                                                                                                   | Where                                                                                                                                |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Headers              | HSTS (2 years, `includeSubDomains`, `preload`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` denying camera, microphone, geolocation                                                                                                                                                              | `next.config.ts`                                                                                                                     |
-| CSP                  | Static Content-Security-Policy, see [below](#content-security-policy)                                                                                                                                                                                                                                                                                                                     | `next.config.ts`                                                                                                                     |
+| CSP                  | Static Content-Security-Policy, see [below](#content-security-policy)                                                                                                                                                                                                                                                                                                                     | `src/server/content-security-policy.ts`, `next.config.ts`                                                                            |
 | Browser and Supabase | The browser never talks to Supabase: no browser client, no public Supabase key, `connect-src 'self'`. Session cookies are httpOnly, so page script cannot read the tokens                                                                                                                                                                                                                 | `src/server/supabase/cookie-options.ts`                                                                                              |
 | Identity             | `getClaims()` verifies the JWT signature; then a profile read under RLS must succeed, which fails for a revoked, banned or expired session even while the token is valid                                                                                                                                                                                                                  | `src/server/auth/get-current-session.ts`                                                                                             |
 | Database             | The app logs in as `app_server` (no table privileges, no `BYPASSRLS`) and switches to `authenticated` per transaction. Column grants stop users writing their own email or ban fields                                                                                                                                                                                                     | [Database security](../architecture/database-security.md), `src/server/db/client.ts`                                                 |
@@ -170,7 +170,8 @@ request with the secret does real work, but the caps above bound it.
 
 ## Content-Security-Policy
 
-The CSP is a **static** header in `next.config.ts`:
+The CSP is a **static** header. `contentSecurityPolicy()` in
+`src/server/content-security-policy.ts` builds it and `next.config.ts` sends it:
 
 ```
 default-src 'self';
@@ -210,8 +211,7 @@ by the route handler is replaced by the site-wide one.
 ### Add a third-party origin
 
 Analytics, error trackers, embeds and CDNs must be listed in the matching
-directive of `contentSecurityPolicy` in `next.config.ts`, or the browser blocks
-them:
+directive in `src/server/content-security-policy.ts`, or the browser blocks them:
 
 ```ts
 "connect-src 'self' https://o123.ingest.sentry.io",
