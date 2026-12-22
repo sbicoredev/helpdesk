@@ -19,6 +19,10 @@ project. [Run it locally](#run-it-locally), and see
 | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
 | ![The customer view of a ticket, with a reply form](docs/images/customer-ticket.png) | ![The request form opened by the widget on a sample shop page](docs/images/widget.png) |
 
+| Queue counts                                                                                    | Team and invitations                                                            |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| ![The dashboard with counts of open, waiting and unassigned tickets](docs/images/dashboard.png) | ![The team page with the invitation form and two members](docs/images/team.png) |
+
 ## What it does
 
 - Sign up, create a company and invite admins and agents by email.
