@@ -19,9 +19,9 @@ project. [Run it locally](#run-it-locally), and see
 | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
 | ![The customer view of a ticket, with a reply form](docs/images/customer-ticket.png) | ![The request form opened by the widget on a sample shop page](docs/images/widget.png) |
 
-| Dashboard                                                                                          | Team and invitations                                                            |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| ![The dashboard with queue counts, ticket lists and target performance](docs/images/dashboard.png) | ![The team page with the invitation form and two members](docs/images/team.png) |
+![The dashboard with queue counts, charts of ticket volume, priority, workload and targets, and ticket lists](docs/images/dashboard.png)
+
+![The team page with the invitation form and two members](docs/images/team.png)
 
 ## What it does
 
@@ -33,8 +33,9 @@ project. [Run it locally](#run-it-locally), and see
 - Reply, add private notes, set status, priority and assignee, filter and search.
 - Track first-reply and resolution targets per priority, counted round the clock.
   The resolution clock stops while a ticket waits on the customer.
-- See on the dashboard which tickets need attention, which are yours, what
-  changed last and how often targets were met.
+- See on the dashboard which tickets need attention, which are yours and what
+  changed last, with charts of new and resolved tickets, priority, workload and
+  targets met.
 - Warn an agent when a colleague is replying to the same ticket.
 - Attach PNG, JPEG, WebP or PDF files, up to 3 per message and 4 MB each.
 
@@ -120,8 +121,8 @@ suggest would give way, roughly in order.
    worker.
 3. **Scheduled work.** Mail, missed targets and cleanup share one request a
    minute. They would become separate jobs outside the web function.
-4. **Ticket lists.** Offset paging and counting the queue on each dashboard load
-   get slower as tickets accumulate. Keyset paging and maintained counters fix
+4. **Ticket lists.** Offset paging, and counting the queue and the chart series
+   on each dashboard load, get slower as tickets accumulate. Keyset paging and maintained counters fix
    both.
 5. **Search.** Common words cost more as matches grow. I would measure again at
    realistic volume before reaching for a separate search engine.
@@ -143,7 +144,7 @@ Setting it up: [deployment](docs/operations/deployment.md#hosting-on-vercel-supa
 ## Stack
 
 Next.js 16 and TypeScript, Supabase (Auth, Postgres, Storage), Drizzle, Upstash
-Redis, Tailwind CSS 4 with shadcn/ui, TanStack Query, Zod. Biome, Vitest,
+Redis, Tailwind CSS 4 with shadcn/ui, Recharts, TanStack Query, Zod. Biome, Vitest,
 Playwright and pgTAP for checks.
 
 ## Run it locally
