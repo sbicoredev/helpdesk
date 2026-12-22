@@ -30,7 +30,7 @@ password; the script sets one using `DIRECT_URL` (the owner connection). The
 script refuses passwords shorter than 16 characters.
 
 ```bash
-pnpm db:seed             # dev@example.com / Password123!
+pnpm db:seed             # demo company; dev@example.com / Password123!
 pnpm dev                 # http://localhost:3000
 ```
 
@@ -40,7 +40,7 @@ Emails (sign-up codes, resets) arrive in Mailpit at http://localhost:54324.
 ## After `pnpm db:reset`
 
 The database is rebuilt from the migrations, so `app_server` loses its password
-and the seed user disappears. Run `pnpm db:app-password` and `pnpm db:seed`
+and the demo data disappears. Run `pnpm db:app-password` and `pnpm db:seed`
 again.
 
 ## Seeding

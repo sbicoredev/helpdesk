@@ -29,7 +29,7 @@ setup: env install supabase-start docker-up ## First-time setup: .env, deps, Sup
 	@echo ""
 	@echo "Next: copy the two keys printed above into .env, then run:"
 	@echo "  APP_DB_PASSWORD=<16+ characters> make db-app-password   (and put the same password in DATABASE_URL)"
-	@echo "  make db-seed        # local user: dev@example.com / Password123!"
+	@echo "  make db-seed        # demo company; dev@example.com / Password123!"
 	@echo "  make dev"
 
 .PHONY: env
@@ -134,7 +134,7 @@ db-studio: ## Open Drizzle Studio
 	$(PNPM) db:studio
 
 .PHONY: db-seed
-db-seed: ## Create the local account (dev@example.com / Password123!)
+db-seed: ## Create the demo company (dev@example.com / Password123!)
 	$(PNPM) db:seed
 
 .PHONY: db-reset

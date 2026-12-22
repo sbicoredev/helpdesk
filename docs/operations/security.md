@@ -386,7 +386,8 @@ Before launch:
 
 **Accounts**
 
-- [ ] `pnpm db:seed` was **not** run; no `dev@example.com` account exists
+- [ ] `pnpm db:seed` was **not** run with the default password; no
+      `dev@example.com` or `dev+agent@example.com` account exists
 - [ ] You decided about the [known limits](#known-limits), in particular the
       30-character password cap and EXIF data in uploads
 

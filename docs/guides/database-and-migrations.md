@@ -113,9 +113,10 @@ schema. Prefer changes that are compatible with both:
 
 ## Seed data
 
-`pnpm db:seed` (`scripts/seed.ts`) creates `dev@example.com` through the Auth
-admin API (secret key). It makes no demo data: the welcome notification comes
-from the sign-up trigger.
+`pnpm db:seed` (`scripts/seed.ts`) creates a demo company with `dev@example.com`
+as owner, `dev+agent@example.com` as agent and a few tickets
+([Scripts](../reference/scripts.md#seedts)). `pnpm db:test` expects a database
+without it: run the database tests after `pnpm db:reset` and before seeding.
 
 The default password is in the file, so the script uses it for a local stack only
 and refuses any other project unless you set `SEED_EMAIL` and

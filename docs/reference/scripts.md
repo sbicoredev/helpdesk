@@ -100,18 +100,20 @@ password shorter than 16 characters. Put the same password in `DATABASE_URL`.
 
 ### `seed.ts`
 
-Creates a confirmed user through the Auth admin API (secret key). The user has
-no company, so signing in leads to the page that creates one. It is safe to run
-again: an existing user is left as it is.
+Creates a demo company with an owner, an agent and tickets that are open,
+waiting for the customer and resolved, some past their targets. The two accounts
+are made through the Auth admin API (secret key), the company and its tickets
+over `DIRECT_URL`. The agent's address is the owner's with `+agent` added, with
+the same password. It is safe to run again: an owner who already belongs to a
+company is left as they are. No mail is queued for the demo customers.
 
-| Variable        | Default                                                                                |
-| --------------- | -------------------------------------------------------------------------------------- |
-| `SEED_EMAIL`    | `dev@example.com`                                                                      |
-| `SEED_PASSWORD` | `Password123!`, accepted only when `SUPABASE_URL` points at `127.0.0.1` or `localhost` |
+| Variable        | Default                                                                           |
+| --------------- | --------------------------------------------------------------------------------- |
+| `SEED_EMAIL`    | `dev@example.com`                                                                 |
+| `SEED_PASSWORD` | `Password123!`, accepted only when `SUPABASE_URL` and `DIRECT_URL` are both local |
 
 On any other project the script refuses unless `SEED_PASSWORD` is set, because
-the default is public. It does not create demo data; a new user gets a welcome
-notification from the database trigger.
+the default is public.
 
 ### `start-standalone.sh`
 
