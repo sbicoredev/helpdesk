@@ -30,6 +30,8 @@ export const TICKET_PRIORITY_LABELS: Record<TicketPriority, string> = {
 };
 
 export const TICKETS_PAGE_SIZE = 25;
+export const DASHBOARD_LIST_SIZE = 5;
+export const TARGET_REPORT_DAYS = 30;
 
 /** The limit of `messages_body_length`, for customers and staff alike. */
 export const MESSAGE_MAX_LENGTH = 5000;

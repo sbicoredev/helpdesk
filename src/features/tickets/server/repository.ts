@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { SQL } from "drizzle-orm";
 import { and, asc, desc, eq, isNull, lte, ne, or, sql } from "drizzle-orm";
 
 import { profiles } from "~/features/auth/server/db-schema";
@@ -74,23 +75,9 @@ function filterConditions(filters: TicketFilters, userId: string) {
   ];
 }
 
-/**
- * Newest activity first, which the `(organization_id, updated_at, id)` index
- * serves read backwards, or, when asked, the ticket due soonest first and the
- * rest by activity. `id` breaks ties so a page boundary never repeats or skips
- * a ticket that shares a timestamp.
- */
-export function listTickets(
-  tx: Tx,
-  organizationId: string,
-  {
-    limit,
-    offset,
-    filters,
-    userId,
-  }: { limit: number; offset: number; filters: TicketFilters; userId: string }
-) {
-  return tx
+/** A ticket as a list shows it, with the clocks its targets are read from. */
+const selectTicketRows = (tx: Tx) =>
+  tx
     .select({
       id: tickets.id,
       number: tickets.number,
@@ -108,7 +95,25 @@ export function listTickets(
       pausedSince: tickets.pausedSince,
     })
     .from(tickets)
-    .leftJoin(profiles, eq(profiles.id, tickets.assigneeId))
+    .leftJoin(profiles, eq(profiles.id, tickets.assigneeId));
+
+/**
+ * Newest activity first, which the `(organization_id, updated_at, id)` index
+ * serves read backwards, or, when asked, the ticket due soonest first and the
+ * rest by activity. `id` breaks ties so a page boundary never repeats or skips
+ * a ticket that shares a timestamp.
+ */
+export function listTickets(
+  tx: Tx,
+  organizationId: string,
+  {
+    limit,
+    offset,
+    filters,
+    userId,
+  }: { limit: number; offset: number; filters: TicketFilters; userId: string }
+) {
+  return selectTicketRows(tx)
     .where(
       and(
         eq(tickets.organizationId, organizationId),
@@ -227,4 +232,79 @@ export async function countQueue(tx: Tx, organizationId: string) {
     .from(tickets)
     .where(eq(tickets.organizationId, organizationId));
   return row ?? { open: 0, pending: 0, unassigned: 0 };
+}
+
+/** Tickets with a clock still running, the most overdue or soonest due first. */
+export function listDueTickets(tx: Tx, organizationId: string, limit: number) {
+  return selectTicketRows(tx)
+    .where(
+      and(
+        eq(tickets.organizationId, organizationId),
+        sql`${nextDueAt} is not null`
+      )
+    )
+    .orderBy(sql`${nextDueAt} asc`, desc(tickets.id))
+    .limit(limit);
+}
+
+/** The unfinished tickets one member has, newest activity first. */
+export function listUnresolvedAssigned(
+  tx: Tx,
+  organizationId: string,
+  userId: string,
+  limit: number
+) {
+  return selectTicketRows(tx)
+    .where(
+      and(
+        eq(tickets.organizationId, organizationId),
+        eq(tickets.assigneeId, userId),
+        ne(tickets.status, "resolved")
+      )
+    )
+    .orderBy(desc(tickets.updatedAt), desc(tickets.id))
+    .limit(limit);
+}
+
+/**
+ * How the targets of the tickets filed in the last `days` days turned out, by
+ * the rules of `target-state.ts`. A target that can still be met is in neither
+ * number.
+ */
+export async function countTargetOutcomes(
+  tx: Tx,
+  organizationId: string,
+  days: number
+) {
+  const answeredAt = sql`coalesce(${tickets.firstRespondedAt}, ${tickets.resolvedAt})`;
+  const count = (condition: SQL) =>
+    sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
+  const [row] = await tx
+    .select({
+      firstReplyMet: count(sql`${answeredAt} <= ${tickets.firstResponseDueAt}`),
+      firstReplyMissed: count(
+        sql`coalesce(${answeredAt}, now()) > ${tickets.firstResponseDueAt}`
+      ),
+      resolutionMet: count(
+        sql`${tickets.status} = 'resolved' and ${tickets.pausedSince} <= ${tickets.resolutionDueAt}`
+      ),
+      resolutionMissed: count(
+        sql`coalesce(${tickets.pausedSince}, now()) > ${tickets.resolutionDueAt}`
+      ),
+    })
+    .from(tickets)
+    .where(
+      and(
+        eq(tickets.organizationId, organizationId),
+        sql`${tickets.createdAt} > now() - make_interval(days => ${days}::int)`
+      )
+    );
+  return (
+    row ?? {
+      firstReplyMet: 0,
+      firstReplyMissed: 0,
+      resolutionMet: 0,
+      resolutionMissed: 0,
+    }
+  );
 }

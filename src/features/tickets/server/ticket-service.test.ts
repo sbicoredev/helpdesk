@@ -9,13 +9,19 @@ const listMessages = vi.hoisted(() => vi.fn());
 const listAssignees = vi.hoisted(() => vi.fn());
 const saveTicket = vi.hoisted(() => vi.fn());
 const countQueue = vi.hoisted(() => vi.fn());
+const countTargetOutcomes = vi.hoisted(() => vi.fn());
+const listDueTickets = vi.hoisted(() => vi.fn());
+const listUnresolvedAssigned = vi.hoisted(() => vi.fn());
 const listMessageAttachments = vi.hoisted(() => vi.fn());
 vi.mock("~/features/attachments/server/repository", () => ({
   listMessageAttachments,
 }));
 vi.mock("./repository", () => ({
   countQueue,
+  countTargetOutcomes,
   findTicket,
+  listDueTickets,
+  listUnresolvedAssigned,
   listAssignees,
   listMessages,
   listTickets,
@@ -27,7 +33,7 @@ vi.mock("~/server/db/client", () => ({
 }));
 
 const {
-  getQueueCounts,
+  getDashboard,
   getTicketConversation,
   getTicketPage,
   postMessage,
@@ -127,16 +133,42 @@ describe("getTicketPage", () => {
   });
 });
 
-describe("getQueueCounts", () => {
-  it("reads the counts of the caller's company", async () => {
+describe("getDashboard", () => {
+  beforeEach(() => {
     countQueue.mockResolvedValue({ open: 4, pending: 2, unassigned: 3 });
+    countTargetOutcomes.mockResolvedValue({ firstReplyMet: 1 });
+    listDueTickets.mockResolvedValue(rows(1));
+    listUnresolvedAssigned.mockResolvedValue([]);
+    listTickets.mockResolvedValue(rows(2));
+  });
 
-    expect(await getQueueCounts(claims, "org")).toEqual({
-      open: 4,
-      pending: 2,
-      unassigned: 3,
+  it("reads five of each list for the caller and their company", async () => {
+    await getDashboard(claims, "org");
+
+    expect(listDueTickets).toHaveBeenCalledWith({}, "org", 5);
+    expect(listUnresolvedAssigned).toHaveBeenCalledWith(
+      {},
+      "org",
+      "user-id",
+      5
+    );
+    expect(listTickets).toHaveBeenCalledWith({}, "org", {
+      limit: 5,
+      offset: 0,
+      filters: {},
+      userId: "user-id",
     });
-    expect(countQueue).toHaveBeenCalledWith({}, "org");
+    expect(countTargetOutcomes).toHaveBeenCalledWith({}, "org", 30);
+  });
+
+  it("returns the counts and says where each listed target stands", async () => {
+    const dashboard = await getDashboard(claims, "org");
+
+    expect(dashboard.counts).toEqual({ open: 4, pending: 2, unassigned: 3 });
+    expect(dashboard.outcomes).toEqual({ firstReplyMet: 1 });
+    expect(dashboard.due[0]?.firstReply.kind).toBe("remaining");
+    expect(dashboard.mine).toEqual([]);
+    expect(dashboard.recent).toHaveLength(2);
   });
 });
 
