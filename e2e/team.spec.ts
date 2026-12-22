@@ -75,7 +75,9 @@ test("invite someone by email, who signs up and joins the company", async ({
 
   await test.step("the new agent sees the team but cannot invite", async () => {
     await open(joiner, "/dashboard/team");
-    await expect(joiner.getByText("E2E Invitee")).toBeVisible();
+    await expect(
+      joiner.getByRole("main").getByText("E2E Invitee")
+    ).toBeVisible();
     await expect(
       joiner.getByText("E2E inviter", { exact: true })
     ).toBeVisible();
