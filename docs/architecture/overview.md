@@ -19,7 +19,8 @@ Browser ──cookies──> Next.js server ──┬─> Supabase Auth      (pu
    rate-limits by client IP, refreshes the session with `getClaims()` (Server
    Components cannot set cookies, so the refresh has to happen here) and sends
    visitors without a session away from `/dashboard`. This gate is a
-   convenience, not the security boundary.
+   convenience, not the security boundary. Under `/embed/` it also sends the
+   Content-Security-Policy that says which sites may frame the form.
 2. **Server Components and Server Actions** call `getCurrentSession()`
    (`src/server/auth/get-current-session.ts`), the single place that learns who
    is calling:

@@ -16,6 +16,16 @@ describe("contentSecurityPolicy", () => {
     );
   });
 
+  it("lets the listed sites frame it", () => {
+    const policy = contentSecurityPolicy([
+      "https://example.com",
+      "https://shop.example.com:8443",
+    ]);
+    expect(directive(policy, "frame-ancestors")).toBe(
+      "frame-ancestors https://example.com https://shop.example.com:8443"
+    );
+  });
+
   it("allows eval in development only", () => {
     expect(contentSecurityPolicy()).not.toContain("'unsafe-eval'");
     vi.stubEnv("NODE_ENV", "development");

@@ -23,7 +23,8 @@ What each file in the repository root and `src/configs` does.
 - Security headers on every route, including the static
   Content-Security-Policy. See [Security](../operations/security.md).
 
-**`src/proxy.ts`**: request proxy (rate limit and optimistic redirect). See
+**`src/proxy.ts`**: request proxy (rate limit, optimistic redirect and the
+framing policy of `/embed/`). See
 [Routes](routes.md#proxy-behaviour-srcproxyts).
 
 **`src/instrumentation.ts`**: `onRequestError` forwards uncaught errors to

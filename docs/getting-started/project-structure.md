@@ -5,7 +5,7 @@ src/
   app/                    Routing only: pages and layouts call into features and server
     (auth)/               sign-in, sign-up, verify-email, forgot/reset password, onboarding
     (dashboard)/dashboard dashboard, notifications, users, permissions, settings/*
-    (portal)/             what customers see without an account: support/[slug]
+    (portal)/             what customers see without an account: support/[slug], embed/[slug]
     (site)/               public pages
     api/                  session, avatars/[...path], health, jobs/scheduled
     auth/callback/        OAuth code exchange

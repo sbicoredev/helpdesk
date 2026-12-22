@@ -87,13 +87,14 @@ can run.
 One company. Created and deleted only by `private.create_workspace` and
 `private.delete_workspace`.
 
-| Column               | Type        | Notes                                                                                          |
-| -------------------- | ----------- | ---------------------------------------------------------------------------------------------- |
-| `id`                 | uuid, PK    | default `gen_random_uuid()`                                                                    |
-| `name`               | text        | 2 to 60 characters; no link, control character or surrounding space (`organizations_name_*`)   |
-| `slug`               | text        | unique; lower case letters, digits and single hyphens, 3 to 40 characters                      |
-| `created_at`         | timestamptz | not null, default now                                                                          |
-| `next_ticket_number` | integer     | not null, default 1; the number the next ticket takes. Changed only by `private.submit_ticket` |
+| Column               | Type        | Notes                                                                                                                      |
+| -------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `id`                 | uuid, PK    | default `gen_random_uuid()`                                                                                                |
+| `name`               | text        | 2 to 60 characters; no link, control character or surrounding space (`organizations_name_*`)                               |
+| `slug`               | text        | unique; lower case letters, digits and single hyphens, 3 to 40 characters                                                  |
+| `created_at`         | timestamptz | not null, default now                                                                                                      |
+| `next_ticket_number` | integer     | not null, default 1; the number the next ticket takes. Changed only by `private.submit_ticket`                             |
+| `allowed_origins`    | text[]      | not null, default empty; up to 5 sites that may frame the public form, bare origins only (`organizations_allowed_origins`) |
 
 ## `app.memberships`
 
@@ -390,6 +391,8 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261221062356_customer_attachments.sql`          | the customer's reserve, discard, `attach_first_message_files` and `get_customer_attachment`; links that read are view links; files in the thread |
 | `20261221063248_customer_first_files.sql`          | `issue_upload_link`; `submit_ticket` returns an upload token on request; `post_customer_reply` takes the files of a reply                        |
 | `20261221065240_unused_uploads.sql`                | `claim_unused_attachments` and `delete_attachments`; `delete_workspace` returns the company's file paths                                         |
+| `20261222092849_allowed_origins.sql`               | `organizations.allowed_origins` and its check (generated)                                                                                        |
+| `20261222092856_allowed_origins_security.sql`      | the update grant on that column, the policy for the owner and admins, and `get_frame_origins`                                                    |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

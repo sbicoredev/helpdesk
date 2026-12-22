@@ -14,11 +14,13 @@ import {
   createWorkspaceSchema,
   deleteWorkspaceSchema,
   invitationIdSchema,
+  updateAllowedOriginsSchema,
 } from "../schemas";
 import {
   acceptInvitation,
   createWorkspace,
   deleteWorkspace,
+  saveAllowedOrigins,
 } from "../server/workspace-service";
 
 export const createWorkspaceAction = rateLimitedAuthenticatedAction
@@ -51,4 +53,12 @@ export const deleteWorkspaceAction = memberAction
     );
     revalidatePath("/dashboard", "layout");
     redirect(AUTH_ROUTES.onboarding);
+  });
+
+export const updateAllowedOriginsAction = memberAction
+  .metadata({ actionName: "updateAllowedOriginsAction" })
+  .inputSchema(updateAllowedOriginsSchema)
+  .action(async ({ parsedInput, ctx }) => {
+    await saveAllowedOrigins(ctx.claims, ctx.organizationId, parsedInput.sites);
+    revalidatePath("/dashboard/settings/workspace");
   });

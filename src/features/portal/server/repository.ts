@@ -19,6 +19,7 @@ import type { SubmitTicketInput } from "../schemas";
  */
 
 const workspaceRow = z.object({ name: z.string() });
+const frameOriginsRow = z.object({ origins: z.array(z.string()).nullable() });
 const uploadTokenRow = z.object({ token: z.string().nullable() });
 
 const threadSchema = z.object({
@@ -54,6 +55,14 @@ export async function findPublicWorkspace(slug: string) {
   );
   const [row] = rows;
   return row ? workspaceRow.parse(row) : null;
+}
+
+/** The sites that may frame a company's form; none for an unknown address. */
+export async function findFrameOrigins(slug: string) {
+  const { rows } = await asServer((db) =>
+    db.execute(sql`select private.get_frame_origins(${slug}) as origins`)
+  );
+  return frameOriginsRow.parse(rows[0]).origins ?? [];
 }
 
 /**

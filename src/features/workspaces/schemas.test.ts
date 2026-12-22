@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   changeMemberRoleSchema,
@@ -7,6 +7,7 @@ import {
   inviteMemberSchema,
   removeMemberSchema,
   suggestSlug,
+  updateAllowedOriginsSchema,
 } from "./schemas";
 
 const parse = (name: string, slug = "acme") =>
@@ -150,5 +151,43 @@ describe("removeMemberSchema", () => {
         userId: "0b5f2d1c-6c44-4a3e-9d52-7a1d3c2b1a90",
       }).success
     ).toBe(true);
+  });
+});
+
+describe("updateAllowedOriginsSchema", () => {
+  const parseSites = (text: string) =>
+    updateAllowedOriginsSchema.safeParse({ sites: text });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("reads one origin per line, tidied and without repeats", () => {
+    expect(
+      parseSites(
+        "  https://Example.com/ \r\n\nhttps://example.com\nhttps://a.test:8443\n"
+      ).data?.sites
+    ).toEqual(["https://example.com", "https://a.test:8443"]);
+  });
+
+  it("accepts an empty list", () => {
+    expect(parseSites("").data?.sites).toEqual([]);
+  });
+
+  it("refuses more than five sites", () => {
+    const six = [1, 2, 3, 4, 5, 6].map((n) => `https://s${n}.test`);
+    expect(parseSites(six.join("\n")).success).toBe(false);
+  });
+
+  it("names the line it refuses", () => {
+    expect(
+      parseSites("https://a.test\nhttps://*.b.test").error?.issues[0]?.message
+    ).toContain('"https://*.b.test"');
+  });
+
+  it("accepts localhost in development only", () => {
+    expect(parseSites("http://localhost:5173").success).toBe(false);
+    vi.stubEnv("NODE_ENV", "development");
+    expect(parseSites("http://localhost:5173").success).toBe(true);
   });
 });

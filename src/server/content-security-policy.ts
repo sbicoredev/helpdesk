@@ -14,9 +14,12 @@
  * user-supplied picture URL load from, and so reveal the viewer to, any server.
  * There is deliberately no Supabase origin: the browser never calls it.
  *
+ * `frameAncestors` lists the sites that may frame the page; none by default.
+ * Only the embedded form has any, and the proxy sends that policy.
+ *
  * next.config.ts imports this file, so it takes no `~` path aliases.
  */
-export function contentSecurityPolicy() {
+export function contentSecurityPolicy(frameAncestors: readonly string[] = []) {
   const isDev = process.env.NODE_ENV === "development";
   return [
     "default-src 'self'",
@@ -28,6 +31,6 @@ export function contentSecurityPolicy() {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${frameAncestors.join(" ") || "'none'"}`,
   ].join("; ");
 }

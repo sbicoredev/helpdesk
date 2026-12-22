@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { emailValidator } from "~/lib/validators/common";
 
+import { isFrameOrigin, MAX_FRAME_ORIGINS } from "./frame-origin";
 import { INVITABLE_ROLES } from "./types";
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/u;
@@ -60,6 +61,42 @@ export type ChangeMemberRoleInput = z.infer<typeof changeMemberRoleSchema>;
 
 export const removeMemberSchema = z.object({ userId: z.uuid() });
 export type RemoveMemberInput = z.infer<typeof removeMemberSchema>;
+
+const TRAILING_SLASH = /\/$/u;
+
+/** One site per line, as typed into the settings; parsed to a list of origins. */
+export const updateAllowedOriginsSchema = z.object({
+  sites: z
+    .string()
+    .max(2000, "That is too long")
+    .transform((text) => {
+      const lines = text
+        .split("\n")
+        .map((line) => line.trim().toLowerCase().replace(TRAILING_SLASH, ""));
+      return [...new Set(lines.filter(Boolean))];
+    })
+    .superRefine((origins, context) => {
+      if (origins.length > MAX_FRAME_ORIGINS) {
+        context.addIssue({
+          code: "custom",
+          message: `List at most ${MAX_FRAME_ORIGINS} sites`,
+        });
+      }
+      const allowLocalhost = process.env.NODE_ENV === "development";
+      const refused = origins.find(
+        (origin) => !isFrameOrigin(origin, allowLocalhost)
+      );
+      if (refused) {
+        context.addIssue({
+          code: "custom",
+          message: `"${refused}" is not a site address. Use https://, the host name and, if needed, a port`,
+        });
+      }
+    }),
+});
+export type UpdateAllowedOriginsInput = z.input<
+  typeof updateAllowedOriginsSchema
+>;
 
 /** A slug a company name would naturally lead to. May still be too short. */
 export function suggestSlug(name: string): string {

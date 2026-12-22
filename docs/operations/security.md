@@ -14,8 +14,9 @@ Supabase stack or a hosted project; see
 
 | Area                 | Control                                                                                                                                                                                                                                                                                                                                                                                   | Where                                                                                                                                |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Headers              | HSTS (2 years, `includeSubDomains`, `preload`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` denying camera, microphone, geolocation                                                                                                                                                              | `next.config.ts`                                                                                                                     |
+| Headers              | HSTS (2 years, `includeSubDomains`, `preload`), `X-Frame-Options: DENY` (all but `/embed/`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` denying camera, microphone, geolocation                                                                                                                                          | `next.config.ts`                                                                                                                     |
 | CSP                  | Static Content-Security-Policy, see [below](#content-security-policy)                                                                                                                                                                                                                                                                                                                     | `src/server/content-security-policy.ts`, `next.config.ts`                                                                            |
+| Framing              | No page may be framed, except the public form under `/embed/` by the sites its company lists (none by default)                                                                                                                                                                                                                                                                            | `src/proxy.ts`, `src/features/portal/server/embed-policy.ts` (checked by `embed-policy.test.ts`)                                     |
 | Browser and Supabase | The browser never talks to Supabase: no browser client, no public Supabase key, `connect-src 'self'`. Session cookies are httpOnly, so page script cannot read the tokens                                                                                                                                                                                                                 | `src/server/supabase/cookie-options.ts`                                                                                              |
 | Identity             | `getClaims()` verifies the JWT signature; then a profile read under RLS must succeed, which fails for a revoked, banned or expired session even while the token is valid                                                                                                                                                                                                                  | `src/server/auth/get-current-session.ts`                                                                                             |
 | Database             | The app logs in as `app_server` (no table privileges, no `BYPASSRLS`) and switches to `authenticated` per transaction. Column grants stop users writing their own email or ban fields                                                                                                                                                                                                     | [Database security](../architecture/database-security.md), `src/server/db/client.ts`                                                 |
@@ -95,6 +96,12 @@ Stated plainly, so you can decide what to add:
   long password-manager password cannot be set, and an account whose password is
   longer cannot sign in through the app. The cap is
   kept on purpose.
+- **The framing rule of `/embed/` depends on the proxy.** `next.config.ts`
+  leaves those paths without a `Content-Security-Policy` and without
+  `X-Frame-Options`, so a way to reach the page around the proxy would let any
+  site frame the public form. No other page is affected.
+- **A response the proxy answers itself** (429 or 503 from rate limiting) has no
+  Content-Security-Policy under `/embed/`. It is a line of plain text.
 - **The CSP allows inline scripts** ([below](#content-security-policy)), so it
   limits where scripts and images can load from but would not stop an injected
   inline script.
@@ -202,6 +209,24 @@ Why it is shaped like this:
   and the auth pages as dynamic, because they read the session on the server), so
   a nonce would cost less than it first appears. It is still a change to make
   deliberately.
+
+### Framing the public form
+
+`/embed/<slug>` is the public form for a company's own website. Its owner or an
+admin lists up to 5 sites in the workspace settings, and the proxy sends the
+policy above with `frame-ancestors` set to that list, or `'none'` when it is
+empty. Every other path under `/embed/` gets `'none'`. `next.config.ts` matches
+paths without regard to case, so the proxy does the same when it decides what is
+under `/embed/`.
+
+An entry is a bare origin: `https://`, a host name of letters, digits and
+hyphens, and optionally a port. Zod and a database check both refuse anything
+else, so no entry can add a source or a directive to the header.
+`http://localhost` can be saved in development only; the database accepts it
+everywhere. `X-Frame-Options` cannot name sites, so these pages do not send it.
+
+Listing a site lets it show the form, which anyone can already open at
+`/support/<slug>`. It gives the site no access to what is typed in the frame.
 
 `/api/avatars/*` and `/api/attachments/*` get a stricter policy
 (`default-src 'none'; sandbox`) from their own `headers()` entries in

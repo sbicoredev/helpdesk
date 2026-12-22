@@ -61,9 +61,13 @@ functions touch it.
 
 ## Companies
 
-`organizations` and `memberships` have `select` policies only, based on
+The policies on `organizations` and `memberships` are based on
 `private.current_org_id()`, which is the company of the caller's membership and
-is null for a dead session. Nobody writes them directly:
+is null for a dead session. The one column a user writes directly is
+`organizations.allowed_origins`: its owner and admins hold an update grant and a
+policy for it, and its check accepts bare origins only, because the values go
+into a response header. `app_server` reads the list for the proxy through
+`get_frame_origins`. Everything else goes through functions:
 
 - `private.create_workspace(name, slug)` needs an active session and a verified
   email, and refuses a user who is already in a company. It creates the company
@@ -389,8 +393,8 @@ its number back with everything else. The limits on length and content are the
 table constraints, so calling the function without the form's validation stores
 nothing the form would refuse. The function trims the name and subject and
 lower-cases the address, and queues the confirmation mail in the same
-transaction. Nobody else gets to update `organizations`, and
-`app_server` has no grant on the table.
+transaction. No user holds a grant on that column, and `app_server` has no grant
+on the table.
 
 The form could be used to send mail to a stranger's address, so
 `submit_ticket` refuses a fourth confirmation to the same address within an hour
@@ -569,6 +573,7 @@ the rows. The server removes the objects after the deletion has committed, up to
 | `claim_due_emails(integer)`                               | `app_server` only      | Hands out mail that is due, with its link and reply, under the caps                                      |
 | `mark_email_sent(uuid)`, `mark_email_failed(uuid, text)`  | `app_server` only      | Settle a mail that was handed out                                                                        |
 | `get_public_workspace(text)`                              | `app_server` only      | The name of the company behind a public page address                                                     |
+| `get_frame_origins(text)`                                 | `app_server` only      | The sites that may frame the form of a public page address, or null                                      |
 | `submit_ticket(text, text, text, text, text, boolean)`    | `app_server` only      | Numbers and stores a customer's ticket and first message, queues its mail, returns any upload token      |
 | `get_ticket_thread(bytea)`                                | `app_server` only      | The public conversation, with its files, behind a view link, or null                                     |
 | `reserve_customer_attachment(bytea, text, text, integer)` | `app_server` only      | A pending file row on the link's ticket; the oldest of more than three gives way                         |
@@ -707,6 +712,7 @@ notification; a failure in the notification never blocks sign-up.
 role attributes, profile RLS and column grants, revoked, banned
 and expired sessions, company isolation (rows, profiles and pictures of two
 companies), creating and deleting a company,
+the list of sites that may frame a form (who may edit it, what it may hold),
 `app_server` without a role switch, invitations (who may invite and revoke, the limits, who may accept, mail of closed invitations), changing roles and removing members, the mail outbox (leases, backoff, caps, who may call what), who has a ticket open (own rows only, company isolation, the cleanup), searching tickets (words, numbers, addresses, company isolation, the indexes), files on tickets (the bucket, pending uploads and their limit, attaching, who may download what, link purposes, a new ticket's upload link and a customer's reply with files), removing files (what the cleanup may take, what a deleted company names), the scheduled-work function and its schedule, avatar storage policies, notifications,
 session functions and the auth triggers. Each file is a transaction
 that rolls back.
