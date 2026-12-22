@@ -27,6 +27,7 @@ src/
     storage/              avatar helpers, image type detection
     rate-limit/           limiters, request classification, OTP limits, responses
     get-ip.ts resolve-client-ip.ts job-auth.ts
+    content-security-policy.ts
   shared/                 components, validated env, constants, hooks, utils
   configs/                site, dashboard navigation, auth configuration
   proxy.ts                session refresh, page rate limit, first dashboard gate

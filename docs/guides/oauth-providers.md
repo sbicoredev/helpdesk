@@ -60,7 +60,8 @@ fail at Supabase.
   allowed to redirect to.
 - The CSP `img-src` lists only `*.googleusercontent.com` and
   `avatars.githubusercontent.com` for provider pictures. Add the host in
-  `next.config.ts` when you add a provider with another picture host.
+  `src/server/content-security-policy.ts` when you add a provider with another
+  picture host.
 - The callback route is covered by the proxy's page rate limit and Supabase's own
   limits.
 - Decide, and test, what happens when someone signs in with a provider using an
