@@ -45,10 +45,10 @@ again.
 
 ## Seeding
 
-`scripts/seed.ts` creates a confirmed user through the Auth admin API. It runs
-against a local stack with the default password. For any other project it
-refuses unless `SEED_PASSWORD` is set (and `SEED_EMAIL` to choose the address).
-The user has no company yet; signing in leads to the page that creates one.
+`scripts/seed.ts` creates a demo company with an owner, an agent and tickets
+([what it makes](../reference/scripts.md#seedts)). It runs against a local stack
+with the default password. For any other project it refuses unless
+`SEED_PASSWORD` is set (and `SEED_EMAIL` to choose the address).
 
 ## Checks
 
@@ -57,6 +57,10 @@ pnpm typecheck && pnpm lint && pnpm test
 pnpm db:test             # pgTAP, needs the stack
 pnpm build && pnpm test:e2e
 ```
+
+`pnpm build` validates the environment as production does: set
+`EMAIL_FROM_ADDRESS`, `JOB_SECRET` and `MAILPIT_URL` in `.env` first
+([README](../../README.md#test-it)).
 
 ## Troubleshooting
 
