@@ -25,9 +25,16 @@ import { ErrorMessage } from "~/constants/error-message";
 
 import { MAX_FRAME_ORIGINS } from "../frame-origin";
 import { useUpdateAllowedOrigins } from "../hooks/use-update-allowed-origins";
+import { widgetScriptTag } from "../public-page-url";
 import { updateAllowedOriginsSchema } from "../schemas";
 
-export const AllowedOriginsForm = ({ origins }: { origins: string[] }) => {
+export const AllowedOriginsForm = ({
+  origins,
+  slug,
+}: {
+  origins: string[];
+  slug: string;
+}) => {
   const { mutateAsync } = useUpdateAllowedOrigins();
 
   const form = useForm({
@@ -55,11 +62,23 @@ export const AllowedOriginsForm = ({ origins }: { origins: string[] }) => {
       <CardHeader>
         <CardTitle>Website widget</CardTitle>
         <CardDescription>
-          Your request form can appear on your own website. Only the sites
-          listed here may show it in a frame.
+          Your request form can appear on your own website, behind a button in
+          the corner. Only the sites listed here may show it.
         </CardDescription>
       </CardHeader>
       <CardContent>
+        <Field className="mb-5">
+          <FieldLabel htmlFor="widget-tag">Script tag</FieldLabel>
+          <Textarea
+            className="font-mono text-xs"
+            id="widget-tag"
+            readOnly
+            value={widgetScriptTag(slug)}
+          />
+          <FieldDescription>
+            Paste it into the pages that should have the button.
+          </FieldDescription>
+        </Field>
         <form
           method="post"
           onSubmit={(e) => {

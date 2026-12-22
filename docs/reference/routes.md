@@ -176,11 +176,28 @@ operations are Server Actions. See the [Server actions catalogue](server-actions
 Add public pages to `PUBLIC_PATHS` in `sitemap.ts` for them to be indexed. The
 e2e suite checks that every sitemap URL responds with a non-error status.
 
+## Website widget (`/widget.js`)
+
+`public/widget.js` is what a company pastes into its own pages. The workspace
+settings show the tag:
+
+```html
+<script src="https://<app>/widget.js" data-workspace="<slug>" defer></script>
+```
+
+It adds a "Contact support" button in the bottom right corner, which opens
+`/embed/<slug>` in a frame. The button or Escape closes it again, and what the
+visitor has typed stays until they leave the page. The frame is created on the
+first click, so a visitor who never opens it loads only the script. Keep
+`defer`: the script adds the button to `document.body`, which must exist by
+then. The site must also be listed for the form to show (see
+[Security](../operations/security.md#framing-the-public-form)).
+
 ## Proxy behaviour (`src/proxy.ts`)
 
 The proxy runs on every request except those starting with `api/`,
-`_next/static`, `_next/image`, `favicon.ico`, `assets/`, `sitemap.xml`,
-`robots.txt`, `manifest`, `icon` or `.well-known`. For matching requests it:
+`_next/static`, `_next/image`, `favicon.ico`, `assets/`, `widget.js`,
+`sitemap.xml`, `robots.txt`, `manifest`, `icon` or `.well-known`. For matching requests it:
 
 1. resolves the client IP;
 2. when rate limiting is on, counts the request: in the background bucket if it

@@ -227,6 +227,17 @@ everywhere. `X-Frame-Options` cannot name sites, so these pages do not send it.
 
 Listing a site lets it show the form, which anyone can already open at
 `/support/<slug>`. It gives the site no access to what is typed in the frame.
+Every page around the frame must be allowed, so a listed site that is itself
+framed by an unlisted one does not show the form.
+
+A site with its own Content-Security-Policy needs the app's origin in
+`script-src` (for `widget.js`) and `frame-src` (for the form). The script sets
+its styles through `element.style`, so `style-src` needs nothing added.
+
+Keys pressed inside the frame do not reach the site, so on Escape the embedded
+form posts `helpdesk:close` to the page around it. The message is that fixed
+text and nothing else, which is why it may be sent to any origin. `widget.js`
+acts on it only when it comes from its own frame and the app's origin.
 
 `/api/avatars/*` and `/api/attachments/*` get a stricter policy
 (`default-src 'none'; sandbox`) from their own `headers()` entries in

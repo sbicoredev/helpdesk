@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { CloseOnEscape } from "~/features/portal";
+
 import SupportPage, {
   generateMetadata as supportMetadata,
 } from "../../support/[slug]/page";
@@ -18,5 +20,10 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 export default function EmbedPage(props: Props) {
-  return <SupportPage {...props} />;
+  return (
+    <>
+      <CloseOnEscape />
+      <SupportPage {...props} />
+    </>
+  );
 }
