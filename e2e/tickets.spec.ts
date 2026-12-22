@@ -540,6 +540,8 @@ test("an agent replies, picks the status, and the customer sees the reply but no
 }) => {
   const agent = await createUser("replier");
   const slug = await workspaceSlugOf(agent);
+  // Unique, so the lookup below finds one message however often this runs.
+  const reply = `Please unplug it. ${randomUUID().slice(0, 8)}`;
   const customerEmail = uniqueEmail("customer");
 
   const customer = await browser.newContext();
@@ -564,10 +566,10 @@ test("an agent replies, picks the status, and the customer sees the reply but no
   await open(page, "/dashboard/tickets");
   await page.getByRole("link", { name: "Printer on fire" }).click();
 
-  await page.locator('textarea[name="body"]').fill("Please unplug it.");
+  await page.locator('textarea[name="body"]').fill(reply);
   await page.getByRole("button", { name: "Send reply" }).click();
   const conversation = page.getByRole("list", { name: "Conversation" });
-  await expect(conversation).toContainText("Please unplug it.");
+  await expect(conversation).toContainText(reply);
   await expect(page.locator('textarea[name="body"]')).toHaveValue("");
 
   await page.getByRole("button", { name: "Private note", exact: true }).click();
@@ -594,7 +596,7 @@ test("an agent replies, picks the status, and the customer sees the reply but no
      from app.tickets t join app.messages m on m.ticket_id = t.id
      where t.id = (select ticket_id from app.messages where body = $1)
        and m.body = $1`,
-    ["Please unplug it."]
+    [reply]
   );
   expect(row).toEqual({
     status: "pending",
@@ -603,7 +605,7 @@ test("an agent replies, picks the status, and the customer sees the reply but no
   });
 
   await open(customerPage, link);
-  await expect(customerPage.getByText("Please unplug it.")).toBeVisible();
+  await expect(customerPage.getByText(reply)).toBeVisible();
   await expect(
     customerPage.getByText("Private: check the warranty")
   ).toHaveCount(0);
@@ -613,7 +615,7 @@ test("an agent replies, picks the status, and the customer sees the reply but no
     customerEmail,
     "replied to your request"
   );
-  expect(replyMail.Text).toContain("Please unplug it.");
+  expect(replyMail.Text).toContain(reply);
   expect(replyMail.Text).not.toContain("Private: check the warranty");
   const replyLink = replyMail.Text.match(/https?:\/\/\S+\/ticket\/\S+/u)?.[0];
   expect(replyLink).toBeTruthy();
