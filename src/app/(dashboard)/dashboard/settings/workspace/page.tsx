@@ -27,7 +27,10 @@ export default async function WorkspaceSettingsPage() {
         {canEdit ? (
           <>
             <ResponseTargetsForm targets={targets} />
-            <AllowedOriginsForm origins={allowedOrigins} />
+            <AllowedOriginsForm
+              origins={allowedOrigins}
+              slug={membership.organizationSlug}
+            />
           </>
         ) : null}
       </div>

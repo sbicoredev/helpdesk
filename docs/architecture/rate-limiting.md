@@ -34,8 +34,8 @@ Notes on how they combine:
 
 - **The proxy** (`src/proxy.ts`) sees page requests and everything that is not
   excluded by its matcher: not `api/`, `_next/static`, `_next/image`,
-  `favicon.ico`, `assets/`, `sitemap.xml`, `robots.txt`, `manifest*`, `icon*` or
-  `.well-known`. `/auth/callback` is covered. A Server Action call is a `POST`
+  `favicon.ico`, `assets/`, `widget.js`, `sitemap.xml`, `robots.txt`,
+  `manifest*`, `icon*` or `.well-known`. `/auth/callback` is covered. A Server Action call is a `POST`
   to a page URL, so it passes through the proxy too (background bucket) and is
   then limited again inside the action.
 - **Nothing is exempt.** Requests with a `next-action`, `purpose: prefetch` or

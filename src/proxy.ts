@@ -81,8 +81,9 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Everything except API routes and static files. The two API routes that
-    // read a session (/api/session, /api/avatars/*) limit and refresh themselves.
-    "/((?!api/|_next/static|_next/image|favicon.ico|assets/|sitemap.xml|robots.txt|manifest|icon|.well-known).*)",
+    // Everything except API routes and static files (widget.js among them). The
+    // two API routes that read a session (/api/session, /api/avatars/*) limit
+    // and refresh themselves.
+    "/((?!api/|_next/static|_next/image|favicon.ico|assets/|widget\\.js|sitemap.xml|robots.txt|manifest|icon|.well-known).*)",
   ],
 };
