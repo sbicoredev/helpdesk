@@ -15,6 +15,10 @@ project. [Run it locally](#run-it-locally), and see
 | -------------------------------------------------------------------- | -------------------------------------------------------- |
 | ![A ticket conversation with a private note](docs/images/ticket.png) | ![The public request form](docs/images/request-form.png) |
 
+| The customer's private link                                                          | The widget on a company's own site                                                     |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| ![The customer view of a ticket, with a reply form](docs/images/customer-ticket.png) | ![The request form opened by the widget on a sample shop page](docs/images/widget.png) |
+
 ## What it does
 
 - Sign up, create a company and invite admins and agents by email.
