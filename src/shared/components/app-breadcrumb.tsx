@@ -14,6 +14,11 @@ import {
 
 const unslugify = (slug: string) => slug.replace(/-/gu, " ");
 
+// The only ids in dashboard paths are tickets'.
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu;
+const toLabel = (slug: string) =>
+  UUID.test(slug) ? "Ticket" : unslugify(slug);
+
 export const AppBreadcrumbs = (props: {
   values?: Record<string, string>;
   maxDepth?: number;
@@ -39,7 +44,7 @@ export const AppBreadcrumbs = (props: {
     <Breadcrumb>
       <BreadcrumbList>
         {visiblePaths.map((path, index) => {
-          const label = path in values ? values[path] : unslugify(path);
+          const label = path in values ? values[path] : toLabel(path);
 
           return (
             <Fragment key={path}>
