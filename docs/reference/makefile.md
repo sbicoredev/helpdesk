@@ -69,7 +69,7 @@ prints into `.env`, then run `make db-app-password APP_DB_PASSWORD=<16+ characte
 | `db-app-password` | `pnpm db:app-password`; requires `APP_DB_PASSWORD=...` on the command line |
 | `db-generate`     | `pnpm db:generate`: migration SQL for table changes                        |
 | `db-studio`       | `pnpm db:studio`                                                           |
-| `db-seed`         | `pnpm db:seed`: the local account                                          |
+| `db-seed`         | `pnpm db:seed`: the demo company                                           |
 | `db-reset`        | see Workflows. Prompts `[y/N]`; `CONFIRM=1` skips it                       |
 
 There is no Makefile target for `pnpm db:push` (hosted migrations). Run it by hand
