@@ -44,6 +44,76 @@ Supabase stack or a hosted project; see
 | Supply chain         | Trivy gate on fixable HIGH/CRITICAL findings, `pnpm audit`, Dependabot, the scanner action pinned by SHA                                                                                                                                                                                                                                                                                  | [CI/CD](ci-cd.md)                                                                                                                    |
 | Indexing             | `/dashboard`, `/onboarding` and `/api/` disallowed in `robots.txt`                                                                                                                                                                                                                                                                                                                        | `src/app/robots.ts`                                                                                                                  |
 
+## Threat model
+
+Who is assumed hostile: an anonymous visitor, a member of another company, a
+site that is not the company's own, and whoever gets hold of a customer's link.
+The app server, the database owner and the hosting providers are trusted.
+
+### Tenant isolation
+
+A member of one company tries to read or change another's data.
+
+- Row Level Security decides which rows the signed-in user sees. The company
+  comes from their membership in the database, never from the request. A message
+  cannot point at a ticket of another company (composite foreign key).
+- Checked by the pgTAP files in `supabase/tests/database/`, and in the browser
+  by `e2e/tickets.spec.ts` and `e2e/attachments.spec.ts`.
+- **Residual:** the app tells the database who is calling. Code running in the
+  app server, or SQL injected into its connection, could claim to be any user.
+  RLS guards against mistakes in the app's queries, not against a compromised
+  server.
+
+### Link leakage
+
+A customer's link is forwarded, logged or left on a shared computer.
+
+- Only a hash of the token is stored. A link reads one ticket, never its private
+  notes, expires after 30 days and can be revoked by any member of the company.
+- The ticket page sends no `Referer`, is not cached and is not indexed.
+- **Residual:** whoever holds a working link can read and reply as the customer.
+  The token can appear in hosting request logs.
+
+### Form abuse
+
+A script floods the public form, or uses it to send mail to a stranger.
+
+- A hidden trap field, rate limits per IP, and in the database at most 3
+  confirmation mails per address an hour and 3 new links per ticket an hour.
+- The app's mail is capped at 50 per company and 200 in all over 24 hours.
+- **Residual:** there is no CAPTCHA and addresses are not verified. Anyone can
+  sign up and create companies, so a determined attacker can use up the daily
+  total and delay every company's mail. Sign-up and code mail is sent by
+  Supabase Auth, outside these caps.
+
+### Uploads
+
+A file that is not what it claims, or that runs in the reader's browser.
+
+- The type comes from the file's own bytes, SVG and HTML are refused, the bucket
+  is private, and ticket files are always sent as downloads with a sandboxing
+  policy. Checked by `e2e/attachments.spec.ts`.
+- **Residual:** no virus scanning, and image metadata is kept.
+
+### Framing
+
+Another site puts a page in a frame to trick someone into clicking.
+
+- No page may be framed except the public form, by the sites its company lists.
+  See [Framing the public form](#framing-the-public-form). Checked by
+  `e2e/embed.spec.ts`.
+- **Residual:** this rule under `/embed/` depends on the proxy running.
+
+### Job endpoint
+
+A stranger calls `POST /api/jobs/scheduled`.
+
+- It needs `JOB_SECRET`, compared in constant time. Checked by
+  `e2e/jobs.spec.ts`.
+- **Residual:** no rate limit, and database login roles can read the secret while
+  a request is queued. The secret can only start work that is already queued or
+  due. See [The scheduled job](#the-scheduled-job).
+
 ## Known limits
 
 Stated plainly, so you can decide what to add:
