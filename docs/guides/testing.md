@@ -144,6 +144,7 @@ Prerequisites:
 ```bash
 pnpm supabase:start     # Postgres, Auth, Storage, Mailpit
 cp .env.example .env    # keys from `supabase start`; app_server password set (see Installation)
+                        # plus the mail and job settings a production build needs (see README)
 pnpm build              # the config starts `pnpm start`, which serves the build
 pnpm exec playwright install chromium   # once
 pnpm test:e2e

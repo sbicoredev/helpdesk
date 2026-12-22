@@ -54,7 +54,7 @@ adds.
 | `db:push`         | `supabase db push --remote`       | Apply pending migrations to the **linked hosted** project (try `--dry-run` first) |
 | `db:studio`       | `drizzle-kit studio`              | Drizzle Studio, connected with `DIRECT_URL`                                       |
 | `db:app-password` | `tsx scripts/set-app-password.ts` | Set the password of the `app_server` role (see below)                             |
-| `db:seed`         | `tsx scripts/seed.ts`             | Create a local user (see below)                                                   |
+| `db:seed`         | `tsx scripts/seed.ts`             | Create the demo company (see below)                                               |
 | `db:test`         | `supabase test db`                | Run the pgTAP tests in `supabase/tests/database` against the local database       |
 
 Locally, migrations are applied by `supabase start` and `db:reset`; to apply new
