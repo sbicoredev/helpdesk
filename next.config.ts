@@ -22,11 +22,19 @@ const config: NextConfig = {
   },
   transpilePackages: ["@t3-oss/env-nextjs", "@t3-oss/env-core"],
   headers: async () => [
+    // Framing is refused everywhere but under /embed/, where src/proxy.ts sends
+    // the policy, with the sites that company allows. X-Frame-Options cannot
+    // name sites, so it is left off there.
     {
-      source: "/(.*)",
+      source: "/((?!embed/).*)",
       headers: [
         { key: "Content-Security-Policy", value: contentSecurityPolicy() },
         { key: "X-Frame-Options", value: "DENY" },
+      ],
+    },
+    {
+      source: "/(.*)",
+      headers: [
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         {
@@ -41,7 +49,7 @@ const config: NextConfig = {
     },
     // Uploaded pictures may load and run nothing. This has to be set here: a
     // `headers()` entry replaces what a route handler sets, and for a repeated
-    // key the later entry wins, so keep it after the catch-all above.
+    // key the later entry wins, so keep it after the general entries above.
     {
       source: "/api/avatars/:path*",
       headers: [
@@ -53,7 +61,7 @@ const config: NextConfig = {
     },
     // Uploaded files are untrusted bytes. They are only ever downloaded, and
     // this stops one that is opened anyway from loading or running anything. As
-    // above, it has to be set here and kept after the catch-all.
+    // above, it has to be set here and kept after the general entries.
     {
       source: "/api/attachments/:path*",
       headers: [
@@ -65,7 +73,7 @@ const config: NextConfig = {
     },
     // The link in a ticket mail is a credential. It must not travel in a
     // Referer header, sit in a shared cache or be indexed. Keep it after the
-    // catch-all so its Referrer-Policy wins.
+    // general entries so its Referrer-Policy wins.
     {
       source: "/ticket/:token*",
       headers: [

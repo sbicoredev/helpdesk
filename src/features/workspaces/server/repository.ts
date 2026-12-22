@@ -71,6 +71,28 @@ export function listOpenInvitations(tx: Tx, organizationId: string) {
     .orderBy(desc(invitations.createdAt));
 }
 
+export async function findAllowedOrigins(tx: Tx, organizationId: string) {
+  const [row] = await tx
+    .select({ allowedOrigins: organizations.allowedOrigins })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId));
+  return row?.allowedOrigins ?? [];
+}
+
+/** False when no row changed: the caller may not edit the company. */
+export async function updateAllowedOrigins(
+  tx: Tx,
+  organizationId: string,
+  allowedOrigins: string[]
+) {
+  const rows = await tx
+    .update(organizations)
+    .set({ allowedOrigins })
+    .where(eq(organizations.id, organizationId))
+    .returning({ id: organizations.id });
+  return rows.length > 0;
+}
+
 const pendingInvitationRow = z.object({
   id: z.uuid(),
   organization_name: z.string(),

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 
 import { AUTH_ROUTES, CALLBACK_QUERY_NAME } from "~/constants/auth";
 import { serverEnv } from "~/env/server";
+import { embedContentSecurityPolicy } from "~/features/portal/server/embed-policy";
 
 import { resolveIp } from "./server/get-ip";
 import {
@@ -67,6 +68,12 @@ export async function proxy(request: NextRequest) {
       redirectResponse.cookies.set(cookie);
     }
     return redirectResponse;
+  }
+
+  // The one security header set here: next.config.ts cannot look a company up.
+  const embedPolicy = await embedContentSecurityPolicy(pathname);
+  if (embedPolicy) {
+    response.headers.set("Content-Security-Policy", embedPolicy);
   }
 
   return response;

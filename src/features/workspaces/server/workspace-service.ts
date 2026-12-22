@@ -45,6 +45,26 @@ export async function createWorkspace(
   }
 }
 
+export function getAllowedOrigins(claims: JwtPayload, organizationId: string) {
+  return withRls(claims, (tx) =>
+    repository.findAllowedOrigins(tx, organizationId)
+  );
+}
+
+/** The database lets only the owner and admins change the list. */
+export async function saveAllowedOrigins(
+  claims: JwtPayload,
+  organizationId: string,
+  origins: string[]
+) {
+  const saved = await withRls(claims, (tx) =>
+    repository.updateAllowedOrigins(tx, organizationId, origins)
+  );
+  if (!saved) {
+    throw new ActionError("Only the owner and admins can change this list.");
+  }
+}
+
 /** The most objects Storage removes in one request. */
 const REMOVE_BATCH_SIZE = 1000;
 

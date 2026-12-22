@@ -38,7 +38,9 @@ by TypeScript and Biome; the rest are by review.
 8. Read configuration from `serverEnv` / `clientEnv`, not `process.env`.
 9. Validate user-supplied redirect targets with `getSafeRedirectPath`.
 10. Do not decide security in `proxy.ts`. It is an optimisation and a redirect;
-    real checks belong in guards and the action client.
+    real checks belong in guards and the action client. The one exception is the
+    `frame-ancestors` of `/embed/`, which depends on the company and which
+    `next.config.ts` cannot look up.
 
 Code that runs at import time must not rely on environment schema defaults,
 because builds run with `SKIP_ENV_VALIDATION=1`. Create such objects lazily, as

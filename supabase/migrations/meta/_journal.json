@@ -302,6 +302,20 @@
       "when": 1797835960452,
       "tag": "20261221065240_unused_uploads",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797931729184,
+      "tag": "20261222092849_allowed_origins",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797931736093,
+      "tag": "20261222092856_allowed_origins_security",
+      "breakpoints": true
     }
   ]
 }

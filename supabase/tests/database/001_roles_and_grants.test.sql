@@ -1,7 +1,7 @@
 -- Who may do what, read from the catalogs: roles, schema and table grants,
 -- function EXECUTE rights and RLS flags. No data is needed.
 begin;
-select plan(41);
+select plan(42);
 
 -- app_server: the role the Next.js server logs in as ---------------------------
 select is((select rolcanlogin from pg_roles where rolname = 'app_server'), true,
@@ -32,8 +32,8 @@ select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p
    join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'private' and has_function_privilege('app_server', p.oid, 'execute')),
-  array['attach_first_message_files', 'claim_due_emails', 'claim_unused_attachments', 'create_notification', 'delete_attachments', 'delete_stale_ticket_viewers', 'discard_customer_attachment', 'get_customer_attachment', 'get_public_workspace', 'get_ticket_thread', 'get_unusable_link', 'mark_email_failed', 'mark_email_sent', 'notify_missed_targets', 'post_customer_reply', 'renew_ticket_link', 'reserve_customer_attachment', 'submit_ticket'],
-  'the only private functions app_server can run are create_notification, the three that hand out and settle mail, the one that announces missed targets, the one that forgets stale ticket viewers, the six that take in, show and answer a ticket and give a customer a new link, the four that let a customer reserve, give up, attach and download files, and the two that remove uploads nobody will send');
+  array['attach_first_message_files', 'claim_due_emails', 'claim_unused_attachments', 'create_notification', 'delete_attachments', 'delete_stale_ticket_viewers', 'discard_customer_attachment', 'get_customer_attachment', 'get_frame_origins', 'get_public_workspace', 'get_ticket_thread', 'get_unusable_link', 'mark_email_failed', 'mark_email_sent', 'notify_missed_targets', 'post_customer_reply', 'renew_ticket_link', 'reserve_customer_attachment', 'submit_ticket'],
+  'the only private functions app_server can run are create_notification, the three that hand out and settle mail, the one that announces missed targets, the one that forgets stale ticket viewers, the one that says which sites may frame a form, the six that take in, show and answer a ticket and give a customer a new link, the four that let a customer reserve, give up, attach and download files, and the two that remove uploads nobody will send');
 
 -- Tables ----------------------------------------------------------------------
 select is(
@@ -68,7 +68,7 @@ select is(
   (select count(*) from unnest(array['app.organizations', 'app.memberships', 'app.invitations', 'app.messages', 'app.ticket_links', 'app.attachments']) t
    cross join unnest(array['insert', 'update', 'delete']) p
    where has_table_privilege('authenticated', t, p)),
-  0::bigint, 'authenticated cannot write organizations, memberships, invitations, messages, ticket links or attachments directly');
+  0::bigint, 'authenticated holds no table-wide write on organizations, memberships, invitations, messages, ticket links or attachments');
 select is(
   (select count(*) from unnest(array['insert', 'delete']) p
    where has_table_privilege('authenticated', 'app.tickets', p)),
@@ -121,6 +121,14 @@ select is(
      and has_column_privilege('authenticated', 'app.response_targets', a.attname, 'update')),
   array['first_response_minutes', 'resolution_minutes'],
   'authenticated can update only the two minute columns of response_targets');
+
+select is(
+  (select array_agg(a.attname::text order by a.attname)
+   from pg_attribute a
+   where a.attrelid = 'app.organizations'::regclass and a.attnum > 0 and not a.attisdropped
+     and has_column_privilege('authenticated', 'app.organizations', a.attname, 'update')),
+  array['allowed_origins'],
+  'authenticated can update only allowed_origins on organizations');
 
 select is(
   (select array_agg(a.attname::text order by a.attname)

@@ -1,0 +1,2 @@
+ALTER TABLE "app"."organizations" ADD COLUMN "allowed_origins" text[] DEFAULT '{}' NOT NULL;--> statement-breakpoint
+ALTER TABLE "app"."organizations" ADD CONSTRAINT "organizations_allowed_origins" CHECK (cardinality("app"."organizations"."allowed_origins") <= 5 and "app"."organizations"."allowed_origins"::text ~ '^[{]((https://[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)*|http://localhost)(:[0-9]{1,5})?(,(https://[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)*|http://localhost)(:[0-9]{1,5})?)*)?[}]$');

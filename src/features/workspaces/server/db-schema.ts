@@ -11,6 +11,7 @@ import {
 
 import { app, profiles } from "~/features/auth/server/db-schema";
 
+import { FRAME_ORIGIN_PATTERN, MAX_FRAME_ORIGINS } from "../frame-origin";
 import { INVITABLE_ROLES, WORKSPACE_ROLES } from "../types";
 
 /**
@@ -30,6 +31,8 @@ export const organizations = app.table(
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    /** Sites that may show the public form in a frame; see ../frame-origin.ts. */
+    allowedOrigins: text("allowed_origins").array().default([]).notNull(),
   },
   (table) => [
     check(
@@ -39,6 +42,13 @@ export const organizations = app.table(
     check(
       "organizations_name_plain",
       sql`${table.name} = btrim(${table.name}) and ${table.name} !~ '[[:cntrl:]]' and ${table.name} !~* '(://|www[.]|[a-z0-9][.][a-z]{2,})'`
+    ),
+    // The pattern is matched against the array's text form. Postgres quotes an
+    // element that holds a space, comma, brace, quote or backslash, so no such
+    // element can get through.
+    check(
+      "organizations_allowed_origins",
+      sql`cardinality(${table.allowedOrigins}) <= ${sql.raw(String(MAX_FRAME_ORIGINS))} and ${table.allowedOrigins}::text ~ ${sql.raw(`'^[{](${FRAME_ORIGIN_PATTERN}(,${FRAME_ORIGIN_PATTERN})*)?[}]$'`)}`
     ),
     check(
       "organizations_slug_format",
