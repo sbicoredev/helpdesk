@@ -58,7 +58,68 @@ interface DemoTicket {
   }[];
 }
 
+const DAY = 1440;
+
+/**
+ * Finished work from the past month, so the dashboard has a history: days ago,
+ * requester, priority, who had it, minutes to the first reply, minutes until it
+ * was resolved, subject. A few miss their targets.
+ */
+const HISTORY = [
+  [29, "Ada Novak", "normal", "agent", 120, 1500, "Do you service e-bikes?"],
+  [27, "Ben Ortiz", "low", "owner", 600, 4000, "Gift card balance"],
+  [25, "Cleo Martin", "high", "agent", 90, 900, "Gears slip under load"],
+  [23, "Dev Patel", "normal", "agent", 700, 3000, "Wrong size helmet"],
+  [21, "Eli Brandt", "urgent", "owner", 30, 300, "Chain snapped on my commute"],
+  [19, "Fay Lindqvist", "normal", "agent", 200, 5000, "Parcel never arrived"],
+  [17, "Gus Ferreira", "low", "agent", 300, 2000, "Opening hours in January"],
+  [15, "Hana Sato", "normal", "owner", 90, 1000, "Child seat fitting"],
+  [12, "Ivo Petrov", "high", "agent", 400, 2000, "Bent rear wheel"],
+  [10, "Jo Mensah", "normal", "agent", 60, 800, "Invoice has the wrong name"],
+  [8, "Kai Werner", "normal", "owner", 100, 2500, "Saddle warranty"],
+  [6, "Lena Kovac", "urgent", "agent", 100, 400, "Front brake lever broke"],
+  [4, "Milo Grant", "normal", "agent", 150, 1200, "Trading in an old bike"],
+  [3, "Nia Campbell", "low", "owner", 200, 1400, "Mudguards for a gravel bike"],
+] as const;
+
+const PAST_TICKETS: DemoTicket[] = HISTORY.map(
+  ([daysAgo, requester, priority, assignee, reply, resolved, subject]) => ({
+    subject,
+    requester,
+    priority,
+    assignee,
+    status: "resolved",
+    ageMinutes: daysAgo * DAY,
+    message: `I am writing about this: ${subject}`,
+    replies: [
+      {
+        from: "agent",
+        afterMinutes: reply,
+        body: "Thanks for getting in touch. Here is what we can do.",
+      },
+      { from: "customer", afterMinutes: resolved, body: "That sorted it." },
+    ],
+  })
+);
+
 const TICKETS: DemoTicket[] = [
+  ...PAST_TICKETS,
+  {
+    subject: "Spare key for the frame lock",
+    requester: "Oto Hale",
+    priority: "low",
+    status: "pending",
+    assignee: "owner",
+    ageMinutes: 5 * DAY,
+    message: "I lost one of the two keys. Can I order another?",
+    replies: [
+      {
+        from: "agent",
+        afterMinutes: 180,
+        body: "Yes. What is the number stamped on the other key?",
+      },
+    ],
+  },
   {
     subject: "Where can I find my invoice?",
     requester: "Robin Vale",
