@@ -47,7 +47,7 @@ test("sign up, verify, sign out, reset the password and sign in again", async ({
       .getByText("Log out")
       .click();
     await expect(
-      page.locator('header a[href="/signin"]').getByText("Get Started")
+      page.locator('header a[href="/signin"]').getByText("Sign in")
     ).toBeVisible();
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/signin\?/u);

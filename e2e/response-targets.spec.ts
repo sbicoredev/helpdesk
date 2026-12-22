@@ -112,6 +112,7 @@ test("the list shows where each target stands and filters and sorts by overdue",
   await expect(page.getByRole("row", { name: /Newest one/u })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Any", exact: true }).first().click();
+  await expect(page).toHaveURL("/dashboard/tickets");
   await page.getByRole("link", { name: "Due soonest" }).click();
   await expect(page).toHaveURL("/dashboard/tickets?sort=due");
   const subjects = page.getByRole("row").filter({ hasText: "one" });
