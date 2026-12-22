@@ -14,13 +14,20 @@ import type {
 } from "../schemas";
 import { firstReplyState, resolutionState } from "../target-state";
 import type { TicketFilters } from "../ticket-filters";
-import { TICKETS_PAGE_SIZE } from "../types";
+import {
+  DASHBOARD_LIST_SIZE,
+  TARGET_REPORT_DAYS,
+  TICKETS_PAGE_SIZE,
+} from "../types";
 import {
   countQueue,
+  countTargetOutcomes,
   findTicket,
   listAssignees,
+  listDueTickets,
   listMessages,
   listTickets,
+  listUnresolvedAssigned,
   updateTicket as saveTicket,
 } from "./repository";
 import { toTicketError } from "./ticket-error";
@@ -33,6 +40,24 @@ function targetStates(
   return {
     firstReply: firstReplyState(clocks, now),
     resolution: resolutionState(clocks, now),
+  };
+}
+
+function toListedTicket(
+  row: Awaited<ReturnType<typeof listTickets>>[number],
+  now: Date
+) {
+  return {
+    id: row.id,
+    number: row.number,
+    subject: row.subject,
+    requesterName: row.requesterName,
+    requesterEmail: row.requesterEmail,
+    status: row.status,
+    priority: row.priority,
+    assigneeName: row.assigneeName,
+    updatedAt: row.updatedAt,
+    ...targetStates(row, now),
   };
 }
 
@@ -57,25 +82,48 @@ export async function getTicketPage(
   );
   const now = new Date();
   return {
-    tickets: rows.slice(0, TICKETS_PAGE_SIZE).map((row) => ({
-      id: row.id,
-      number: row.number,
-      subject: row.subject,
-      requesterName: row.requesterName,
-      requesterEmail: row.requesterEmail,
-      status: row.status,
-      priority: row.priority,
-      assigneeName: row.assigneeName,
-      updatedAt: row.updatedAt,
-      ...targetStates(row, now),
-    })),
+    tickets: rows
+      .slice(0, TICKETS_PAGE_SIZE)
+      .map((row) => toListedTicket(row, now)),
     hasOlder: rows.length > TICKETS_PAGE_SIZE,
   };
 }
 
-/** The numbers on the dashboard: each is also what its filtered list shows. */
-export function getQueueCounts(claims: JwtPayload, organizationId: string) {
-  return withRls(claims, (tx) => countQueue(tx, organizationId));
+/**
+ * Everything the dashboard shows. Each queue count is also what its filtered
+ * list shows.
+ */
+export async function getDashboard(claims: JwtPayload, organizationId: string) {
+  const data = await withRls(claims, async (tx) => {
+    const [counts, due, mine, recent, outcomes] = await Promise.all([
+      countQueue(tx, organizationId),
+      listDueTickets(tx, organizationId, DASHBOARD_LIST_SIZE),
+      listUnresolvedAssigned(
+        tx,
+        organizationId,
+        claims.sub,
+        DASHBOARD_LIST_SIZE
+      ),
+      listTickets(tx, organizationId, {
+        limit: DASHBOARD_LIST_SIZE,
+        offset: 0,
+        filters: {},
+        userId: claims.sub,
+      }),
+      countTargetOutcomes(tx, organizationId, TARGET_REPORT_DAYS),
+    ]);
+    return { counts, due, mine, recent, outcomes };
+  });
+  const now = new Date();
+  const toListed = (rows: typeof data.recent) =>
+    rows.map((row) => toListedTicket(row, now));
+  return {
+    counts: data.counts,
+    due: toListed(data.due),
+    mine: toListed(data.mine),
+    recent: toListed(data.recent),
+    outcomes: data.outcomes,
+  };
 }
 
 /**

@@ -8,7 +8,9 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
-import { getQueueCounts } from "~/features/tickets/server/ticket-service";
+import { DashboardTicketList } from "~/features/tickets/components/dashboard-ticket-list";
+import { TargetOutcomes } from "~/features/tickets/components/target-outcomes";
+import { getDashboard } from "~/features/tickets/server/ticket-service";
 import { ticketListHref } from "~/features/tickets/ticket-filters";
 import { requireMembership } from "~/server/auth/guards";
 
@@ -18,7 +20,10 @@ export const metadata: Metadata = {
 
 export default async function DashboardPage() {
   const { claims, membership } = await requireMembership();
-  const counts = await getQueueCounts(claims, membership.organizationId);
+  const { counts, due, mine, recent, outcomes } = await getDashboard(
+    claims,
+    membership.organizationId
+  );
   const queue: { label: string; count: number; href: string; note?: string }[] =
     [
       {
@@ -63,6 +68,33 @@ export default async function DashboardPage() {
           </li>
         ))}
       </ul>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <DashboardTicketList
+          empty="No clock is running."
+          link={{
+            href: ticketListHref({ sort: "due" }),
+            label: "All tickets by due time",
+          }}
+          tickets={due}
+          title="Needs attention"
+        />
+        <DashboardTicketList
+          empty="Nothing unresolved is assigned to you."
+          link={{
+            href: ticketListHref({ assignee: "me" }),
+            label: "All assigned to you",
+          }}
+          tickets={mine}
+          title="My tickets"
+        />
+        <DashboardTicketList
+          empty="No tickets yet."
+          link={{ href: ticketListHref({}), label: "All tickets" }}
+          tickets={recent}
+          title="Recent activity"
+        />
+        <TargetOutcomes outcomes={outcomes} />
+      </div>
     </Container>
   );
 }
