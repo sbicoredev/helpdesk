@@ -124,11 +124,11 @@ export const TicketForm = ({
           <FieldGroup>
             <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
               {(errors) =>
-                errors ? (
+                typeof errors === "string" ? (
                   <Alert className="border border-red-500/20 bg-red-500/10">
                     <AlertTriangleIcon />
                     <AlertTitle>Request Error</AlertTitle>
-                    <AlertDescription>{errors.toString()}</AlertDescription>
+                    <AlertDescription>{errors}</AlertDescription>
                   </Alert>
                 ) : null
               }

@@ -116,7 +116,7 @@ export const ResponseTargetsForm = ({
         >
           <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
             {(errors) =>
-              errors && typeof errors === "string" ? (
+              typeof errors === "string" ? (
                 <Alert className="mb-4 border border-red-500/20 bg-red-500/10">
                   <AlertTriangleIcon />
                   <AlertTitle>Request Error</AlertTitle>
