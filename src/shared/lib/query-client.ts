@@ -8,6 +8,7 @@ import {
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 
 import { toast } from "~/components/ui/toast";
+import { ErrorMessage } from "~/constants/error-message";
 
 function makeQueryClient() {
   return new QueryClient({
@@ -46,7 +47,14 @@ function makeQueryClient() {
           return;
         }
         if (!isRedirectError(error)) {
-          toast.add({ type: "error", description: error.message });
+          // A TypeError here is fetch failing, in the browser's own jargon.
+          toast.add({
+            type: "error",
+            description:
+              error instanceof TypeError
+                ? ErrorMessage.server.default
+                : error.message,
+          });
         }
       },
     }),
