@@ -665,6 +665,31 @@ included, and Supabase documents that table as readable by every role that can
 log in. What follows from that for the secret:
 [Security](../operations/security.md#the-job-secret-passes-through-a-queue-that-database-roles-can-read).
 
+## Retention
+
+`private.purge_old_data()` is run by `pg_cron` at 03:17 UTC each day, under the
+name `purge-old-data`, as `postgres`; nobody else can execute it. It needs no
+Vault secrets and does not go through the app. It deletes:
+
+- sent and failed mail 30 days after it was sent, or queued if it never was.
+  Pending mail stays;
+- notifications 90 days old, read or not;
+- ticket links a year after they expired. Until then an old link can still ask
+  for a new one; afterwards it is an unknown link;
+- the rows of `deleted_emails` and `workspace_creations` that no limit can still
+  count.
+
+To change a period, replace the function in a new migration.
+
+## Time limits
+
+The login role `app_server` cuts off a statement after 15 seconds
+(`statement_timeout`) and a transaction left idle after 30
+(`idle_in_transaction_session_timeout`). They are set on the login role because
+`SET ROLE authenticated` does not pick up the settings of the role switched to.
+The pool in `src/server/db/client.ts` gives up after 10 seconds without a
+connection.
+
 ## Session lifetime
 
 Supabase sessions do not expire by default, and the time-box setting is a

@@ -76,7 +76,9 @@ the server). No grants and no policies: only the `private` functions touch it.
 | `actions`    | jsonb       | nullable; array of `{ id, label, href, style? }` (see `types.ts`) |
 | `created_at` | timestamptz | not null, default now                                             |
 
-Index: `notification_user_id_created_at_idx` on `(user_id, created_at)`.
+Index: `notification_user_id_created_at_idx` on `(user_id, created_at)`. Rows are
+deleted after 90 days (see
+[Retention](../architecture/database-security.md#retention)).
 `authenticated` may `select`, `delete` and `update (status)` on their own rows,
 and has no `insert` grant: notifications are created only by
 `private.create_notification`, which only `app_server` (and the sign-up trigger)
@@ -151,6 +153,8 @@ server reaches it only through `private.claim_due_emails`, `mark_email_sent` and
 | `created_at`      | timestamptz | not null, default now                                                                                                          |
 
 Partial indexes on `next_attempt_at` for pending mail and on `sent_at` for sent mail.
+Sent and failed mail is deleted after 30 days
+([Retention](../architecture/database-security.md#retention)).
 How delivery works: [Email](../guides/email.md#mail-the-app-sends).
 
 ## `app.deleted_emails`
@@ -407,6 +411,8 @@ to `email`, `email_confirmed_at` or `banned_until`; updates the mirrored columns
 | `20261221065240_unused_uploads.sql`                | `claim_unused_attachments` and `delete_attachments`; `delete_workspace` returns the company's file paths                                         |
 | `20261222092849_allowed_origins.sql`               | `organizations.allowed_origins` and its check (generated)                                                                                        |
 | `20261222092856_allowed_origins_security.sql`      | the update grant on that column, the policy for the owner and admins, and `get_frame_origins`                                                    |
+| `20261224054341_hot_path_indexes.sql`              | indexes on foreign keys that lacked one (generated)                                                                                              |
+| `20261224054344_timeouts_and_retention.sql`        | time limits on `app_server`, `private.purge_old_data()`, the `purge-old-data` schedule                                                           |
 
 See [Database and migrations](../guides/database-and-migrations.md) for how to add
 more.

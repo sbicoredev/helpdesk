@@ -204,6 +204,13 @@ Stated plainly, so you can decide what to add:
   Upstash outage returns 503 for pages and an error for actions. Change `FAIL_MODE`
   in `src/server/rate-limit/check.ts` if you prefer to fail open.
 
+## Data retention
+
+The database deletes settled mail after 30 days, notifications after 90 and
+ticket links a year after they expired
+([Retention](../architecture/database-security.md#retention)). Tickets,
+messages and files are kept until their workspace is deleted.
+
 ## The scheduled job
 
 Once a minute the database calls `POST /api/jobs/scheduled` (see

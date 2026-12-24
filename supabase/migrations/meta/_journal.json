@@ -330,6 +330,20 @@
       "when": 1798087985347,
       "tag": "20261224045305_mail_abuse_security",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798091021770,
+      "tag": "20261224054341_hot_path_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798091024159,
+      "tag": "20261224054344_timeouts_and_retention",
+      "breakpoints": true
     }
   ]
 }

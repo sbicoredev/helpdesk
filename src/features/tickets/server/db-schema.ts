@@ -130,6 +130,8 @@ export const tickets = app.table(
       table.id
     ),
     index("tickets_search_vector_idx").using("gin", table.searchVector),
+    // For clearing the assignee when an account is deleted.
+    index("tickets_assignee_id_idx").on(table.assigneeId),
     // Serves "requester email starts with ..." in search.
     index("tickets_organization_id_requester_email_idx").on(
       table.organizationId,
@@ -210,6 +212,8 @@ export const messages = app.table(
   },
   (table) => [
     index("messages_search_vector_idx").using("gin", table.searchVector),
+    // For clearing the author when an account is deleted.
+    index("messages_author_id_idx").on(table.authorId),
     // Lets an attachment point at a message and its ticket together.
     unique("messages_id_ticket_id_unique").on(table.id, table.ticketId),
     foreignKey({

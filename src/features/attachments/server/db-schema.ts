@@ -71,6 +71,9 @@ export const attachments = app.table(
       foreignColumns: [messages.id, messages.ticketId],
     }).onDelete("cascade"),
     index("attachments_ticket_id_idx").on(table.ticketId),
+    // The customer's thread looks up the files of each message.
+    index("attachments_message_id_idx").on(table.messageId),
+    index("attachments_uploader_id_idx").on(table.uploaderId),
     // What the cleanup job scans: only rows nobody attached stay in it.
     index("attachments_unattached_idx")
       .on(table.createdAt)

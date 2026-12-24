@@ -13,12 +13,14 @@ import * as schema from "./schema";
 import { resolveDbConfig } from "./ssl";
 
 function createDb() {
-  const pool = new Pool(
-    resolveDbConfig(serverEnv.DATABASE_URL, {
+  const pool = new Pool({
+    ...resolveDbConfig(serverEnv.DATABASE_URL, {
       mode: serverEnv.DATABASE_SSL,
       ca: serverEnv.DATABASE_CA_CERT,
-    })
-  );
+    }),
+    // Without it a request waits for ever when no connection can be had.
+    connectionTimeoutMillis: 10_000,
+  });
   // Without a listener, an error on an idle connection (a pooler restart, a
   // dropped network) is an uncaught exception and takes the process down.
   pool.on("error", (error) => reportError(error, { scope: "db-pool" }));

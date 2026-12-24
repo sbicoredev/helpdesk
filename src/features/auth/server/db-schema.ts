@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  index,
   pgSchema,
   text,
   timestamp,
@@ -57,11 +58,15 @@ export const profiles = app.table(
  * Browser and IP captured at sign-in, for the sessions screen. Supabase Auth
  * only sees this server's address and user agent, so the app records them.
  */
-export const sessionDevices = app.table("session_devices", {
-  sessionId: uuid("session_id").primaryKey(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => authUsers.id, { onDelete: "cascade" }),
-  userAgent: text("user_agent"),
-  ip: text("ip"),
-});
+export const sessionDevices = app.table(
+  "session_devices",
+  {
+    sessionId: uuid("session_id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    userAgent: text("user_agent"),
+    ip: text("ip"),
+  },
+  (table) => [index("session_devices_user_id_idx").on(table.userId)]
+);
