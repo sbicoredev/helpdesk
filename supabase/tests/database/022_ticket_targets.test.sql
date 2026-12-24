@@ -5,6 +5,9 @@
 -- reply by staff answers it. Times are set explicitly because now() does not
 -- move inside a test.
 begin;
+-- Lets this test `set role app_server`: since PostgreSQL 16 the role that
+-- creates another may administer it, not switch to it. Rolled back at the end.
+grant app_server to postgres with set true;
 select plan(55);
 
 create schema tap;

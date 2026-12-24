@@ -3,6 +3,9 @@
 -- ticket and tells its assignee; and a link that is unknown, expired or revoked
 -- writes nothing.
 begin;
+-- Lets this test `set role app_server`: since PostgreSQL 16 the role that
+-- creates another may administer it, not switch to it. Rolled back at the end.
+grant app_server to postgres with set true;
 select plan(36);
 
 create schema tap;

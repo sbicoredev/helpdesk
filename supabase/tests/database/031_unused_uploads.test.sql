@@ -2,6 +2,9 @@
 -- that nothing can attach one it has taken, that only rows without a message are
 -- ever deleted, and that deleting a company names every file it had.
 begin;
+-- Lets this test `set role app_server`: since PostgreSQL 16 the role that
+-- creates another may administer it, not switch to it. Rolled back at the end.
+grant app_server to postgres with set true;
 select plan(26);
 
 create schema tap;

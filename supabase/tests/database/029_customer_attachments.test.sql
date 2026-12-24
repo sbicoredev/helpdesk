@@ -4,6 +4,9 @@
 -- exists only to attach files to a new ticket's first message, reads and writes
 -- nothing else; and a link that is unknown, expired or revoked does nothing.
 begin;
+-- Lets this test `set role app_server`: since PostgreSQL 16 the role that
+-- creates another may administer it, not switch to it. Rolled back at the end.
+grant app_server to postgres with set true;
 select plan(67);
 
 create schema tap;

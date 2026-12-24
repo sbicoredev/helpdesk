@@ -83,6 +83,12 @@ rolls back, and impersonates users with
 `set_config('request.jwt.claims', ...)` and `set role authenticated`, the same
 mechanism as `withRls`.
 
+To act as `app_server`, a file must first run
+`grant app_server to postgres with set true;`. Since PostgreSQL 16 the role that
+creates another may administer it, but cannot `set role` to it without this
+grant. pgTAP lives in `extensions`, so also grant `app_server` usage on that
+schema and execute on its functions before asserting as that role.
+
 | File                           | Covers                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `001_roles_and_grants`         | `app_server` attributes and lack of privileges, grants, column grants, `private` ACLs, RLS on every table                                                                                                                                                                                                                                                          |

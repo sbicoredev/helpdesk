@@ -3,6 +3,9 @@
 -- session sees and writes nothing; the scheduled job forgets rows nobody
 -- refreshed; rows go with their ticket's company and with their member.
 begin;
+-- Lets this test `set role app_server`: since PostgreSQL 16 the role that
+-- creates another may administer it, not switch to it. Rolled back at the end.
+grant app_server to postgres with set true;
 select plan(39);
 
 -- pgTAP lives here, and some assertions run as app_server.

@@ -2,6 +2,9 @@
 -- secrets, it then makes exactly one request with the bearer secret, and
 -- nobody but the scheduler can run it.
 begin;
+-- Lets this test `set role app_server`: since PostgreSQL 16 the role that
+-- creates another may administer it, not switch to it. Rolled back at the end.
+grant app_server to postgres with set true;
 select plan(16);
 
 select is((select count(*) from cron.job where jobname = 'scheduled-work'), 1::bigint,

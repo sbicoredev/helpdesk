@@ -2,6 +2,9 @@
 -- a public reply by staff, to the ticket's own address, and handed out with the
 -- text of the reply and a link of its own.
 begin;
+-- Lets this test `set role app_server`: since PostgreSQL 16 the role that
+-- creates another may administer it, not switch to it. Rolled back at the end.
+grant app_server to postgres with set true;
 select plan(27);
 
 create schema tap;

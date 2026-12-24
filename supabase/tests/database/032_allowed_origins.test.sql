@@ -3,6 +3,9 @@
 -- change nothing; only bare origins can be stored; app_server can ask for the
 -- list of an address.
 begin;
+-- Lets this test `set role app_server`: since PostgreSQL 16 the role that
+-- creates another may administer it, not switch to it. Rolled back at the end.
+grant app_server to postgres with set true;
 select plan(27);
 
 create schema tap;
@@ -116,6 +119,9 @@ select throws_ok($$ select private.get_frame_origins('acme') $$, '42501', null,
 
 -- The proxy ----------------------------------------------------------------------------
 reset role;
+-- pgTAP's own functions live in `extensions`, which app_server cannot use.
+grant usage on schema extensions to app_server;
+grant execute on all functions in schema extensions to app_server;
 set local role app_server;
 select is(private.get_frame_origins('acme'), array['https://fay.test'],
   'app_server reads the list of an address');

@@ -3,6 +3,9 @@
 -- with a link that no longer works, goes only to the ticket's own address, and
 -- is limited to three an hour for each ticket.
 begin;
+-- Lets this test `set role app_server`: since PostgreSQL 16 the role that
+-- creates another may administer it, not switch to it. Rolled back at the end.
+grant app_server to postgres with set true;
 select plan(44);
 
 create schema tap;

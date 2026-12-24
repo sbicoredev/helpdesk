@@ -1,6 +1,9 @@
 -- The private link of a ticket: the confirmation mail and its throttle, how a
 -- link is made and stored, and what the page behind it may read.
 begin;
+-- Lets this test `set role app_server`: since PostgreSQL 16 the role that
+-- creates another may administer it, not switch to it. Rolled back at the end.
+grant app_server to postgres with set true;
 select plan(44);
 
 create schema tap;

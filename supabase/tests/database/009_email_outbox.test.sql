@@ -2,6 +2,9 @@
 -- limit, the per-company and daily caps, and who may touch any of it.
 -- now() is frozen inside a transaction, so every time below is exact.
 begin;
+-- Lets this test `set role app_server`: since PostgreSQL 16 the role that
+-- creates another may administer it, not switch to it. Rolled back at the end.
+grant app_server to postgres with set true;
 select plan(48);
 
 insert into app.organizations (name, slug) values

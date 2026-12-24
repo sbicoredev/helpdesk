@@ -3,6 +3,9 @@
 -- the company's owner and admins, and to nobody in another company; running the
 -- job again announces nothing new.
 begin;
+-- Lets this test `set role app_server`: since PostgreSQL 16 the role that
+-- creates another may administer it, not switch to it. Rolled back at the end.
+grant app_server to postgres with set true;
 select plan(21);
 
 -- pgTAP lives here, and some assertions run as app_server.
