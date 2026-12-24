@@ -8,10 +8,11 @@ type Content = Omit<OutgoingEmail, "to">;
 /**
  * Fixed text. The values put into it are the company name, which the database
  * refuses to store with a link or a line break in it, a ticket number, a link
- * token the database made, and addresses this app owns. A reply also carries
- * what a signed-in member of the company wrote in it. Nothing a stranger typed
- * ends up in a message, so a form or an invitation cannot be turned into a way
- * to send spam. The renewal of a link only goes to the address of the ticket.
+ * token the database made, and addresses this app owns. Nothing else a stranger
+ * typed ends up in a message: anyone can sign up and reply to a ticket filed
+ * with someone else's address, so a reply mail says that there is a reply and
+ * never quotes it or names its author. The renewal of a link only goes to the
+ * address of the ticket.
  */
 const invitation = ({
   organizationName,
@@ -63,16 +64,12 @@ const ticketReply = ({
   organizationName,
   ticketNumber,
   linkToken,
-  authorName,
-  body,
 }: Extract<ClaimedEmail, { kind: "ticket_reply" }>): Content => ({
   subject: `${organizationName} replied to your request (#${ticketNumber})`,
   text: [
-    `${authorName} from ${organizationName} replied to your request (#${ticketNumber}):`,
+    `${organizationName} replied to your request (#${ticketNumber}).`,
     "",
-    body,
-    "",
-    "You can read the whole conversation and answer here. Anyone with this link can read and answer, so keep it to yourself:",
+    "You can read the reply and answer here. Anyone with this link can read and answer, so keep it to yourself:",
     `${siteConfig.url}/ticket/${linkToken}`,
     "",
     "The link works for 30 days.",

@@ -79,8 +79,6 @@ describe("renderEmail", () => {
       organizationName: "Acme Support",
       ticketNumber: 42,
       linkToken: "Ab3_-Zq9Ab3_-Zq9Ab3_-Zq9Ab3_-Zq9Ab3_-Zq9Ab3",
-      authorName: "Bob",
-      body: "Please unplug it.\n\nThen wait a minute.",
     };
 
     it("names the company and the ticket number", () => {
@@ -91,10 +89,15 @@ describe("renderEmail", () => {
       );
     });
 
-    it("carries the author and the whole reply, line breaks included", () => {
-      const { text } = renderEmail(reply);
-      expect(text).toContain("Bob from Acme Support replied");
-      expect(text).toContain("Please unplug it.\n\nThen wait a minute.");
+    it("says there is a reply without quoting it or naming its author", () => {
+      // Fields a caller might still pass must not reach the mail.
+      const { subject, text } = renderEmail({
+        ...reply,
+        ...{ authorName: "Bob", body: "Reset it: https://evil.example" },
+      });
+      expect(text).toContain("Acme Support replied to your request (#42).");
+      expect(`${subject}\n${text}`).not.toContain("Bob");
+      expect(`${subject}\n${text}`).not.toContain("evil.example");
     });
 
     it("links to the private ticket page with the token and nothing else", () => {
@@ -105,12 +108,8 @@ describe("renderEmail", () => {
 
     it("tells the customer the link also lets them answer", () => {
       expect(renderEmail(reply).text).toContain(
-        "read the whole conversation and answer here"
+        "read the reply and answer here"
       );
-    });
-
-    it("keeps the subject free of what the reply says", () => {
-      expect(renderEmail(reply).subject).not.toContain("unplug");
     });
 
     it("is plain text with no markup added", () => {

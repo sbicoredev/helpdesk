@@ -316,6 +316,20 @@
       "when": 1797931736093,
       "tag": "20261222092856_allowed_origins_security",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798087981963,
+      "tag": "20261224045301_mail_abuse_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798087985347,
+      "tag": "20261224045305_mail_abuse_security",
+      "breakpoints": true
     }
   ]
 }

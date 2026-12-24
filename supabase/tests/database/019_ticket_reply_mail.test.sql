@@ -1,6 +1,6 @@
 -- The mail a customer gets for a reply: queued by the message itself, only for
--- a public reply by staff, to the ticket's own address, and handed out with the
--- text of the reply and a link of its own.
+-- a public reply by staff, to the ticket's own address, and handed out with a
+-- link of its own but without the text of the reply.
 begin;
 -- Lets this test `set role app_server`: since PostgreSQL 16 the role that
 -- creates another may administer it, not switch to it. Rolled back at the end.
@@ -132,13 +132,19 @@ select is(tap.violates($$ insert into app.outbound_emails (organization_id, kind
 -- Handing the mail out ------------------------------------------------------------------
 create temp table handed as select * from private.claim_due_emails(10);
 grant select on handed to public;
+-- The link of the mail for one reply, looked up while still the owner.
+create temp table latest as
+  select h.link_token from handed h
+  join app.outbound_emails e on e.id = h.id
+  join app.messages m on m.id = e.message_id
+  where m.body = 'Any luck?';
+grant select on latest to public;
 
 select is((select count(*) from handed), 2::bigint, 'both reply mails are handed out');
 select results_eq(
-  $$ select organization_name, ticket_number, author_name, message_body from handed
-     where message_body = 'Please unplug it.' $$,
-  $$ values ('Acme Support'::text, 1, 'Bob'::text, 'Please unplug it.'::text) $$,
-  '... with the company, the ticket number, the author and the text of the reply');
+  $$ select distinct organization_name, ticket_number from handed $$,
+  $$ values ('Acme Support'::text, 1) $$,
+  '... with the company and the ticket number');
 select ok((select bool_and(link_token ~ '^[A-Za-z0-9_-]{43}$') from handed),
   'each carries a link token');
 select is((select count(distinct link_token) from handed), 2::bigint, '... a different one each');
@@ -148,22 +154,22 @@ select is(
 
 set local role app_server;
 select is(
-  (select private.get_ticket_thread(tap.hash_of((select link_token from handed where message_body = 'Any luck?')))->>'subject'),
+  (select private.get_ticket_thread(tap.hash_of((select link_token from latest)))->>'subject'),
   'Printer on fire', 'the link in a reply mail opens the ticket');
 select is(
-  (select private.get_ticket_thread(tap.hash_of((select link_token from handed where message_body = 'Any luck?')))::text like '%Private: check%'),
+  (select private.get_ticket_thread(tap.hash_of((select link_token from latest)))::text like '%Private: check%'),
   false, '... without the private note that is not part of the conversation');
 reset role;
 
--- A confirmation or an invitation carries no reply ------------------------------------------
+-- No mail carries anything a person wrote ----------------------------------------------------
 insert into app.outbound_emails (organization_id, kind, ticket_id, recipient)
 select t.organization_id, 'ticket_confirmation', t.id, t.requester_email from app.tickets t where subject = 'Beta only';
 insert into app.outbound_emails (organization_id, kind, recipient)
 values ('a0a00000-0000-0000-0000-000000000001', 'invitation', 'lee@example.test');
-select results_eq(
-  $$ select kind, author_name, message_body from private.claim_due_emails(10) order by kind $$,
-  $$ values ('invitation'::text, null::text, null::text), ('ticket_confirmation', null, null) $$,
-  'a confirmation and an invitation carry no author and no text');
+select is(
+  pg_get_function_result('private.claim_due_emails(integer)'::regprocedure),
+  'TABLE(id uuid, kind text, recipient text, attempts integer, organization_name text, ticket_number integer, link_token text)',
+  'what is handed out has no place for an author or a text');
 
 -- Deleting ------------------------------------------------------------------------------------
 select is((select count(*) from app.outbound_emails where kind = 'ticket_reply'), 2::bigint,

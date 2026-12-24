@@ -93,3 +93,24 @@ export const outboundEmails = app.table(
     ),
   ]
 );
+
+/**
+ * What the mail limits still need to know about mail whose row went away with
+ * its company, kept for 24 hours. Without it, deleting a company would reset
+ * every limit. Written by a trigger, so it has no foreign keys.
+ */
+export const deletedEmails = app.table(
+  "deleted_emails",
+  {
+    id: uuid("id").primaryKey(),
+    organizationId: uuid("organization_id").notNull(),
+    kind: text("kind", { enum: EMAIL_KINDS }).notNull(),
+    recipient: text("recipient").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    /** Set when the mail had been handed out, so it used up daily quota. */
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("deleted_emails_recipient_idx").on(table.recipient, table.createdAt),
+  ]
+);

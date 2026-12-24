@@ -198,9 +198,8 @@ create temp table handed as
 grant select on handed to public;
 select is((select count(*) from handed where kind = 'link_renewal'), 5::bigint, 'five renewals are handed out');
 select is(
-  (select count(*) from handed where kind = 'link_renewal' and ticket_number is not null and link_token is not null
-     and author_name is null and message_body is null),
-  5::bigint, 'each with a ticket number and a link and nothing a person wrote');
+  (select count(*) from handed where kind = 'link_renewal' and ticket_number is not null and link_token is not null),
+  5::bigint, 'each with a ticket number and a link');
 select is((select count(distinct link_token) from handed), 5::bigint, 'the links differ');
 
 set local role app_server;

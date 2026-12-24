@@ -18,6 +18,7 @@ describe("toCreateWorkspaceError", () => {
     ["23505", "organizations_slug_unique", "already taken"],
     ["23505", "memberships_pkey", "already belong"],
     ["42501", undefined, "verified email"],
+    ["54000", "workspaces_creation_limit", "try again tomorrow"],
     ["23514", "organizations_name_plain", "Check the company name"],
     ["23514", "organizations_slug_format", "Check the company name"],
   ])("explains %s %s", (code, constraint, text) => {

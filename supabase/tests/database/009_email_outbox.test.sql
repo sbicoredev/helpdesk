@@ -88,6 +88,7 @@ select results_eq($$ select status, last_error from app.outbound_emails where re
 
 -- Order and limit --------------------------------------------------------------
 delete from app.outbound_emails;
+delete from app.deleted_emails; -- deleted mail still counts, so start clean
 insert into app.outbound_emails (organization_id, kind, recipient, next_attempt_at) values
   ((select id from app.organizations where slug = 'acme'), 'invitation', 'late@example.test', now() - interval '1 minute'),
   ((select id from app.organizations where slug = 'acme'), 'invitation', 'early@example.test', now() - interval '1 hour'),
@@ -101,6 +102,7 @@ select is((select count(*) from private.claim_due_emails(-5)), 0::bigint, 'a neg
 
 -- Caps ---------------------------------------------------------------------
 delete from app.outbound_emails;
+delete from app.deleted_emails; -- deleted mail still counts, so start clean
 select pg_temp.queue('acme', 60, 'a');
 select pg_temp.queue('beta', 10, 'b');
 select is((select count(*) from private.claim_due_emails(100)), 60::bigint,
@@ -115,6 +117,7 @@ select is((select count(*) from private.claim_due_emails(100)), 10::bigint,
   'mail delivered more than 24 hours ago stops counting: the 10 that were waiting go out');
 
 delete from app.outbound_emails;
+delete from app.deleted_emails; -- deleted mail still counts, so start clean
 select pg_temp.queue('acme', 50, 'a');
 select pg_temp.queue('beta', 50, 'b');
 select pg_temp.queue('gamma', 50, 'g');
@@ -131,6 +134,7 @@ select is((select count(*) from private.claim_due_emails(500)), 50::bigint, 'roo
 
 -- A mail that is waiting on its backoff is not the same as one nobody took ---
 delete from app.outbound_emails;
+delete from app.deleted_emails; -- deleted mail still counts, so start clean
 select pg_temp.queue('acme', 50, 'a');
 select private.claim_due_emails(50);
 select pg_temp.queue('acme', 1, 'extra');
@@ -139,6 +143,7 @@ select is((select count(*) from private.claim_due_emails(5)), 0::bigint,
 
 -- Who may do this ------------------------------------------------------------
 delete from app.outbound_emails;
+delete from app.deleted_emails; -- deleted mail still counts, so start clean
 select pg_temp.queue('acme', 1, 'role');
 
 -- pgTAP's own functions live in `extensions`, which app_server cannot use.

@@ -81,6 +81,11 @@ A script floods the public form, or uses it to send mail to a stranger.
 - A hidden trap field, rate limits per IP, and in the database at most 3
   confirmation mails per address an hour and 3 new links per ticket an hour.
 - The app's mail is capped at 50 per company and 200 in all over 24 hours.
+  Deleting a company does not reset either, and one account can create at most 3
+  companies a day.
+- A reply mail carries only a link, so a stranger cannot choose what the app
+  mails to an address. The company name, up to 60 characters without links, is
+  still chosen by whoever creates the company.
 - **Residual:** there is no CAPTCHA and addresses are not verified. Anyone can
   sign up and create companies, so a determined attacker can use up the daily
   total and delay every company's mail. Sign-up and code mail is sent by

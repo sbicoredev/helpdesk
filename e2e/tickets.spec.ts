@@ -615,7 +615,8 @@ test("an agent replies, picks the status, and the customer sees the reply but no
     customerEmail,
     "replied to your request"
   );
-  expect(replyMail.Text).toContain(reply);
+  // The mail says there is a reply; the text stays on the ticket page.
+  expect(replyMail.Text).not.toContain(reply);
   expect(replyMail.Text).not.toContain("Private: check the warranty");
   const replyLink = replyMail.Text.match(/https?:\/\/\S+\/ticket\/\S+/u)?.[0];
   expect(replyLink).toBeTruthy();

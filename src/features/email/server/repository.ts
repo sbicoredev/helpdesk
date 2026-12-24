@@ -23,7 +23,7 @@ type ClaimedBase = {
 /**
  * A mail about a ticket arrives with the one thing it needs that only the
  * database knows: the link token, made when the mail was handed out. A reply
- * also carries who wrote it and what they wrote.
+ * mail does not carry the reply itself (see templates.ts).
  */
 type ClaimedTicketMail = ClaimedBase & {
   ticketNumber: number;
@@ -34,11 +34,7 @@ export type ClaimedEmail =
   | (ClaimedBase & { kind: "invitation" })
   | (ClaimedTicketMail & { kind: "ticket_confirmation" })
   | (ClaimedTicketMail & { kind: "link_renewal" })
-  | (ClaimedTicketMail & {
-      kind: "ticket_reply";
-      authorName: string;
-      body: string;
-    });
+  | (ClaimedTicketMail & { kind: "ticket_reply" });
 
 const claimedRowSchema = z.object({
   id: z.uuid(),
@@ -48,8 +44,6 @@ const claimedRowSchema = z.object({
   organization_name: z.string(),
   ticket_number: z.number().int().nullable(),
   link_token: z.string().nullable(),
-  author_name: z.string().nullable(),
-  message_body: z.string().nullable(),
 });
 
 export async function claimDueEmails(limit: number): Promise<ClaimedEmail[]> {
@@ -75,21 +69,7 @@ export async function claimDueEmails(limit: number): Promise<ClaimedEmail[]> {
       ticketNumber: parsed.ticket_number,
       linkToken: parsed.link_token,
     };
-    if (
-      parsed.kind === "ticket_confirmation" ||
-      parsed.kind === "link_renewal"
-    ) {
-      return { ...ticketMail, kind: parsed.kind };
-    }
-    if (parsed.author_name === null || parsed.message_body === null) {
-      throw new Error("A reply mail was handed out without its reply.");
-    }
-    return {
-      ...ticketMail,
-      kind: parsed.kind,
-      authorName: parsed.author_name,
-      body: parsed.message_body,
-    };
+    return { ...ticketMail, kind: parsed.kind };
   });
 }
 

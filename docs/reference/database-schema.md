@@ -117,6 +117,7 @@ token exists. Written only by `private.invite_member`, `revoke_invitation` and
 | `organization_id` | uuid        | not null, FK to `app.organizations.id`, cascade; indexed                               |
 | `email`           | text        | lower case, trimmed, 3 to 254 characters (`invitations_email_format`)                  |
 | `role`            | text        | `admin` or `agent` (`invitations_role_check`)                                          |
+| `invited_by`      | uuid        | who sent it; their open invitations are revoked when they are removed or demoted       |
 | `expires_at`      | timestamptz | not null, default now + 7 days                                                         |
 | `accepted_at`     | timestamptz | set when the invitee joined                                                            |
 | `revoked_at`      | timestamptz | set when taken back, or when the same address was invited again after this one ran out |
@@ -133,24 +134,37 @@ it, so a change and its mail are never separated. No grants and no policies: the
 server reaches it only through `private.claim_due_emails`, `mark_email_sent` and
 `mark_email_failed`, which only `app_server` may run.
 
-| Column            | Type        | Notes                                                                                                                        |
-| ----------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `id`              | uuid, PK    | default `gen_random_uuid()`                                                                                                  |
-| `organization_id` | uuid        | not null, FK to `app.organizations.id`, cascade; indexed                                                                     |
-| `kind`            | text        | `invitation`, `ticket_confirmation`, `ticket_reply` or `link_renewal` (`outbound_emails_kind_check`)                         |
-| `invitation_id`   | uuid        | FK to `app.invitations.id`, cascade; what an `invitation` mail is about                                                      |
-| `ticket_id`       | uuid        | FK to `app.tickets.id`, cascade; required for every kind but `invitation` (`outbound_emails_ticket_check`)                   |
-| `message_id`      | uuid        | FK to `app.messages.id`, cascade; the reply a `ticket_reply` mail carries, required for it (`outbound_emails_message_check`) |
-| `recipient`       | text        | 3 to 254 characters; indexed with `created_at` for the per-address limit                                                     |
-| `status`          | text        | `pending` (default), `sent` or `failed`                                                                                      |
-| `attempts`        | integer     | not null, default 0; one more each time the mail is handed out                                                               |
-| `next_attempt_at` | timestamptz | not null, default now; the lease and the backoff in one: not due again before this time                                      |
-| `sent_at`         | timestamptz | set when the provider accepted the mail                                                                                      |
-| `last_error`      | text        | at most 200 characters: the provider's status and error code, never an address                                               |
-| `created_at`      | timestamptz | not null, default now                                                                                                        |
+| Column            | Type        | Notes                                                                                                                          |
+| ----------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `id`              | uuid, PK    | default `gen_random_uuid()`                                                                                                    |
+| `organization_id` | uuid        | not null, FK to `app.organizations.id`, cascade; indexed                                                                       |
+| `kind`            | text        | `invitation`, `ticket_confirmation`, `ticket_reply` or `link_renewal` (`outbound_emails_kind_check`)                           |
+| `invitation_id`   | uuid        | FK to `app.invitations.id`, cascade; what an `invitation` mail is about                                                        |
+| `ticket_id`       | uuid        | FK to `app.tickets.id`, cascade; required for every kind but `invitation` (`outbound_emails_ticket_check`)                     |
+| `message_id`      | uuid        | FK to `app.messages.id`, cascade; the reply a `ticket_reply` mail announces, required for it (`outbound_emails_message_check`) |
+| `recipient`       | text        | 3 to 254 characters; indexed with `created_at` for the per-address limit                                                       |
+| `status`          | text        | `pending` (default), `sent` or `failed`                                                                                        |
+| `attempts`        | integer     | not null, default 0; one more each time the mail is handed out                                                                 |
+| `next_attempt_at` | timestamptz | not null, default now; the lease and the backoff in one: not due again before this time                                        |
+| `sent_at`         | timestamptz | set when the provider accepted the mail                                                                                        |
+| `last_error`      | text        | at most 200 characters: the provider's status and error code, never an address                                                 |
+| `created_at`      | timestamptz | not null, default now                                                                                                          |
 
 Partial indexes on `next_attempt_at` for pending mail and on `sent_at` for sent mail.
 How delivery works: [Email](../guides/email.md#mail-the-app-sends).
+
+## `app.deleted_emails`
+
+What the mail limits still need about mail deleted with its company, written by a
+trigger on `outbound_emails` and removed after 24 hours. No grants and no
+policies. Columns: `id` (the mail's), `organization_id`, `kind`, `recipient`,
+`created_at` and `sent_at` (set if the mail had been handed out).
+
+## `app.workspace_creations`
+
+Who created a company in the last 24 hours, for the limit of 3 a day in
+`private.create_workspace`. No grants and no policies. Columns: `id`, `user_id`
+and `created_at`.
 
 ## `app.tickets`
 

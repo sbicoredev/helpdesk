@@ -100,6 +100,12 @@ export const invitations = app.table(
     /** Lower case, so it can be compared with the address of an account. */
     email: text("email").notNull(),
     role: text("role", { enum: INVITABLE_ROLES }).notNull(),
+    /**
+     * Who sent it, so it can be taken back when they lose the right to invite.
+     * No foreign key: deleting that account must not clear this before the
+     * membership trigger has read it.
+     */
+    invitedBy: uuid("invited_by"),
     expiresAt: timestamp("expires_at", { withTimezone: true })
       .default(sql`now() + interval '7 days'`)
       .notNull(),
@@ -126,5 +132,23 @@ export const invitations = app.table(
       "invitations_closed_once",
       sql`not (${table.acceptedAt} is not null and ${table.revokedAt} is not null)`
     ),
+  ]
+);
+
+/**
+ * Who created a company in the last 24 hours, for the limit in
+ * `private.create_workspace`. No foreign keys: it must outlive the company.
+ */
+export const workspaceCreations = app.table(
+  "workspace_creations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("workspace_creations_user_id_idx").on(table.userId, table.createdAt),
   ]
 );

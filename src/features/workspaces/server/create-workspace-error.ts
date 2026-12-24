@@ -16,6 +16,11 @@ export function toCreateWorkspaceError(error: unknown): ActionError | null {
   if (pg.code === "23505" && pg.constraint === "memberships_pkey") {
     return new ActionError("You already belong to a workspace.");
   }
+  if (pg.code === "54000" && pg.constraint === "workspaces_creation_limit") {
+    return new ActionError(
+      "You have created several workspaces today. Please try again tomorrow."
+    );
+  }
   if (pg.code === "42501") {
     return new ActionError(
       "Sign in with a verified email address to create a workspace."

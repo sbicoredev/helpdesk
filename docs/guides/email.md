@@ -108,9 +108,8 @@ without its change. Sending happens afterwards, in `src/features/email`:
 2. `renderEmail` turns each row into a message. The text is fixed; the values in
    it are the company name, which the database refuses to store with a link in
    it, a ticket number, a link token the database made, and addresses the app
-   owns. A reply also carries the name and text a signed-in member of the company
-   wrote. Nothing a customer typed is in it, so the ticket form cannot be used to
-   put words in front of a stranger.
+   owns. A reply mail does not quote the reply or name its author, so neither
+   the ticket form nor a reply can be used to mail a stranger chosen text.
 3. `sendEmail` posts it: to Brevo's `POST /v3/smtp/email` (`api-key` header, plain
    `textContent`) when `BREVO_API_KEY` is set, otherwise to the local Mailpit's
    `POST /api/v1/send`. A request has 10 seconds.
@@ -128,8 +127,8 @@ ticket is submitted, whichever company it is for.
 
 **A reply** is queued by a trigger on `messages`, so any public reply written by
 staff has its mail and a private note never does. The mail goes to the address the
-ticket has, carries the reply and a link made when the mail is handed out, like
-the confirmation's. Both mails say the link lets the customer read and reply. A reply is not throttled per address the way the form is:
+ticket has and carries only a link made when the mail is handed out, like the
+confirmation's; the reply is read on the ticket page. Both mails say the link lets the customer read and reply. A reply is not throttled per address the way the form is:
 whoever writes it is signed in, and the per-company and daily caps still apply.
 An agent who replies on a ticket whose customer mistyped the address writes to
 whoever owns that address; nothing here can tell, because customers never verify

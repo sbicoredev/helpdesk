@@ -23,7 +23,7 @@ fails with "permission denied" instead of returning rows.
 - `app`: the tables (`profiles`, `session_devices`, `notifications`,
   `organizations`, `memberships`, `invitations`, `outbound_emails`, `tickets`,
   `messages`, `ticket_links`, `response_targets`, `ticket_viewers`,
-  `attachments`). See
+  `attachments`, `deleted_emails`, `workspace_creations`). See
   [Database schema](../reference/database-schema.md).
 - `private`: `SECURITY DEFINER` functions. `EXECUTE` is revoked from `PUBLIC` and
   granted per role; every function pins `search_path = ''`.
@@ -52,8 +52,9 @@ themselves, and the sign-up trigger ignores anything in the metadata.
 
 ## Row Level Security
 
-Every table has RLS enabled. `session_devices` and `outbound_emails` have no
-policy and no grant: only `private` functions touch them. Every other policy begins with
+Every table has RLS enabled. `session_devices`, `outbound_emails`,
+`deleted_emails` and `workspace_creations` have no policy and no grant: only
+`private` functions touch them. Every other policy begins with
 `private.current_session_is_active()` and then restricts rows to
 `auth.uid()` (and, for profiles, the members of the caller's own company), or,
 for companies, to the caller's own company. `session_devices` has no policy, so only the `private`
@@ -71,7 +72,9 @@ into a response header. `app_server` reads the list for the proxy through
 
 - `private.create_workspace(name, slug)` needs an active session and a verified
   email, and refuses a user who is already in a company. It creates the company
-  and the owner's membership together.
+  and the owner's membership together. One account can create at most 3
+  companies in 24 hours (`workspace_creations`, which outlives the company),
+  because each company has its own mail allowance.
 - `private.delete_workspace()` is for the owner only. Everything the company
   holds goes with it, and it returns where the company's files are stored (see
   [Removing files](#removing-files)).
@@ -101,7 +104,12 @@ address, and only while that address is verified.
   most 20 open invitations per company, and at most 3 invitation mails to one
   address in 24 hours, counted over all companies. They are checked after the
   insert, which the exception then undoes, so a repeat invitation is reported as
-  a repeat and a refused one leaves nothing behind.
+  a repeat and a refused one leaves nothing behind. The company and then the
+  address are locked before counting, so invitations sent at the same moment
+  cannot all pass.
+- An invitation records who sent it (`invited_by`). When that member is removed
+  or demoted to agent, a trigger revokes what they sent and nobody has accepted.
+  Without it, an admin could invite a second address of their own and come back.
 - `private.revoke_invitation(id)`: whoever could have sent it, so the owner for
   any, an admin for agent invitations.
 - `private.pending_invitations()` and `private.accept_invitation(id)`: for the
@@ -220,9 +228,12 @@ is staff and the message is not a private note, and queues a `ticket_reply` mail
 `post_message`, so a reply written by any route has its mail, a reply that is
 rolled back has none, and a private note or the customer's own message can never
 queue one. The recipient is the ticket's `requester_email` when the reply is
-written; nothing in the call can name another address. `claim_due_emails` returns
-the author's name and the text with the mail and issues the link, so the text
-lives in the database until the moment it is sent.
+written; nothing in the call can name another address.
+
+The mail says that there is a reply and carries a link, never the reply or its
+author's name. Anyone can sign up, create a company, file a ticket with someone
+else's address and reply to it, so quoting the reply would let anyone send any
+text from the app's sender.
 
 ### Working a ticket
 
@@ -570,7 +581,7 @@ the rows. The server removes the objects after the deletion has committed, up to
 | `record_session_device(text, text)`                       | authenticated          | Upsert device info; purges the caller's expired sessions                                                 |
 | `expire_current_session()`                                | authenticated          | Deletes the caller's own session if it is past the lifetime                                              |
 | `create_notification(...)`                                | `app_server` only      | Server-side notification creation                                                                        |
-| `claim_due_emails(integer)`                               | `app_server` only      | Hands out mail that is due, with its link and reply, under the caps                                      |
+| `claim_due_emails(integer)`                               | `app_server` only      | Hands out mail that is due, with its link, under the caps                                                |
 | `mark_email_sent(uuid)`, `mark_email_failed(uuid, text)`  | `app_server` only      | Settle a mail that was handed out                                                                        |
 | `get_public_workspace(text)`                              | `app_server` only      | The name of the company behind a public page address                                                     |
 | `get_frame_origins(text)`                                 | `app_server` only      | The sites that may frame the form of a public page address, or null                                      |
@@ -620,7 +631,10 @@ the next time mail is handed out.
 
 Two caps leave room in the provider's daily quota for sign-in mail: 50 per
 company and 200 in total per rolling 24 hours. A mail counts from the moment it
-is handed out (delivered, being sent, or waiting for its retry). Calls take an
+is handed out (delivered, being sent, or waiting for its retry), and still
+counts after its company is deleted: a trigger copies what the limits need into
+`deleted_emails` for 24 hours, and every limit reads the view
+`private.mail_history`, which is both tables. Calls take an
 advisory lock, so two overlapping runs cannot both read the same unused quota.
 
 Delivery is **at least once**. If the server dies after the provider accepted a
