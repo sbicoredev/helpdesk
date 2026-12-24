@@ -346,3 +346,20 @@ jobs:
       # Production dependencies only; fails on high/critical advisories.
       - name: Audit
         run: pnpm audit --prod --audit-level high
+
+  # Starts deploy.yaml for `main` once the checks pass. A separate workflow, so
+  # that CI's cancellation of superseded runs can never stop a migration, and a
+  # release waiting for approval does not hold up CI. Docker is not a gate.
+  request-deploy:
+    name: Request production deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [ quality, build, database-and-e2e, audit ]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    permissions:
+      actions: write
+    steps:
+      - name: Start the Deploy workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yaml --repo "$GITHUB_REPOSITORY" --ref main -f sha="$GITHUB_SHA"

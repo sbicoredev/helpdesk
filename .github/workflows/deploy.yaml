@@ -1,0 +1,133 @@
+# Production release: database migrations, then the app on Vercel.
+#
+# CI starts this once its checks pass on `main` (job `request-deploy` in
+# ci.yaml). Vercel is not connected to the Git repository: the CLI uploads the
+# source and Vercel builds it, so Secret variables are available to the build.
+# Setup: docs/operations/vercel-deploy.md
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit to release: the current head of main"
+        required: true
+        type: string
+
+# One release at a time, and never cancel one that may be migrating.
+concurrency:
+  group: production-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "26.15.0"
+  VERCEL_CLI_VERSION: "69.10.0"
+
+jobs:
+  guard:
+    name: Check the release can be approved
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Only the head of main
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ] || [ "$SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::Only the current head of main can be released."
+            exit 1
+          fi
+
+      # Without a reviewer rule the release job would run straight away.
+      - name: The production environment requires approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rules="$(gh api "repos/$GITHUB_REPOSITORY/environments/production" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length' || true)"
+          if [ "$rules" != "1" ]; then
+            echo "::error::Add 'Required reviewers' to the 'production' environment first."
+            exit 1
+          fi
+
+  release:
+    name: Migrate and deploy
+    needs: [ guard ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.NEXT_PUBLIC_APP_URL }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # An approval can come days later. Never release an outdated commit.
+      - name: main has not moved while waiting
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::main is now at $head. Approve the release of that commit instead."
+            exit 1
+          fi
+          if [ -z "$APP_URL" ]; then
+            echo "::error::Set the repository variable NEXT_PUBLIC_APP_URL."
+            exit 1
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@8912a9102ac27614460f54aedde9e1e7f9aec20d # v6.0.5
+
+      - name: Use Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # The Supabase CLI version is the one pinned in package.json. No install
+      # scripts: this job holds production credentials.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Install the Vercel CLI
+        run: npm install --global "vercel@$VERCEL_CLI_VERSION"
+
+      - name: Link the Supabase project
+        run: pnpm exec supabase link --project-ref "$SUPABASE_PROJECT_ID"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+
+      # Migrations go first, so they must keep the running version working.
+      # --skip-vault leaves the Vault secrets you created by hand alone.
+      - name: Apply database migrations
+        run: |
+          pnpm exec supabase db push --remote --skip-vault --dry-run
+          pnpm exec supabase db push --remote --skip-vault --yes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+
+      - name: Deploy to Vercel
+        run: vercel deploy --prod --yes
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+      # /api/health answers 200 only when the database is reachable.
+      - name: Health check
+        env:
+          APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL }}
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 10 --retry-all-errors "${APP_URL%/}/api/health"

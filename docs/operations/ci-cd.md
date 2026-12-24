@@ -1,12 +1,7 @@
 # CI/CD
 
-The pipeline is `.github/workflows/ci.yaml` (GitHub Actions).
-
-> **The `database-and-e2e` job is UNVERIFIED.** It was written without a Docker
-> daemon that could pull images, and it has never run on GitHub. Expect the first
-> run to need fixes. The other jobs run commands that were also run locally (see
-> [Local equivalents](#local-equivalents)), but the workflow itself has only been
-> parsed, not executed.
+The pipeline is `.github/workflows/ci.yaml` (GitHub Actions). Production releases
+to Vercel are in `deploy.yaml`: see [Vercel deploys](vercel-deploy.md).
 
 ## Triggers
 

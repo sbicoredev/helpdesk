@@ -192,8 +192,8 @@ company), see [Database security](../architecture/database-security.md#mail).
 
 ### Vercel
 
-1. Create the project (Hobby) from the repository with the Vercel CLI, or
-   connect a Git remote and turn on deployment from `main`.
+1. Create the project (Hobby) with the Vercel CLI, without connecting the Git
+   repository. GitHub Actions deploys it: see [Vercel deploys](vercel-deploy.md).
 2. Set these environment variables for Production:
 
    | Variable                                                          | Value                                                                              |
