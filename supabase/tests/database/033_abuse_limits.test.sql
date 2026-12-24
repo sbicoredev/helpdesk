@@ -34,8 +34,9 @@ grant execute on function tap.as_user(uuid), tap.violates(text) to public;
 insert into auth.users (id, email, email_confirmed_at)
 select (x || '0000000-0000-0000-0000-00000000000' || x)::uuid, x || '@example.test', now()
 from unnest(array['a', 'b', 'c', 'd', 'f']) x;
-insert into auth.sessions (id, user_id)
-select ('1' || substr(id::text, 2))::uuid, id from auth.users where email like '_@example.test';
+-- Supabase gives created_at no default, and a session without it is not active.
+insert into auth.sessions (id, user_id, created_at)
+select ('1' || substr(id::text, 2))::uuid, id, now() from auth.users where email like '_@example.test';
 
 -- Companies per account ---------------------------------------------------------
 select tap.as_user('a0000000-0000-0000-0000-00000000000a');
