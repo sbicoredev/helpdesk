@@ -20,12 +20,9 @@ export const SettingsNav = ({ className, items, ...props }: Props) => {
   const pathname = usePathname();
 
   return (
-    <ScrollArea className="w-full min-w-40 bg-background">
+    <ScrollArea className="w-full min-w-40">
       <nav
-        className={cn(
-          "flex space-x-2 rounded-md p-2 lg:flex-col lg:space-y-1 lg:space-x-0",
-          className
-        )}
+        className={cn("flex gap-1 pb-2 lg:flex-col lg:pb-0", className)}
         {...props}
       >
         {items.map((item) => (
@@ -33,8 +30,8 @@ export const SettingsNav = ({ className, items, ...props }: Props) => {
             className={cn(
               buttonVariants({ variant: "ghost" }),
               pathname === item.href
-                ? "bg-muted hover:bg-accent"
-                : "hover:bg-accent",
+                ? "bg-accent text-accent-foreground hover:bg-accent"
+                : "text-muted-foreground",
               "justify-start"
             )}
             href={item.href}

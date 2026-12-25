@@ -1,5 +1,6 @@
 "use client";
 
+import { useTheme } from "@wrksz/themes/client";
 import { ArrowRightIcon, MoonIcon, SearchIcon, SunIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -16,14 +17,11 @@ import {
 } from "~/components/ui/command";
 import { SidebarMenuButton } from "~/components/ui/sidebar";
 import { dashboardNav } from "~/configs/dashboard-config";
-import { useThemeCustomizer } from "~/contexts/theme-context";
 
 export const CommandMenu = () => {
-  const { store } = useThemeCustomizer();
+  const { setTheme } = useTheme();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-
-  const setTheme = store.getState().setThemeMode;
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -58,11 +56,15 @@ export const CommandMenu = () => {
 
   return (
     <>
-      <SidebarMenuButton onClick={() => setOpen(true)} tooltip="Search">
-        <SearchIcon className="size-4" />
+      <SidebarMenuButton
+        className="border border-sidebar-border bg-background text-muted-foreground shadow-xs"
+        onClick={() => setOpen(true)}
+        tooltip="Search"
+      >
+        <SearchIcon />
         <span>Search</span>
-        <kbd className="pointer-events-none ms-auto inline-flex h-5 items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100 select-none">
-          <span className="text-sm">⌘</span>k
+        <kbd className="pointer-events-none ms-auto inline-flex h-5 items-center rounded border bg-muted px-1.5 font-mono text-[10px] text-muted-foreground select-none group-data-[collapsible=icon]:hidden">
+          Ctrl K
         </kbd>
       </SidebarMenuButton>
       <CommandDialog onOpenChange={setOpen} open={open}>

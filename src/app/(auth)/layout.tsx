@@ -1,30 +1,23 @@
-import { ThemeProvider } from "@wrksz/themes";
+import Link from "next/link";
 
-/**
- * Fonts: `--font-geist`/`--font-montserrat` come from the global `:root`
- * block in `src/styles/fonts.css` (self-hosted via Fontsource) — no
- * next/font wrapper needed here, see that file's header comment.
- */
+import { Logo } from "~/components/logo";
+import { ThemeProvider } from "~/components/theme-provider";
+import { ThemeToggle } from "~/components/theme-toggle";
 export default function AuthLayout({ children }: React.PropsWithChildren) {
   return (
-    <html
-      lang="en"
-      style={{
-        // @ts-expect-error
-        "--font-sans": "var(--font-geist)",
-        "--font-heading": "var(--font-montserrat)",
-      }}
-      suppressHydrationWarning
-    >
+    <html lang="en" suppressHydrationWarning>
       <body>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          disableTransitionOnChange
-          enableSystem
-        >
-          <div className="flex min-h-screen flex-col">
-            <main className="grid grow">{children}</main>
+        <ThemeProvider>
+          <div className="flex min-h-screen flex-col bg-muted">
+            <header className="flex items-center justify-between p-4 sm:px-6">
+              <Link href="/">
+                <Logo />
+              </Link>
+              <ThemeToggle />
+            </header>
+            <main className="grid grow content-center justify-items-center pb-16">
+              {children}
+            </main>
           </div>
         </ThemeProvider>
       </body>

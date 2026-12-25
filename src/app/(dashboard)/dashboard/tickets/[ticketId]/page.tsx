@@ -6,8 +6,10 @@ import { notFound } from "next/navigation";
 import { Container } from "~/components/container";
 import { buttonVariants } from "~/components/ui/button";
 import { TicketPresence } from "~/features/presence";
+import { Initials } from "~/features/tickets/components/initials";
 import { MessageComposer } from "~/features/tickets/components/message-composer";
 import { RevokeTicketLinksButton } from "~/features/tickets/components/revoke-ticket-links-button";
+import { TargetStatus } from "~/features/tickets/components/target-status";
 import { TicketConversation } from "~/features/tickets/components/ticket-conversation";
 import { TicketProperties } from "~/features/tickets/components/ticket-properties";
 import { ticketIdSchema } from "~/features/tickets/schemas";
@@ -36,8 +38,10 @@ export default async function TicketPage({ params }: Props) {
     notFound();
   }
 
+  const { ticket, assignees, messages } = conversation;
+
   return (
-    <Container className="space-y-4" variant="narrow">
+    <Container className="space-y-4" variant="constrained">
       <Link
         className={buttonVariants({ size: "sm", variant: "ghost" })}
         href="/dashboard/tickets"
@@ -46,28 +50,55 @@ export default async function TicketPage({ params }: Props) {
         All tickets
       </Link>
       <TicketPresence
-        ticketId={conversation.ticket.id}
-        updatedAt={conversation.ticket.updatedAt.toISOString()}
+        ticketId={ticket.id}
+        updatedAt={ticket.updatedAt.toISOString()}
       >
-        <TicketConversation
-          controls={
-            <TicketProperties
-              assigneeId={conversation.ticket.assigneeId}
-              assignees={conversation.assignees}
-              currentUserId={user.id}
-              priority={conversation.ticket.priority}
-              status={conversation.ticket.status}
-              ticketId={conversation.ticket.id}
+        <div className="grid items-start gap-4 @4xl/main:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="min-w-0 space-y-4">
+            <div className="rounded-xl border bg-card p-4 lg:p-6">
+              <TicketConversation messages={messages} ticket={ticket} />
+            </div>
+            <MessageComposer
+              requesterName={ticket.requesterName}
+              ticketId={ticket.id}
             />
-          }
-          messages={conversation.messages}
-          ticket={conversation.ticket}
-        />
-        <MessageComposer
-          requesterName={conversation.ticket.requesterName}
-          ticketId={conversation.ticket.id}
-        />
-        <RevokeTicketLinksButton ticketId={conversation.ticket.id} />
+          </div>
+          <aside
+            aria-label="Ticket details"
+            className="divide-y rounded-xl border bg-card text-sm *:p-4 @4xl/main:sticky @4xl/main:top-4"
+          >
+            <TicketProperties
+              assigneeId={ticket.assigneeId}
+              assignees={assignees}
+              currentUserId={user.id}
+              priority={ticket.priority}
+              status={ticket.status}
+              ticketId={ticket.id}
+            />
+            <div className="space-y-2">
+              <h2 className="text-sm lg:text-sm">Response targets</h2>
+              <TargetStatus label="First reply" state={ticket.firstReply} />
+              <TargetStatus label="Resolution" state={ticket.resolution} />
+            </div>
+            <div className="space-y-2">
+              <h2 className="text-sm lg:text-sm">Customer</h2>
+              <div className="flex items-center gap-3">
+                <Initials name={ticket.requesterName} />
+                <div className="min-w-0">
+                  <p className="font-medium break-words">
+                    {ticket.requesterName}
+                  </p>
+                  <p className="text-xs break-all text-muted-foreground">
+                    {ticket.requesterEmail}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div>
+              <RevokeTicketLinksButton ticketId={ticket.id} />
+            </div>
+          </aside>
+        </div>
       </TicketPresence>
     </Container>
   );

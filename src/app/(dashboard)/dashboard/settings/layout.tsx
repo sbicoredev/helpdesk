@@ -2,6 +2,7 @@ import { BuildingIcon, LockIcon, WrenchIcon } from "lucide-react";
 import type { Metadata } from "next";
 
 import { Container } from "~/components/container";
+import { PageHeader } from "~/components/page-header";
 import { SettingsNav } from "~/features/settings";
 
 const settingsNavItem = [
@@ -33,13 +34,13 @@ type Props = {
 export default async function SettingsLayout({ children }: Props) {
   return (
     <Container className="flex max-w-6xl grow flex-col overflow-hidden">
-      <div className="mb-4 space-y-1">
-        <h2 className="text-2xl font-bold tracking-tight">Settings</h2>
-        <p className="text-muted-foreground">
-          Manage your account, security and workspace.
-        </p>
+      <div className="mb-4">
+        <PageHeader
+          description="Manage your account, security and workspace."
+          title="Settings"
+        />
       </div>
-      <div className="flex flex-col space-y-8 lg:flex-row lg:space-y-0 lg:space-x-8">
+      <div className="flex flex-col gap-4 lg:flex-row lg:gap-8">
         <aside className="lg:w-1/5">
           <SettingsNav items={settingsNavItem} />
         </aside>

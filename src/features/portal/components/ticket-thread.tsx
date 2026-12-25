@@ -1,4 +1,3 @@
-import { Badge } from "~/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -7,7 +6,8 @@ import {
   CardTitle,
 } from "~/components/ui/card";
 import { AttachmentList } from "~/features/attachments/components/attachment-list";
-import { TICKET_STATUS_LABELS } from "~/features/tickets/types";
+import { StatusBadge } from "~/features/tickets/components/status-badge";
+import { cn } from "~/lib/utils";
 
 import type { TicketThread as Thread } from "../server/repository";
 
@@ -29,11 +29,11 @@ export const TicketThread = ({
     <CardHeader>
       <div className="flex items-start justify-between gap-3">
         <CardTitle className="min-w-0">
-          <h1 className="text-2xl font-medium wrap-break-word whitespace-normal lg:text-2xl">
+          <h1 className="text-xl wrap-break-word lg:text-xl">
             #{thread.number} {thread.subject}
           </h1>
         </CardTitle>
-        <Badge variant="secondary">{TICKET_STATUS_LABELS[thread.status]}</Badge>
+        <StatusBadge status={thread.status} />
       </div>
       <CardDescription>
         Your request to {thread.company}, sent{" "}
@@ -42,10 +42,16 @@ export const TicketThread = ({
       </CardDescription>
     </CardHeader>
     <CardContent>
+      {/* The reader's own messages sit on the right, the company's on the left. */}
       <ol className="flex flex-col gap-4">
         {thread.messages.map((message) => (
           <li
-            className="flex flex-col gap-1 rounded-lg border p-3"
+            className={cn(
+              "flex max-w-[92%] flex-col gap-1.5 rounded-xl border px-4 py-3",
+              message.authorType === "agent"
+                ? "self-start rounded-tl-sm bg-muted"
+                : "self-end rounded-tr-sm border-primary/20 bg-accent"
+            )}
             key={`${message.createdAt.toISOString()}-${message.authorName}`}
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">

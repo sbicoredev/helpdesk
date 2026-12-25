@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default async function SecuritySettingsPage() {
   await requireSession();
   return (
-    <div className="faded-bottom h-full w-full overflow-y-auto scroll-smooth pe-4 pb-12">
+    <div className="faded-bottom h-full w-full overflow-y-auto scroll-smooth pe-4 pb-12 pt-px">
       <div className="-mx-1 px-1.5 lg:max-w-xl">
         <SecuritySettings />
       </div>

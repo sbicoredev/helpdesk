@@ -21,7 +21,7 @@ export default async function WorkspaceSettingsPage() {
       ])
     : [[], []];
   return (
-    <div className="faded-bottom h-full w-full overflow-y-auto scroll-smooth pe-4 pb-12">
+    <div className="faded-bottom h-full w-full overflow-y-auto scroll-smooth pe-4 pb-12 pt-px">
       <div className="-mx-1 space-y-4 px-1.5 lg:max-w-xl">
         <WorkspaceSettings membership={membership} />
         {canEdit ? (

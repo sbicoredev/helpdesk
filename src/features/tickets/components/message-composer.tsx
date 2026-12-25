@@ -102,165 +102,185 @@ export const MessageComposer = ({
   });
 
   return (
-    <Card>
-      <CardContent>
-        <form
-          method="post"
-          onSubmit={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            form.handleSubmit();
-          }}
+    <form.Subscribe selector={(state) => state.values.mode === "note"}>
+      {(isNoteCard) => (
+        <Card
+          className={cn(
+            isNoteCard && "bg-note ring-note-border transition-colors"
+          )}
         >
-          <FieldGroup>
-            <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-              {(errors) =>
-                typeof errors === "string" ? (
-                  <Alert className="border border-red-500/20 bg-red-500/10">
-                    <AlertTriangleIcon />
-                    <AlertTitle>Request Error</AlertTitle>
-                    <AlertDescription>{errors}</AlertDescription>
-                  </Alert>
-                ) : null
-              }
-            </form.Subscribe>
-
-            <form.Field name="mode">
-              {(field) => (
-                <ToggleGroup
-                  aria-label="What to write"
-                  onValueChange={(value) => {
-                    const [next] = value;
-                    if (isMode(next)) {
-                      field.handleChange(next);
-                    }
-                  }}
-                  value={[field.state.value]}
-                  variant="outline"
-                >
-                  <ToggleGroupItem value="reply">
-                    Reply to customer
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="note">
-                    <LockIcon aria-hidden="true" data-icon="inline-start" />
-                    Private note
-                  </ToggleGroupItem>
-                </ToggleGroup>
-              )}
-            </form.Field>
-
-            <form.Subscribe selector={(state) => state.values.mode}>
-              {(mode) => {
-                const isNote = mode === "note";
-                return (
-                  <>
-                    <form.Field name="body">
-                      {(field) => {
-                        const isInvalid =
-                          field.state.meta.isTouched &&
-                          !field.state.meta.isValid;
-                        return (
-                          <Field data-invalid={isInvalid}>
-                            <FieldLabel htmlFor={field.name}>
-                              {isNote
-                                ? "Private note"
-                                : `Reply to ${requesterName}`}
-                            </FieldLabel>
-                            <Textarea
-                              aria-invalid={isInvalid}
-                              className={cn(
-                                isNote &&
-                                  "border-dashed border-amber-500/70 bg-amber-500/10 dark:bg-amber-500/10"
-                              )}
-                              id={field.name}
-                              maxLength={MESSAGE_MAX_LENGTH}
-                              name={field.name}
-                              onBlur={field.handleBlur}
-                              onChange={(e) =>
-                                field.handleChange(e.target.value)
-                              }
-                              required
-                              rows={5}
-                              value={field.state.value}
-                            />
-                            <FieldError errors={field.state.meta.errors} />
-                            <FieldDescription>
-                              {isNote
-                                ? "Only your team can see this. The customer cannot."
-                                : "The customer sees this on their ticket page."}
-                            </FieldDescription>
-                          </Field>
-                        );
-                      }}
-                    </form.Field>
-
-                    <AttachmentPicker uploads={uploads} />
-
-                    {isNote ? null : (
-                      <form.Field name="status">
-                        {(field) => (
-                          <Field>
-                            <FieldLabel htmlFor={field.name}>
-                              After sending, set the ticket to
-                            </FieldLabel>
-                            <Select
-                              items={TICKET_STATUSES.map((status) => ({
-                                label: TICKET_STATUS_LABELS[status],
-                                value: status,
-                              }))}
-                              onValueChange={(value) => {
-                                if (isTicketStatus(value)) {
-                                  field.handleChange(value);
-                                }
-                              }}
-                              value={field.state.value}
-                            >
-                              <SelectTrigger className="w-52" id={field.name}>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {TICKET_STATUSES.map((status) => (
-                                  <SelectItem key={status} value={status}>
-                                    {TICKET_STATUS_LABELS[status]}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </Field>
-                        )}
-                      </form.Field>
-                    )}
-
-                    <form.Subscribe
-                      selector={(state) => [
-                        state.canSubmit,
-                        state.isSubmitting,
-                      ]}
-                    >
-                      {([canSubmit, isSubmitting]) => {
-                        let label = isNote ? "Add private note" : "Send reply";
-                        if (isSubmitting) {
-                          label = "Sending…";
-                        }
-                        return (
-                          <ButtonSpinner
-                            className="w-fit"
-                            disabled={!canSubmit || uploads.isUploading}
-                            spin={isSubmitting}
-                            variant={isNote ? "secondary" : "default"}
-                          >
-                            {label}
-                          </ButtonSpinner>
-                        );
-                      }}
-                    </form.Subscribe>
-                  </>
-                );
+          <CardContent>
+            <form
+              method="post"
+              onSubmit={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                form.handleSubmit();
               }}
-            </form.Subscribe>
-          </FieldGroup>
-        </form>
-      </CardContent>
-    </Card>
+            >
+              <FieldGroup>
+                <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
+                  {(errors) =>
+                    typeof errors === "string" ? (
+                      <Alert className="border border-destructive/30 bg-destructive/10">
+                        <AlertTriangleIcon />
+                        <AlertTitle>Request Error</AlertTitle>
+                        <AlertDescription>{errors}</AlertDescription>
+                      </Alert>
+                    ) : null
+                  }
+                </form.Subscribe>
+
+                <form.Field name="mode">
+                  {(field) => (
+                    <ToggleGroup
+                      aria-label="What to write"
+                      className="self-start"
+                      onValueChange={(value) => {
+                        const [next] = value;
+                        if (isMode(next)) {
+                          field.handleChange(next);
+                        }
+                      }}
+                      value={[field.state.value]}
+                      variant="outline"
+                    >
+                      <ToggleGroupItem
+                        className="aria-pressed:border-primary/50 aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+                        value="reply"
+                      >
+                        Reply to customer
+                      </ToggleGroupItem>
+                      <ToggleGroupItem
+                        className="aria-pressed:border-primary/50 aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+                        value="note"
+                      >
+                        <LockIcon aria-hidden="true" data-icon="inline-start" />
+                        Private note
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                  )}
+                </form.Field>
+
+                <form.Subscribe selector={(state) => state.values.mode}>
+                  {(mode) => {
+                    const isNote = mode === "note";
+                    return (
+                      <>
+                        <form.Field name="body">
+                          {(field) => {
+                            const isInvalid =
+                              field.state.meta.isTouched &&
+                              !field.state.meta.isValid;
+                            return (
+                              <Field data-invalid={isInvalid}>
+                                <FieldLabel htmlFor={field.name}>
+                                  {isNote
+                                    ? "Private note"
+                                    : `Reply to ${requesterName}`}
+                                </FieldLabel>
+                                <Textarea
+                                  aria-invalid={isInvalid}
+                                  className={cn(
+                                    "min-h-28",
+                                    isNote && "border-dashed border-note-border"
+                                  )}
+                                  id={field.name}
+                                  maxLength={MESSAGE_MAX_LENGTH}
+                                  name={field.name}
+                                  onBlur={field.handleBlur}
+                                  onChange={(e) =>
+                                    field.handleChange(e.target.value)
+                                  }
+                                  required
+                                  rows={5}
+                                  value={field.state.value}
+                                />
+                                <FieldError errors={field.state.meta.errors} />
+                                <FieldDescription>
+                                  {isNote
+                                    ? "Only your team can see this. The customer cannot."
+                                    : "The customer sees this on their ticket page."}
+                                </FieldDescription>
+                              </Field>
+                            );
+                          }}
+                        </form.Field>
+
+                        <AttachmentPicker uploads={uploads} />
+
+                        {isNote ? null : (
+                          <form.Field name="status">
+                            {(field) => (
+                              <Field>
+                                <FieldLabel htmlFor={field.name}>
+                                  After sending, set the ticket to
+                                </FieldLabel>
+                                <Select
+                                  items={TICKET_STATUSES.map((status) => ({
+                                    label: TICKET_STATUS_LABELS[status],
+                                    value: status,
+                                  }))}
+                                  onValueChange={(value) => {
+                                    if (isTicketStatus(value)) {
+                                      field.handleChange(value);
+                                    }
+                                  }}
+                                  value={field.state.value}
+                                >
+                                  <SelectTrigger
+                                    className="w-52"
+                                    id={field.name}
+                                  >
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {TICKET_STATUSES.map((status) => (
+                                      <SelectItem key={status} value={status}>
+                                        {TICKET_STATUS_LABELS[status]}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </Field>
+                            )}
+                          </form.Field>
+                        )}
+
+                        <form.Subscribe
+                          selector={(state) => [
+                            state.canSubmit,
+                            state.isSubmitting,
+                          ]}
+                        >
+                          {([canSubmit, isSubmitting]) => {
+                            let label = isNote
+                              ? "Add private note"
+                              : "Send reply";
+                            if (isSubmitting) {
+                              label = "Sending…";
+                            }
+                            return (
+                              <ButtonSpinner
+                                className="w-fit self-end"
+                                disabled={!canSubmit || uploads.isUploading}
+                                spin={isSubmitting}
+                                variant="default"
+                              >
+                                {label}
+                              </ButtonSpinner>
+                            );
+                          }}
+                        </form.Subscribe>
+                      </>
+                    );
+                  }}
+                </form.Subscribe>
+              </FieldGroup>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+    </form.Subscribe>
   );
 };

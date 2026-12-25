@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { Container } from "~/components/container";
+import { PageHeader } from "~/components/page-header";
 import {
   InviteMemberForm,
   TeamInvitations,
@@ -24,12 +25,10 @@ export default async function TeamPage() {
 
   return (
     <Container className="max-w-3xl space-y-4" variant="narrow">
-      <div className="space-y-1">
-        <h2 className="text-2xl font-bold tracking-tight">Team</h2>
-        <p className="text-muted-foreground">
-          The people who answer {membership.organizationName}&apos;s customers.
-        </p>
-      </div>
+      <PageHeader
+        description={`The people who answer ${membership.organizationName}'s customers.`}
+        title="Team"
+      />
       {canManage ? (
         <InviteMemberForm canInviteAdmins={membership.role === "owner"} />
       ) : null}

@@ -20,7 +20,7 @@ export const TicketSearch = ({ filters }: { filters: TicketFilters }) => {
     <search>
       <form
         action="/dashboard/tickets"
-        className="flex flex-wrap items-center gap-2"
+        className="flex items-center gap-2"
         method="get"
       >
         {Object.entries(kept).map(([name, value]) => (
@@ -28,14 +28,16 @@ export const TicketSearch = ({ filters }: { filters: TicketFilters }) => {
         ))}
         <Input
           aria-label="Search tickets"
-          className="max-w-sm"
+          className="w-full min-w-0 sm:w-80"
           defaultValue={query}
           maxLength={SEARCH_MAX_LENGTH}
           name="q"
           placeholder="Words, a ticket number or an email address"
           type="search"
         />
-        <Button type="submit">Search</Button>
+        <Button type="submit" variant="outline">
+          Search
+        </Button>
         {query ? (
           <Link
             className={buttonVariants({ variant: "ghost" })}

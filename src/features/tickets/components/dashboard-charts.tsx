@@ -76,7 +76,7 @@ const ChartCard = ({
     <Card>
       <CardHeader>
         <CardTitle>
-          <h3 className="text-lg font-medium">{title}</h3>
+          <h2 className="text-base lg:text-base">{title}</h2>
         </CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>

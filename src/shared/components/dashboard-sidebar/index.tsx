@@ -1,8 +1,8 @@
 "use client";
 
-import { GalleryVerticalEndIcon } from "lucide-react";
 import Link from "next/link";
 
+import { LogoMark } from "~/components/logo";
 import {
   Sidebar,
   SidebarContent,
@@ -12,47 +12,27 @@ import {
 } from "~/components/ui/sidebar";
 import { siteConfig } from "~/configs/site-config";
 import { useAuth } from "~/contexts/auth-context";
-import { useThemeCustomizerStore } from "~/contexts/theme-context";
 
+import { CommandMenu } from "./command-menu";
 import { NavMain } from "./nav-main";
-import { NavSecondary } from "./nav-secondary";
 import { NavUser } from "./nav-user";
 
-export const DashboardSidebar = ({
-  collapsible,
-  variant,
-  side,
-  ...props
-}: React.ComponentProps<typeof Sidebar>) => {
+export const DashboardSidebar = () => {
   const { user } = useAuth();
-  const hydrated = useThemeCustomizerStore((s) => s._hydrated);
-  const sidebarSide = useThemeCustomizerStore((s) => s.sidebarSide);
-  const sidebarVariant = useThemeCustomizerStore((s) => s.sidebarVariant);
-  const sidebarCollapsible = useThemeCustomizerStore(
-    (s) => s.sidebarCollapsible
-  );
 
   return (
-    <Sidebar
-      collapsible={hydrated ? sidebarCollapsible : collapsible}
-      side={hydrated ? sidebarSide : side}
-      variant={hydrated ? sidebarVariant : variant}
-      {...props}
-    >
-      <SidebarHeader>
-        <Link
-          className="flex gap-2 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-          href="/dashboard"
-        >
-          <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-            <GalleryVerticalEndIcon className="size-4" />
-          </div>
-          <h3>{siteConfig.name}</h3>
+    <Sidebar collapsible="icon">
+      <SidebarHeader className="gap-3 p-3 group-data-[collapsible=icon]:p-2">
+        <Link className="flex items-center gap-2.5" href="/dashboard">
+          <LogoMark />
+          <span className="truncate text-lg font-bold tracking-tight text-foreground group-data-[collapsible=icon]:hidden">
+            {siteConfig.name}
+          </span>
         </Link>
+        <CommandMenu />
       </SidebarHeader>
       <SidebarContent>
         <NavMain />
-        <NavSecondary />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={user} />

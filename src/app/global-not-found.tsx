@@ -1,7 +1,7 @@
-import { ThemeProvider } from "@wrksz/themes";
 import type { Metadata } from "next";
 
 import { NotFoundView } from "~/components/not-found-view";
+import { ThemeProvider } from "~/components/theme-provider";
 
 import "../styles/globals.css";
 
@@ -18,22 +18,9 @@ export const metadata: Metadata = {
  */
 export default function GlobalNotFound() {
   return (
-    <html
-      lang="en"
-      style={{
-        // @ts-expect-error
-        "--font-sans": "var(--font-geist)",
-        "--font-heading": "var(--font-montserrat)",
-      }}
-      suppressHydrationWarning
-    >
+    <html lang="en" suppressHydrationWarning>
       <body>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          disableTransitionOnChange
-          enableSystem
-        >
+        <ThemeProvider>
           <main>
             <NotFoundView />
           </main>

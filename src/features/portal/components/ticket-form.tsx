@@ -85,8 +85,8 @@ export const TicketForm = ({
       <Card>
         <CardHeader>
           <CardTitle>
-            <h1 className="flex items-center gap-2 text-2xl font-medium whitespace-normal lg:text-2xl">
-              <CircleCheckIcon className="size-6 text-green-600" />
+            <h1 className="flex items-center gap-2 text-xl lg:text-xl">
+              <CircleCheckIcon className="size-6 text-success" />
               Request received
             </h1>
           </CardTitle>
@@ -98,7 +98,7 @@ export const TicketForm = ({
         </CardHeader>
         {failedFiles.length > 0 ? (
           <CardContent>
-            <Alert className="border border-amber-500/20 bg-amber-500/10">
+            <Alert className="border border-note-border bg-note">
               <AlertTriangleIcon />
               <AlertTitle>Some files did not arrive</AlertTitle>
               <AlertDescription>
@@ -116,7 +116,7 @@ export const TicketForm = ({
     <Card>
       <CardHeader>
         <CardTitle>
-          <h1 className="text-2xl font-medium wrap-break-word whitespace-normal lg:text-2xl">
+          <h1 className="text-xl wrap-break-word lg:text-xl">
             Contact {workspaceName}
           </h1>
         </CardTitle>
@@ -131,7 +131,7 @@ export const TicketForm = ({
             <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
               {(errors) =>
                 typeof errors === "string" ? (
-                  <Alert className="border border-red-500/20 bg-red-500/10">
+                  <Alert className="border border-destructive/30 bg-destructive/10">
                     <AlertTriangleIcon />
                     <AlertTitle>Request Error</AlertTitle>
                     <AlertDescription>{errors}</AlertDescription>

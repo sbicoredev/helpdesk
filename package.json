@@ -39,15 +39,8 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@fontsource-variable/dm-sans": "^5.3.1",
-    "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
-    "@fontsource-variable/montserrat": "^5.3.1",
-    "@fontsource-variable/noto-sans": "^5.3.1",
-    "@fontsource-variable/noto-serif": "^5.3.1",
-    "@fontsource-variable/roboto": "^5.3.1",
-    "@fontsource-variable/roboto-mono": "^5.3.1",
-    "@fontsource/poppins": "^5.3.1",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
     "@t3-oss/env-nextjs": "^0.13.11",
@@ -74,8 +67,7 @@
     "shadcn": "^4.24.1",
     "tailwind-merge": "^3.7.3",
     "ua-parser-js": "^2.0.11",
-    "zod": "^4.6.7",
-    "zustand": "^5.1.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

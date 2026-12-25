@@ -1,11 +1,10 @@
 import Link from "next/link";
 
-import { Badge } from "~/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 
 import type { TargetState } from "../target-state";
 import type { TicketStatus } from "../types";
-import { TICKET_STATUS_LABELS } from "../types";
+import { StatusBadge } from "./status-badge";
 import { TargetStatus } from "./target-status";
 
 type DashboardTicket = {
@@ -33,7 +32,7 @@ export const DashboardTicketList = ({
     <Card>
       <CardHeader>
         <CardTitle>
-          <h3 className="text-lg font-medium">{title}</h3>
+          <h2 className="text-base lg:text-base">{title}</h2>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -50,9 +49,7 @@ export const DashboardTicketList = ({
                   >
                     #{ticket.number} {ticket.subject}
                   </Link>
-                  <Badge variant="secondary">
-                    {TICKET_STATUS_LABELS[ticket.status]}
-                  </Badge>
+                  <StatusBadge status={ticket.status} />
                 </div>
                 <div className="text-muted-foreground">
                   {ticket.requesterName}
@@ -66,7 +63,7 @@ export const DashboardTicketList = ({
           </ul>
         )}
         <Link
-          className="inline-block text-sm underline underline-offset-4"
+          className="inline-block text-sm font-semibold text-primary underline-offset-4 hover:underline"
           href={link.href}
         >
           {link.label}

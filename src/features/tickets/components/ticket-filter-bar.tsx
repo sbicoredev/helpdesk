@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { buttonVariants } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 
 import type { TicketFilters } from "../ticket-filters";
 import { ticketListHref } from "../ticket-filters";
@@ -42,9 +42,32 @@ const Group = ({
     className="flex flex-wrap items-center gap-2"
     role="group"
   >
-    <span className="text-sm text-muted-foreground">{label}</span>
-    {children}
+    <span className="text-xs text-muted-foreground">{label}</span>
+    <span className="flex flex-wrap gap-0.5 rounded-lg bg-secondary p-0.5">
+      {children}
+    </span>
   </div>
+);
+
+const Option = ({
+  href,
+  current,
+  children,
+}: {
+  href: string;
+  current: boolean;
+  children: React.ReactNode;
+}) => (
+  <Link
+    aria-current={current ? "true" : undefined}
+    className={cn(
+      "rounded-md px-2.5 py-1 text-xs font-semibold text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+      current && "bg-background text-foreground shadow-xs dark:bg-accent"
+    )}
+    href={href}
+  >
+    {children}
+  </Link>
 );
 
 /**
@@ -53,78 +76,50 @@ const Group = ({
  * the others.
  */
 export const TicketFilterBar = ({ filters }: { filters: TicketFilters }) => (
-  <nav aria-label="Filter tickets" className="flex flex-wrap gap-x-6 gap-y-2">
+  <nav aria-label="Filter tickets" className="flex flex-wrap gap-x-5 gap-y-2">
     <Group label="Status">
-      {STATUS_OPTIONS.map(({ label, status }) => {
-        const current = filters.status === status;
-        return (
-          <Link
-            aria-current={current ? "true" : undefined}
-            className={buttonVariants({
-              size: "sm",
-              variant: current ? "secondary" : "outline",
-            })}
-            href={ticketListHref({ ...filters, status })}
-            key={label}
-          >
-            {label}
-          </Link>
-        );
-      })}
+      {STATUS_OPTIONS.map(({ label, status }) => (
+        <Option
+          current={filters.status === status}
+          href={ticketListHref({ ...filters, status })}
+          key={label}
+        >
+          {label}
+        </Option>
+      ))}
     </Group>
     <Group label="Assigned to">
-      {ASSIGNEE_OPTIONS.map(({ label, assignee }) => {
-        const current = filters.assignee === assignee;
-        return (
-          <Link
-            aria-current={current ? "true" : undefined}
-            className={buttonVariants({
-              size: "sm",
-              variant: current ? "secondary" : "outline",
-            })}
-            href={ticketListHref({ ...filters, assignee })}
-            key={label}
-          >
-            {label}
-          </Link>
-        );
-      })}
+      {ASSIGNEE_OPTIONS.map(({ label, assignee }) => (
+        <Option
+          current={filters.assignee === assignee}
+          href={ticketListHref({ ...filters, assignee })}
+          key={label}
+        >
+          {label}
+        </Option>
+      ))}
     </Group>
     <Group label="Targets">
-      {TARGET_OPTIONS.map(({ label, targets }) => {
-        const current = filters.targets === targets;
-        return (
-          <Link
-            aria-current={current ? "true" : undefined}
-            className={buttonVariants({
-              size: "sm",
-              variant: current ? "secondary" : "outline",
-            })}
-            href={ticketListHref({ ...filters, targets })}
-            key={label}
-          >
-            {label}
-          </Link>
-        );
-      })}
+      {TARGET_OPTIONS.map(({ label, targets }) => (
+        <Option
+          current={filters.targets === targets}
+          href={ticketListHref({ ...filters, targets })}
+          key={label}
+        >
+          {label}
+        </Option>
+      ))}
     </Group>
     <Group label="Sort by">
-      {SORT_OPTIONS.map(({ label, sort }) => {
-        const current = filters.sort === sort;
-        return (
-          <Link
-            aria-current={current ? "true" : undefined}
-            className={buttonVariants({
-              size: "sm",
-              variant: current ? "secondary" : "outline",
-            })}
-            href={ticketListHref({ ...filters, sort })}
-            key={label}
-          >
-            {label}
-          </Link>
-        );
-      })}
+      {SORT_OPTIONS.map(({ label, sort }) => (
+        <Option
+          current={filters.sort === sort}
+          href={ticketListHref({ ...filters, sort })}
+          key={label}
+        >
+          {label}
+        </Option>
+      ))}
     </Group>
   </nav>
 );

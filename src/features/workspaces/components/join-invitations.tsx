@@ -44,7 +44,7 @@ export const JoinInvitations = ({
         </CardHeader>
         <CardContent className="space-y-4">
           {error ? (
-            <Alert className="border border-red-500/20 bg-red-500/10">
+            <Alert className="border border-destructive/30 bg-destructive/10">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           ) : null}

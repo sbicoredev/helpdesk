@@ -17,7 +17,7 @@ export default async function SignInPage() {
   await redirectIfSignedIn();
   return (
     <SignInForm
-      className="max-w-xl place-content-center justify-self-center md:max-w-5xl"
+      className="max-w-md"
       oauthProviders={authConfig.enabledOAuthProviders}
     />
   );

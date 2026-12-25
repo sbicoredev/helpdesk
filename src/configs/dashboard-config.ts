@@ -28,7 +28,7 @@ export type SidebarNav = {
 
 export const dashboardNav: SidebarNav[] = [
   {
-    label: "Main Menus",
+    label: "Main",
     items: [
       {
         title: "Dashboard",

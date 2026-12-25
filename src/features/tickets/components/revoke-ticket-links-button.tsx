@@ -34,7 +34,7 @@ export const RevokeTicketLinksButton = ({ ticketId }: { ticketId: string }) => {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+      <div className="flex flex-col items-start gap-2 text-xs">
         <p className="text-muted-foreground">
           Anyone with a link to this ticket can read it and reply.
         </p>

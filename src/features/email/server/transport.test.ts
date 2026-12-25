@@ -10,10 +10,15 @@ vi.mock("~/env/server", () => ({ serverEnv: env }));
 
 const { buildRequest, EmailSendError, sendEmail } = await import("./transport");
 
-const email = { to: "ann@example.test", subject: "Hello", text: "Body" };
+const email = {
+  to: "ann@example.test",
+  subject: "Hello",
+  text: "Body",
+  html: "<p>Body</p>",
+};
 
 describe("buildRequest", () => {
-  it("builds a Brevo transactional request with a text body", () => {
+  it("builds a Brevo transactional request with both bodies", () => {
     const { url, init } = buildRequest(
       { transport: "brevo", apiKey: "secret", from: "help@acme.test" },
       "Helpdesk",
@@ -29,17 +34,9 @@ describe("buildRequest", () => {
       sender: { name: "Helpdesk", email: "help@acme.test" },
       to: [{ email: "ann@example.test" }],
       subject: "Hello",
+      htmlContent: "<p>Body</p>",
       textContent: "Body",
     });
-  });
-
-  it("sends no HTML body, which Brevo would not accept next to text", () => {
-    const { init } = buildRequest(
-      { transport: "brevo", apiKey: "k", from: "a@b.test" },
-      "Helpdesk",
-      email
-    );
-    expect(JSON.parse(init.body as string)).not.toHaveProperty("htmlContent");
   });
 
   it("builds a Mailpit send request, with or without a trailing slash", () => {
@@ -54,6 +51,7 @@ describe("buildRequest", () => {
         From: { Email: "help@acme.test", Name: "Helpdesk" },
         To: [{ Email: "ann@example.test" }],
         Subject: "Hello",
+        HTML: "<p>Body</p>",
         Text: "Body",
       });
     }

@@ -82,7 +82,7 @@ export const TicketReplyForm = ({
             <form.Subscribe selector={selectSubmitError}>
               {(errors) =>
                 typeof errors === "string" ? (
-                  <Alert className="border border-red-500/20 bg-red-500/10">
+                  <Alert className="border border-destructive/30 bg-destructive/10">
                     <AlertTriangleIcon />
                     <AlertTitle>Request Error</AlertTitle>
                     <AlertDescription>{errors}</AlertDescription>

@@ -2,12 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Container } from "~/components/container";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card";
+import { PageHeader } from "~/components/page-header";
 import {
   PriorityChart,
   TargetOutcomesChart,
@@ -48,25 +43,33 @@ export default async function DashboardPage() {
     ];
 
   return (
-    <Container className="space-y-6">
-      <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
-      <ul aria-label="Ticket queue" className="grid gap-4 sm:grid-cols-3">
+    <Container className="space-y-4">
+      <PageHeader
+        description={`The queue at ${membership.organizationName} right now.`}
+        title="Dashboard"
+      />
+      {/* One strip, not three cards: these are three views of one queue. */}
+      <ul
+        aria-label="Ticket queue"
+        className="grid divide-y overflow-hidden rounded-xl border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+      >
         {queue.map(({ label, count, href, note }) => (
           <li key={label}>
-            <Link className="block rounded-xl" href={href}>
-              <Card className="transition-colors hover:bg-muted/50">
-                <CardHeader>
-                  <CardDescription>{label}</CardDescription>
-                  <CardTitle className="text-4xl tabular-nums">
-                    {count}
-                  </CardTitle>
-                  {note ? (
-                    <CardDescription className="text-xs">
-                      {note}
-                    </CardDescription>
-                  ) : null}
-                </CardHeader>
-              </Card>
+            <Link
+              className="block h-full px-5 py-4 transition-colors outline-none hover:bg-accent/50 focus-visible:bg-accent"
+              href={href}
+            >
+              <span className="block text-sm text-muted-foreground">
+                {label}
+              </span>
+              <span className="block text-3xl font-bold tabular-nums">
+                {count}
+              </span>
+              {note ? (
+                <span className="block text-xs text-muted-foreground">
+                  {note}
+                </span>
+              ) : null}
             </Link>
           </li>
         ))}

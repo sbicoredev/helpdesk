@@ -34,7 +34,7 @@
     padding: "0.75rem 1.25rem",
     border: "1px solid #fff",
     borderRadius: "2rem",
-    background: "#18181b",
+    background: "#1459d2",
     color: "#fff",
     font: "600 1rem/1.25 system-ui, sans-serif",
     boxShadow: "0 4px 12px rgb(0 0 0 / 25%)",
@@ -53,7 +53,7 @@
       Object.assign(frame.style, {
         width: "min(24rem, calc(100vw - 2rem))",
         height: "min(40rem, calc(100vh - 6rem))",
-        border: "1px solid #d4d4d8",
+        border: "1px solid #dde3ee",
         borderRadius: "0.75rem",
         background: "#fff",
         boxShadow: "0 8px 30px rgb(0 0 0 / 25%)",

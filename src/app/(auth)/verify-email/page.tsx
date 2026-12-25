@@ -16,10 +16,5 @@ export default async function VerifyEmailPage() {
     return redirect(AUTH_ROUTES.signUp);
   }
 
-  return (
-    <VerifyEmailForm
-      className="max-w-xl place-content-center justify-self-center md:max-w-5xl"
-      email={email}
-    />
-  );
+  return <VerifyEmailForm className="max-w-md" email={email} />;
 }

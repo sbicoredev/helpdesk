@@ -54,7 +54,7 @@ export const TicketPresence = ({
     <ReplyingContext.Provider value={setIsReplying}>
       <div className="space-y-2 empty:hidden" role="status">
         {summary?.replying ? (
-          <p className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
+          <p className="flex items-start gap-2 rounded-lg border border-note-border bg-note px-4 py-3 text-sm">
             <PenLineIcon
               aria-hidden="true"
               className="mt-0.5 size-4 shrink-0"

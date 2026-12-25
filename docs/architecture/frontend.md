@@ -11,7 +11,7 @@ provider, toaster). It has no `<html>`; each route group supplies its own.
 | ------------- | ------------------------ | --------------------------------------------------- | ----------------------------- |
 | `(site)`      | `(site)/layout.tsx`      | `@wrksz/themes` `ThemeProvider` (class on `<html>`) | eligible for static rendering |
 | `(auth)`      | `(auth)/layout.tsx`      | same                                                | eligible for static rendering |
-| `(dashboard)` | `(dashboard)/layout.tsx` | `dashboard-theme` cookie read on the server         | dynamic                       |
+| `(dashboard)` | `(dashboard)/layout.tsx` | same                                                | dynamic                       |
 
 Why the root layout stays free of `cookies()` and `headers()`: Next.js decides
 whether a route is static from its whole layout tree. A single cookie read in the
@@ -19,7 +19,7 @@ root layout would make every page dynamic. Instead:
 
 - The **dashboard** is authenticated and already dynamic, so
   `(dashboard)/dashboard/layout.tsx` verifies the session and the company
-  membership and loads notifications, and the group layout reads the theme cookie.
+  membership and loads notifications.
 - **Public pages** ask the server who is signed in with a `useSessionUser()`
   query (`src/features/auth/hooks/use-session-user.ts`) that fetches
   `/api/session`, so the header can show "Sign in" or the user menu without
@@ -56,17 +56,12 @@ TanStack Query configuration (`src/shared/lib/query-client.ts`):
 
 ## State
 
-| Kind                 | Tool                            | Example                                                    |
-| -------------------- | ------------------------------- | ---------------------------------------------------------- |
-| Server state         | TanStack Query                  | notifications, sessions list                               |
-| UI preferences       | Zustand with cookie persistence | theme customizer (`src/shared/contexts/theme-context.tsx`) |
-| Forms                | TanStack Form + Zod             | sign-in, sign-up, settings forms                           |
-| Session in dashboard | React context                   | `useAuth()`                                                |
-
-The theme store persists to a cookie (`dashboard-theme`, `SameSite=Strict`,
-24 hours) through `createCookieStorage` (`src/shared/lib/zustand-cookie-storage.ts`,
-which uses the Cookie Store API). Storing it in a cookie rather than
-`localStorage` lets the server render the right theme on the first paint.
+| Kind                 | Tool                | Example                                  |
+| -------------------- | ------------------- | ---------------------------------------- |
+| Server state         | TanStack Query      | notifications, sessions list             |
+| Theme (light, dark)  | `@wrksz/themes`     | `src/shared/components/theme-toggle.tsx` |
+| Forms                | TanStack Form + Zod | sign-in, sign-up, settings forms         |
+| Session in dashboard | React context       | `useAuth()`                              |
 
 ## Components
 
@@ -74,7 +69,8 @@ which uses the Cookie Store API). Storing it in a cookie rather than
   `@base-ui/react`, Lucide icons, RTL support). Add more with
   `pnpm ui:add <component>`. These files are excluded from coverage.
 - `src/shared/components/`: shared composites: `dashboard-sidebar/`, `sections/`
-  (site header), `app-breadcrumb`, `user-avatar`, `logo` and others.
+  (site header), `landing/`, `page-header`, `app-breadcrumb`, `user-avatar`,
+  `logo` and others.
 - Feature components live in `features/<name>/components`.
 
 The `cn()` helper in `src/shared/lib/utils.ts` merges Tailwind classes.
@@ -89,10 +85,9 @@ hiding a link protects nothing.
 ## Styling and theming
 
 Tailwind CSS 4 is configured in CSS (`src/styles/globals.css`), not in a config
-file. Design tokens are CSS custom properties (`--background`, `--primary`,
-`--radius`, chart and sidebar colors) defined for `:root` and `.dark`. Seven
-theme presets, fonts and dark-mode transitions are imported from
-`src/styles/`. See [Theming](../guides/theming.md).
+file. Design tokens are CSS custom properties defined for `:root` and `.dark`,
+and fonts are declared in `src/styles/fonts.css`. See
+[Theming](../guides/theming.md).
 
 ## Metadata and SEO
 
@@ -105,6 +100,6 @@ theme presets, fonts and dark-mode transitions are imported from
 
 ## Accessibility and internationalisation
 
-The theme customizer can switch the dashboard to RTL (`pageDirection`), and the
-shadcn configuration enables RTL support. The `lang` attribute is currently
-fixed to `en`; there is no translation layer.
+Components use logical utilities (`ms-*`, `me-*`), so a right-to-left layout
+is possible, but nothing switches `dir` today. The `lang` attribute is fixed to
+`en`; there is no translation layer.

@@ -59,7 +59,7 @@ export const NotificationCard = ({
     <div
       className={cn(
         "group relative w-full rounded-md transition-all",
-        isUnread ? "bg-muted" : "bg-muted/40",
+        isUnread ? "bg-accent" : "bg-muted/60",
         className
       )}
     >
@@ -76,7 +76,7 @@ export const NotificationCard = ({
                 {title}
               </h3>
               {isUnread ? (
-                <div className="size-2 shrink-0 rounded-full bg-sky-500" />
+                <div className="size-2 shrink-0 rounded-full bg-primary" />
               ) : null}
             </div>
             <p className="text-xs text-muted-foreground">{body}</p>

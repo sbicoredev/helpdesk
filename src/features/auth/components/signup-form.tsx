@@ -3,7 +3,6 @@
 
 import { useForm } from "@tanstack/react-form";
 import { AlertTriangleIcon } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import type * as React from "react";
 
@@ -65,7 +64,7 @@ export const SignUpForm = ({
   return (
     <div className={cn("w-full space-y-6 p-4", className)} {...props}>
       <Card className="max-w-full min-w-full overflow-hidden p-0 md:min-w-full">
-        <CardContent className="grid p-0 md:grid-cols-2">
+        <CardContent className="p-0">
           <form
             className="p-6 md:p-8"
             method="post"
@@ -88,7 +87,7 @@ export const SignUpForm = ({
               <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
                 {(errors) =>
                   typeof errors === "string" && isSuccess ? (
-                    <Alert className="border border-red-500/20 bg-red-500/10">
+                    <Alert className="border border-destructive/30 bg-destructive/10">
                       <AlertTriangleIcon />
                       <AlertTitle>Request Error</AlertTitle>
                       <AlertDescription>{errors}</AlertDescription>
@@ -229,22 +228,8 @@ export const SignUpForm = ({
               </FieldDescription>
             </FieldGroup>
           </form>
-          <div className="relative hidden bg-muted md:block">
-            <Image
-              alt="Image"
-              className="absolute inset-0 h-full w-full object-cover dark:brightness-[0.2] dark:grayscale"
-              height={100}
-              src="/assets/placeholder.svg"
-              width={100}
-            />
-          </div>
         </CardContent>
       </Card>
-      <FieldDescription className="px-6 text-center">
-        By clicking continue, you agree to our{" "}
-        <Link href="#">Terms of Service</Link> and{" "}
-        <Link href="#">Privacy Policy</Link>.
-      </FieldDescription>
     </div>
   );
 };

@@ -5,14 +5,10 @@ import "./src/shared/env/server";
 import "./src/shared/env/client";
 
 const config: NextConfig = {
-  output: "standalone",
-  poweredByHeader: false,
-  compress: true,
-  reactStrictMode: true,
-  images: { formats: ["image/avif", "image/webp"] },
   // Lets src/app/global-not-found.tsx render the 404 for unmatched URLs with
   // its own <html>/<body> (the root layout has none; see that file).
   experimental: {
+    agentUpgrade: false,
     globalNotFound: true,
     // Avatar and ticket file uploads go through Server Actions, one file per
     // request: 4 MiB for a ticket file plus the multipart envelope. This is also
@@ -20,6 +16,12 @@ const config: NextConfig = {
     // from going higher.
     serverActions: { bodySizeLimit: "4.5mb" },
   },
+  agentRules: false,
+  output: "standalone",
+  poweredByHeader: false,
+  compress: true,
+  reactStrictMode: true,
+  images: { formats: ["image/avif", "image/webp"] },
   transpilePackages: ["@t3-oss/env-nextjs", "@t3-oss/env-core"],
   headers: async () => [
     // Framing is refused everywhere but under /embed/, where src/proxy.ts sends

@@ -1,35 +1,12 @@
-import { ThemeCustomizerContext } from "~/contexts/theme-context";
-import { getThemePreference } from "~/features/theme";
-import { fontRegistry } from "~/lib/fonts";
+import { ThemeProvider } from "~/components/theme-provider";
 
-export default async function DashboardGroupLayout({
+export default function DashboardGroupLayout({
   children,
 }: React.PropsWithChildren) {
-  const preference = await getThemePreference();
-  const allowedFonts = Object.entries(fontRegistry).map(([key, f]) => ({
-    value: key as keyof typeof fontRegistry,
-    label: f.label,
-  }));
-
   return (
-    <html
-      className={preference.themeMode === "light" ? "" : "dark"}
-      data-theme-preset={preference.themePreset}
-      dir={preference.pageDirection}
-      lang="en"
-      style={{
-        // @ts-expect-error
-        "--font-sans": `var(${fontRegistry[preference.fontPrimary].cssVar})`,
-        "--font-heading": `var(${fontRegistry[preference.fontHeading].cssVar})`,
-      }}
-    >
+    <html lang="en" suppressHydrationWarning>
       <body>
-        <ThemeCustomizerContext
-          allowedFonts={allowedFonts}
-          themeStoreState={preference}
-        >
-          {children}
-        </ThemeCustomizerContext>
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

@@ -18,7 +18,6 @@ src/
     portal/               what customers see: the ticket form, the private ticket page, link tokens
     tickets/              ticket and message tables, the agents' ticket list and the page of one ticket
     email/                outbox delivery: provider requests, templates, the delivery loop
-    theme/                theme customizer
   server/
     actions/              next-safe-action clients, ActionError, middleware
     auth/                 getCurrentSession, getCurrentMembership, guards, device recording

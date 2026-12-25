@@ -45,7 +45,7 @@ export const TicketLinkRenewal = ({
     <Card>
       <CardHeader>
         <CardTitle>
-          <h1 className="text-2xl font-medium wrap-break-word whitespace-normal lg:text-2xl">
+          <h1 className="text-xl wrap-break-word lg:text-xl">
             This link no longer works
           </h1>
         </CardTitle>
@@ -56,7 +56,7 @@ export const TicketLinkRenewal = ({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {error ? (
-          <Alert className="border border-red-500/20 bg-red-500/10">
+          <Alert className="border border-destructive/30 bg-destructive/10">
             <AlertTriangleIcon />
             <AlertTitle>Request Error</AlertTitle>
             <AlertDescription>{error}</AlertDescription>

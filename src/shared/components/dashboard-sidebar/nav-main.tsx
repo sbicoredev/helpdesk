@@ -11,7 +11,6 @@ import {
 } from "~/components/ui/collapsible";
 import {
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -29,13 +28,16 @@ export const NavMain = () => {
     <>
       {dashboardNav.map((group) => (
         <SidebarGroup key={group.label}>
-          <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-          <SidebarMenu>
+          <SidebarMenu className="gap-1">
             {group.items.map((item) =>
               hasProperty(item, "url") ? (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
-                    isActive={item.url === pathname}
+                    isActive={
+                      item.url === "/dashboard"
+                        ? pathname === item.url
+                        : pathname.startsWith(item.url)
+                    }
                     render={<Link href={item.url} />}
                     tooltip={item.title}
                   >

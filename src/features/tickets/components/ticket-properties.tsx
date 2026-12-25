@@ -88,8 +88,8 @@ export const TicketProperties = ({
   ];
 
   return (
-    <div className="flex flex-wrap gap-3">
-      <Field className="w-auto">
+    <div className="flex flex-col gap-3">
+      <Field className="gap-1.5">
         <FieldLabel htmlFor="ticket-status">Status</FieldLabel>
         <Select
           items={statusItems}
@@ -100,7 +100,7 @@ export const TicketProperties = ({
           }}
           value={shownStatus}
         >
-          <SelectTrigger className="w-44" id="ticket-status">
+          <SelectTrigger className="w-full" id="ticket-status">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -113,7 +113,7 @@ export const TicketProperties = ({
         </Select>
       </Field>
 
-      <Field className="w-auto">
+      <Field className="gap-1.5">
         <FieldLabel htmlFor="ticket-priority">Priority</FieldLabel>
         <Select
           items={priorityItems}
@@ -124,7 +124,7 @@ export const TicketProperties = ({
           }}
           value={shownPriority}
         >
-          <SelectTrigger className="w-36" id="ticket-priority">
+          <SelectTrigger className="w-full" id="ticket-priority">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -137,7 +137,7 @@ export const TicketProperties = ({
         </Select>
       </Field>
 
-      <Field className="w-auto">
+      <Field className="gap-1.5">
         <FieldLabel htmlFor="ticket-assignee">Assigned to</FieldLabel>
         <Select
           items={assigneeItems}
@@ -155,7 +155,7 @@ export const TicketProperties = ({
           }}
           value={shownAssignee ?? UNASSIGNED}
         >
-          <SelectTrigger className="w-52" id="ticket-assignee">
+          <SelectTrigger className="w-full" id="ticket-assignee">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

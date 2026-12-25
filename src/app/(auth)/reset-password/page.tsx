@@ -16,10 +16,5 @@ export default async function ResetPasswordPage() {
     return redirect(AUTH_ROUTES.signIn);
   }
 
-  return (
-    <ResetPasswordForm
-      className="max-w-xl place-content-center justify-self-center md:max-w-5xl"
-      email={email}
-    />
-  );
+  return <ResetPasswordForm className="max-w-md" email={email} />;
 }

@@ -4,6 +4,8 @@ import { renderEmail } from "./templates";
 
 const TOKEN_LIKE = /token|code=/iu;
 const MARKUP = /<[a-z]/iu;
+const REMOTE = /<img|<link|<script|url\(|@import/iu;
+const HREF = /href="([^"]*)"/gu;
 
 const invitation = {
   id: "7c1c9d52-2f6e-4b7a-9a3e-0f6f3d2b9c11",
@@ -151,5 +153,31 @@ describe("renderEmail", () => {
     it("is plain text with no markup", () => {
       expect(renderEmail(renewal).text).not.toMatch(MARKUP);
     });
+  });
+});
+
+describe("renderEmail HTML", () => {
+  const reply = {
+    id: "5e2f8b61-6a0d-4f0e-9a52-1c7d3b8e4f20",
+    kind: "ticket_reply" as const,
+    recipient: "pat@example.test",
+    attempts: 1,
+    organizationName: "Acme <b>&</b> Co",
+    ticketNumber: 42,
+    linkToken: "Ab3_-Zq9Ab3_-Zq9Ab3_-Zq9Ab3_-Zq9Ab3_-Zq9Ab3",
+  };
+
+  it("escapes the company name", () => {
+    const { html } = renderEmail(reply);
+    expect(html).toContain("Acme &lt;b&gt;&amp;&lt;/b&gt; Co");
+    expect(html).not.toContain("<b>");
+  });
+
+  it("links only to the ticket page and loads nothing remote", () => {
+    const { html } = renderEmail(reply);
+    const targets = [...html.matchAll(HREF)].map((m) => m[1]);
+    const url = `http://localhost:3000/ticket/${reply.linkToken}`;
+    expect(targets).toEqual([url, url]);
+    expect(html).not.toMatch(REMOTE);
   });
 });

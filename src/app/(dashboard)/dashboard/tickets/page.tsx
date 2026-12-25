@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { Container } from "~/components/container";
+import { PageHeader } from "~/components/page-header";
 import { TicketFilterBar } from "~/features/tickets/components/ticket-filter-bar";
 import { TicketList } from "~/features/tickets/components/ticket-list";
 import { TicketListRefresh } from "~/features/tickets/components/ticket-list-refresh";
@@ -41,18 +42,16 @@ export default async function TicketsPage({ searchParams }: Props) {
 
   return (
     <Container className="space-y-4" variant="constrained">
-      <div className="space-y-1">
-        <h2 className="text-2xl font-bold tracking-tight">Tickets</h2>
-        <p className="text-muted-foreground">
-          What customers have sent to {membership.organizationName},{" "}
-          {filters.sort === "due"
+      <PageHeader
+        actions={<TicketSearch filters={filters} />}
+        description={`What customers have sent to ${membership.organizationName}, ${
+          filters.sort === "due"
             ? "due soonest first"
-            : "most recently active first"}
-          .
-        </p>
-      </div>
+            : "most recently active first"
+        }.`}
+        title="Tickets"
+      />
       <TicketListRefresh />
-      <TicketSearch filters={filters} />
       <TicketFilterBar filters={filters} />
       <TicketList
         filters={filters}

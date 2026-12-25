@@ -6,7 +6,12 @@ import { serverEnv } from "~/env/server";
 import type { EmailConfig } from "./email-config";
 import { resolveEmailConfig } from "./email-config";
 
-export type OutgoingEmail = { to: string; subject: string; text: string };
+export type OutgoingEmail = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+};
 
 /** Carries a reason that is safe to store and log: no address, no body. */
 export class EmailSendError extends Error {}
@@ -18,8 +23,8 @@ const BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email";
 const TRAILING_SLASHES = /\/+$/u;
 
 /**
- * Brevo: https://developers.brevo.com/reference/send-transac-email. Exactly one
- * body type per request, and a plain text body is all these messages need.
+ * Brevo: https://developers.brevo.com/reference/send-transac-email. Both bodies
+ * are sent, so a client that shows no HTML still gets the whole message.
  * Mailpit: POST /api/v1/send, which the Supabase stack's Mailpit (v1.31) serves.
  */
 export function buildRequest(
@@ -41,6 +46,7 @@ export function buildRequest(
           sender: { name: senderName, email: config.from },
           to: [{ email: email.to }],
           subject: email.subject,
+          htmlContent: email.html,
           textContent: email.text,
         }),
       },
@@ -55,6 +61,7 @@ export function buildRequest(
         From: { Email: config.from, Name: senderName },
         To: [{ Email: email.to }],
         Subject: email.subject,
+        HTML: email.html,
         Text: email.text,
       }),
     },

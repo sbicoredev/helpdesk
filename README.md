@@ -9,6 +9,8 @@ There is no public demo yet, and the app has not been run on a hosted Supabase
 project. [Run it locally](#run-it-locally), and see
 [what has been verified](#what-has-been-verified).
 
+![The landing page, with its headline, sign-up button and product preview](docs/images/landing.png)
+
 ![The ticket list, with response targets, filters and search](docs/images/ticket-list.png)
 
 | A ticket, with a private note                                        | The public request form                                  |

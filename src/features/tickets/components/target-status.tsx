@@ -6,7 +6,7 @@ import { describeTargetState } from "../target-state";
 
 const VARIANTS = {
   remaining: "outline",
-  paused: "outline",
+  paused: "secondary",
   met: "secondary",
   missed: "destructive",
 } as const;
@@ -22,9 +22,12 @@ export const TargetStatus = ({
   label: string;
   state: TargetState;
 }) => (
-  <span className="flex flex-wrap items-center gap-1.5">
+  <span className="flex flex-wrap items-center gap-1.5 text-xs">
     <span className="text-muted-foreground">{label}</span>
-    <Badge variant={VARIANTS[state.kind]}>
+    <Badge
+      className={state.kind === "met" ? "text-success" : undefined}
+      variant={VARIANTS[state.kind]}
+    >
       {describeTargetState(state, formatDuration)}
     </Badge>
   </span>

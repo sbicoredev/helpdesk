@@ -7,9 +7,8 @@ Two things send mail, and they are separate.
   (`signUp`, `resend`, `resetPasswordForEmail`, `updateUser`), and Auth sends a
   message with a 6-digit code. Everything up to
   [Mail the app sends](#mail-the-app-sends) is about this.
-- **The app** sends everything else (so far: invitations to join a company and
-  the confirmation of a customer's ticket)
-  through an outbox. See [Mail the app sends](#mail-the-app-sends).
+- **The app** sends everything else (invitations to join a company, and a
+  customer's ticket confirmation, reply notice and new link) through an outbox. See [Mail the app sends](#mail-the-app-sends).
 
 ## Files
 
@@ -75,7 +74,9 @@ none of them has been verified against a real project.
 ## Add or change an email
 
 1. Edit the HTML in `supabase/templates/`. Keep it self-contained (inline
-   styles, no remote images you do not control).
+   styles, no remote images you do not control). Follow the look of the other
+   templates (see [Theming](theming.md#email)), and keep `{{ .Token }}` alone
+   inside its element: the browser tests read the code from there.
 2. Reference it from `auth.email.template` (or `auth.email.notification`) in
    `config.jsonc`, with a subject.
 3. Restart the local stack and trigger the flow; open the message in Mailpit.
@@ -105,13 +106,14 @@ without its change. Sending happens afterwards, in `src/features/email`:
    [Database security](../architecture/database-security.md#mail) for the lease,
    the retry limit and the caps (50 per company, 200 per rolling 24 hours, which
    leave room in Brevo's 300 a day for sign-in mail).
-2. `renderEmail` turns each row into a message. The text is fixed; the values in
+2. `renderEmail` turns each row into a message. Each has plain text and HTML
+   (`server/layout.ts`) made from the same fixed words; the values in
    it are the company name, which the database refuses to store with a link in
    it, a ticket number, a link token the database made, and addresses the app
    owns. A reply mail does not quote the reply or name its author, so neither
    the ticket form nor a reply can be used to mail a stranger chosen text.
-3. `sendEmail` posts it: to Brevo's `POST /v3/smtp/email` (`api-key` header, plain
-   `textContent`) when `BREVO_API_KEY` is set, otherwise to the local Mailpit's
+3. `sendEmail` posts it: to Brevo's `POST /v3/smtp/email` (`api-key` header, `htmlContent`
+   and `textContent`) when `BREVO_API_KEY` is set, otherwise to the local Mailpit's
    `POST /api/v1/send`. A request has 10 seconds.
    Mail about an invitation that was accepted, revoked or has run out is not sent:
    `claim_due_emails` closes it as failed with `invitation closed`.

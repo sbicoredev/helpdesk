@@ -1,5 +1,4 @@
-import { ThemeProvider } from "@wrksz/themes";
-
+import { ThemeProvider } from "~/components/theme-provider";
 /**
  * The pages customers see: a company's request form and, later, their ticket.
  * No `cookies()`/`headers()` here, so nothing makes these pages depend on a
@@ -13,25 +12,14 @@ export default function PortalGroupLayout({
   children,
 }: React.PropsWithChildren) {
   return (
-    <html
-      lang="en"
-      style={{
-        // @ts-expect-error
-        "--font-sans": "var(--font-geist)",
-        "--font-heading": "var(--font-montserrat)",
-      }}
-      suppressHydrationWarning
-    >
+    <html lang="en" suppressHydrationWarning>
       <body>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          disableTransitionOnChange
-          enableSystem
-        >
-          <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center p-4">
-            {children}
-          </main>
+        <ThemeProvider>
+          <div className="min-h-screen bg-muted">
+            <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center p-4">
+              {children}
+            </main>
+          </div>
         </ThemeProvider>
       </body>
     </html>

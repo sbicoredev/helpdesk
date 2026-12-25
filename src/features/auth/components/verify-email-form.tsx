@@ -60,16 +60,16 @@ export const VerifyEmailForm = ({ email, className, ...props }: Props) => {
   });
 
   return (
-    <div className={cn("space-y-6", className)} {...props}>
-      <Card className="max-w-lg min-w-sm overflow-hidden">
+    <div className={cn("w-full space-y-6 p-4", className)} {...props}>
+      <Card className="overflow-hidden">
         <CardHeader className="text-center">
           <CardTitle>
-            <h1 className="text-base font-medium whitespace-normal lg:text-base">
+            <h1 className="text-2xl font-bold whitespace-normal lg:text-2xl">
               Verify your email
             </h1>
           </CardTitle>
           <CardDescription>
-            <p className="text-center">
+            <p className="text-center wrap-anywhere">
               Enter the verification code sent to your email <br /> {email}
             </p>
           </CardDescription>
@@ -87,7 +87,7 @@ export const VerifyEmailForm = ({ email, className, ...props }: Props) => {
               <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
                 {(errors) =>
                   typeof errors === "string" && isSuccess ? (
-                    <Alert className="border border-red-500/20 bg-red-500/10">
+                    <Alert className="border border-destructive/30 bg-destructive/10">
                       <AlertTriangleIcon />
                       <AlertTitle>Request Error</AlertTitle>
                       <AlertDescription>{errors}</AlertDescription>
